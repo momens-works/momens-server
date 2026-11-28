@@ -32,17 +32,17 @@ class MobileProjectMembersIntegrationTest extends AbstractPostgresIntegrationTes
   @DisplayName("호출자를 맨 앞에 두고 나머지 워크스페이스 멤버를 이름순으로 반환한다")
   void returnsCallerFirstThenWorkspaceMembersSortedByName() throws Exception {
     UserProfile jinsu = userService.findOrCreate("members-it-jinsu@momens.works", "신진수", null);
-    UserProfile gyuilEng =
+    UserProfile gildongEng =
         userService.findOrCreate(
-            "members-it-gyuil-eng@momens.works", "Gyuil Kim", "https://a/gyuil.png");
-    UserProfile gyuil = userService.findOrCreate("members-it-gyuil@momens.works", "김규일", null);
+            "members-it-gildong-eng@momens.works", "Gildong Hong", "https://a/gildong.png");
+    UserProfile gildong = userService.findOrCreate("members-it-gildong@momens.works", "홍길동", null);
     UserProfile outsider = userService.findOrCreate("members-it-out@momens.works", "박외부", null);
 
     UUID workspace = insertWorkspace("members-sorted");
     UUID otherWorkspace = insertWorkspace("members-sorted-other");
     addMember(workspace, jinsu.id(), "owner");
-    addMember(workspace, gyuilEng.id(), "member");
-    addMember(workspace, gyuil.id(), "member");
+    addMember(workspace, gildongEng.id(), "member");
+    addMember(workspace, gildong.id(), "member");
     addMember(otherWorkspace, outsider.id(), "owner");
     UUID project = insertProject(workspace, jinsu.id(), "members-project");
 
@@ -55,9 +55,9 @@ class MobileProjectMembersIntegrationTest extends AbstractPostgresIntegrationTes
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.members.length()").value(3))
         .andExpect(jsonPath("$.members[0].name").value("신진수"))
-        .andExpect(jsonPath("$.members[1].name").value("Gyuil Kim"))
-        .andExpect(jsonPath("$.members[1].avatar_url").value("https://a/gyuil.png"))
-        .andExpect(jsonPath("$.members[2].name").value("김규일"))
+        .andExpect(jsonPath("$.members[1].name").value("Gildong Hong"))
+        .andExpect(jsonPath("$.members[1].avatar_url").value("https://a/gildong.png"))
+        .andExpect(jsonPath("$.members[2].name").value("홍길동"))
         .andExpect(jsonPath("$.members[2].avatar_url", nullValue()));
   }
 
@@ -66,34 +66,34 @@ class MobileProjectMembersIntegrationTest extends AbstractPostgresIntegrationTes
   void filtersMembersByNameIgnoringCase() throws Exception {
     UserProfile jinsu =
         userService.findOrCreate("members-it-filter-jinsu@momens.works", "신진수", null);
-    UserProfile gyuilEng =
-        userService.findOrCreate("members-it-filter-gyuil@momens.works", "Gyuil Kim", null);
+    UserProfile gildongEng =
+        userService.findOrCreate("members-it-filter-gildong@momens.works", "Gildong Hong", null);
     UUID workspace = insertWorkspace("members-filter");
     addMember(workspace, jinsu.id(), "owner");
-    addMember(workspace, gyuilEng.id(), "member");
+    addMember(workspace, gildongEng.id(), "member");
     UUID project = insertProject(workspace, jinsu.id(), "members-filter-project");
 
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/members", project)
-                .param("query", "gYuIl")
+                .param("query", "gIlDoNg")
                 .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.members.length()").value(1))
-        .andExpect(jsonPath("$.members[0].id").value(gyuilEng.id().toString()));
+        .andExpect(jsonPath("$.members[0].id").value(gildongEng.id().toString()));
   }
 
   @Test
   @DisplayName("워크스페이스 멤버가 아니면 403 AUTH_FORBIDDEN으로 응답한다")
   void returnsForbiddenWhenCallerIsNotWorkspaceMember() throws Exception {
-    UserProfile gyuil =
-        userService.findOrCreate("members-it-owner-gyuil@momens.works", "김규일", null);
+    UserProfile gildong =
+        userService.findOrCreate("members-it-owner-gildong@momens.works", "홍길동", null);
     UserProfile jinsu =
         userService.findOrCreate("members-it-stranger-jinsu@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("members-forbidden");
-    addMember(workspace, gyuil.id(), "owner");
-    UUID project = insertProject(workspace, gyuil.id(), "members-forbidden-project");
+    addMember(workspace, gildong.id(), "owner");
+    UUID project = insertProject(workspace, gildong.id(), "members-forbidden-project");
 
     mockMvc
         .perform(

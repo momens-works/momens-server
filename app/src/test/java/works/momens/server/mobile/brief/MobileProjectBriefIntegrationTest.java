@@ -400,15 +400,15 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @DisplayName("target_date와 summary가 없으면 null로 응답한다")
   void returnsNullableSnapshotFieldsAsNull() throws Exception {
     // target_date와 summary는 스키마상 nullable이라 값이 없으면 null로 항상 포함된다(명세 예시와 동일한 키 구성).
-    UserProfile gyuil = userService.findOrCreate("brief-it-gyuil@momens.works", "김규일", null);
+    UserProfile gildong = userService.findOrCreate("brief-it-gildong@momens.works", "홍길동", null);
     UUID workspace = insertWorkspace("brief-nullable");
-    addMember(workspace, gyuil.id(), "owner");
-    UUID project = insertProject(workspace, gyuil.id(), "빈 스냅샷 프로젝트", null, 0, null);
+    addMember(workspace, gildong.id(), "owner");
+    UUID project = insertProject(workspace, gildong.id(), "빈 스냅샷 프로젝트", null, 0, null);
 
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/brief", project)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(gyuil.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(gildong.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.project.name").value("빈 스냅샷 프로젝트"))
@@ -497,12 +497,13 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("워크스페이스 멤버가 아니면 403 AUTH_FORBIDDEN으로 응답한다")
   void returnsForbiddenWhenCallerIsNotWorkspaceMember() throws Exception {
-    UserProfile gyuil = userService.findOrCreate("brief-it-owner-gyuil@momens.works", "김규일", null);
+    UserProfile gildong =
+        userService.findOrCreate("brief-it-owner-gildong@momens.works", "홍길동", null);
     UserProfile jinsu =
         userService.findOrCreate("brief-it-stranger-jinsu@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("brief-forbidden");
-    addMember(workspace, gyuil.id(), "owner");
-    UUID project = insertProject(workspace, gyuil.id(), "brief-forbidden-project", null, 0, null);
+    addMember(workspace, gildong.id(), "owner");
+    UUID project = insertProject(workspace, gildong.id(), "brief-forbidden-project", null, 0, null);
 
     mockMvc
         .perform(

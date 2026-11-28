@@ -26,7 +26,7 @@ class BriefDayTest {
 
   @Test
   @DisplayName("오늘은 UTC 날짜가 아닌 KST 날짜를 기준으로 정한다")
-  void todayUsesKstDateNotUtcDateNearMidnight() {
+  void todayUsesKstDateNotUtcDate() {
     // UTC로는 2026-07-09 22:00이지만 KST로는 이미 2026-07-10 07:00이라 오늘은 07-10이다.
     Clock clock = Clock.fixed(Instant.parse("2026-07-09T22:00:00Z"), ZoneOffset.UTC);
 

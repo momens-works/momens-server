@@ -289,7 +289,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
 
   @Test
   @DisplayName("수정 요청의 체크리스트 id가 중복되면 COMMON_VALIDATION_FAILED와 checklist_items 필드를 응답한다")
-  void duplicateChecklistIdsReturnRequestField() throws Exception {
+  void updateRejectsDuplicateChecklistIdsWithRequestField() throws Exception {
     UserProfile user =
         userService.findOrCreate("tasks-duplicate-checklist@momens.works", "사용자", null);
     UUID workspace = insertWorkspace("tasks-duplicate-checklist");
@@ -390,11 +390,11 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("워크스페이스 멤버가 아니면 403 AUTH_FORBIDDEN으로 응답한다")
   void returnsForbiddenWhenCallerIsNotWorkspaceMember() throws Exception {
-    UserProfile gyuil = userService.findOrCreate("tasks-it-owner@momens.works", "김규일", null);
+    UserProfile gildong = userService.findOrCreate("tasks-it-owner@momens.works", "홍길동", null);
     UserProfile jinsu = userService.findOrCreate("tasks-it-stranger@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("tasks-forbidden");
-    addMember(workspace, gyuil.id(), "owner");
-    UUID project = insertProject(workspace, gyuil.id(), "tasks-forbidden-project");
+    addMember(workspace, gildong.id(), "owner");
+    UUID project = insertProject(workspace, gildong.id(), "tasks-forbidden-project");
 
     mockMvc
         .perform(

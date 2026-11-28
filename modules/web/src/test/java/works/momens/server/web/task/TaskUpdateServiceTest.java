@@ -106,7 +106,7 @@ class TaskUpdateServiceTest {
 
   @Test
   @DisplayName("멤버이면 생성과 삭제를 TaskUpdateWriter에 위임한다")
-  void createAndDeleteCheckTaskMembershipBeforeDelegating() {
+  void createAndDeleteDelegateToWriterForMember() {
     when(taskReader.findScope(TASK_ID))
         .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))

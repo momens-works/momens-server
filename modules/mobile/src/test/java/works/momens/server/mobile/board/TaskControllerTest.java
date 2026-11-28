@@ -75,7 +75,7 @@ class TaskControllerTest {
                     "todo",
                     List.of("frontend"),
                     new MobileTaskDetail.Assignee(
-                        assigneeId, "김규일", "https://lh3.googleusercontent.com/a/gyuil"),
+                        assigneeId, "홍길동", "https://lh3.googleusercontent.com/a/gildong"),
                     "medium",
                     DUE_DATE,
                     "이번 범위의 화면 흐름을 정리한다",
@@ -104,9 +104,9 @@ class TaskControllerTest {
         .andExpect(jsonPath("$.status").value("todo"))
         .andExpect(jsonPath("$.role").value("frontend"))
         .andExpect(jsonPath("$.assignee.id").value(assigneeId.toString()))
-        .andExpect(jsonPath("$.assignee.name").value("김규일"))
+        .andExpect(jsonPath("$.assignee.name").value("홍길동"))
         .andExpect(
-            jsonPath("$.assignee.avatar_url").value("https://lh3.googleusercontent.com/a/gyuil"))
+            jsonPath("$.assignee.avatar_url").value("https://lh3.googleusercontent.com/a/gildong"))
         .andExpect(jsonPath("$.priority").value("medium"))
         .andExpect(jsonPath("$.due_date").value("2026-09-25"))
         .andExpect(jsonPath("$.purpose").value("이번 범위의 화면 흐름을 정리한다"))

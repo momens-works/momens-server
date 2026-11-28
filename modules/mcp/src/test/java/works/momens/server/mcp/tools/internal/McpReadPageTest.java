@@ -105,7 +105,7 @@ class McpReadPageTest {
 
   @Test
   @DisplayName("Instant 범위를 벗어난 cursor 시각은 파싱 단계에서 거부한다")
-  void rejectsOutOfRangeCursorTimeBeforeDatabaseAccess() {
+  void rejectsOutOfRangeCursorTimeWhenParsing() {
     var args = mapper.createObjectNode();
     var page = McpReadPage.parse("list_tasks", args, context);
     String encoded =

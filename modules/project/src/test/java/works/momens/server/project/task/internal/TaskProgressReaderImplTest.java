@@ -88,7 +88,7 @@ class TaskProgressReaderImplTest {
 
   @Test
   @DisplayName("프로젝트가 없으면 빈 진행률을 반환한다")
-  void progressOfIsEmptyForMissingProjectAndDoesNotReadTasks() {
+  void progressOfIsEmptyForMissingProject() {
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.empty());
 
     assertThat(taskProgressReader.progressOf(PROJECT_ID)).isEqualTo(OptionalInt.empty());

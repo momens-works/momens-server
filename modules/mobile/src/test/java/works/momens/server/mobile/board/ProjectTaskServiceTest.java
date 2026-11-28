@@ -402,14 +402,14 @@ class ProjectTaskServiceTest {
                     List.of(new TaskDetail.ChecklistItem(UUID.randomUUID(), "완료기준", true)))));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID))
         .thenReturn(Optional.of(WorkspaceRole.MEMBER));
-    when(userService.getProfile(assigneeId)).thenReturn(profile(assigneeId, "김규일"));
+    when(userService.getProfile(assigneeId)).thenReturn(profile(assigneeId, "홍길동"));
 
     MobileTaskDetail result = projectTaskService.getTaskDetail(TASK_ID, CALLER_ID).detail();
 
     assertThat(result.assignee())
         .isEqualTo(
             new MobileTaskDetail.Assignee(
-                assigneeId, "김규일", "https://lh3.googleusercontent.com/a/gyuil"));
+                assigneeId, "홍길동", "https://lh3.googleusercontent.com/a/gildong"));
     assertThat(result.priority()).isEqualTo("urgent");
     assertThat(result.dueDate()).isEqualTo(DUE_DATE);
     assertThat(result.purpose()).isEqualTo("화면 흐름 정리");
@@ -732,10 +732,10 @@ class ProjectTaskServiceTest {
   private static UserProfile profile(UUID id, String name) {
     return new UserProfile(
         id,
-        "gyuil@momens.works",
+        "gildong@momens.works",
         name,
         "backend",
-        "https://lh3.googleusercontent.com/a/gyuil",
+        "https://lh3.googleusercontent.com/a/gildong",
         null,
         null);
   }

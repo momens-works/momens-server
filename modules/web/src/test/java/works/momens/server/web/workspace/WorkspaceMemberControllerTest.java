@@ -53,7 +53,7 @@ class WorkspaceMemberControllerTest {
         new WorkspaceMemberView(
             TARGET_ID,
             "kyuil@momens.works",
-            "김규일",
+            "홍길동",
             "admin",
             Instant.parse("2026-06-27T09:00:00Z"),
             Instant.parse("2026-07-01T09:00:00Z"));
@@ -68,7 +68,7 @@ class WorkspaceMemberControllerTest {
         .andExpect(jsonPath("$.members.length()").value(1))
         .andExpect(jsonPath("$.members[0].id").value(TARGET_ID.toString()))
         .andExpect(jsonPath("$.members[0].email").value("kyuil@momens.works"))
-        .andExpect(jsonPath("$.members[0].name").value("김규일"))
+        .andExpect(jsonPath("$.members[0].name").value("홍길동"))
         .andExpect(jsonPath("$.members[0].role").value("admin"))
         .andExpect(jsonPath("$.members[0].created_at").value("2026-06-27T09:00:00Z"))
         .andExpect(jsonPath("$.members[0].updated_at").value("2026-07-01T09:00:00Z"));

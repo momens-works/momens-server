@@ -82,7 +82,7 @@ class WebAuthServiceTest {
 
   @Test
   @DisplayName("code가 공백이면 AUTH_OAUTH_STATE_INVALID로 거부하고 외부 호출을 하지 않는다")
-  void completeLoginRejectsWhenInputsBlank() {
+  void completeLoginRejectsBlankCode() {
     assertHandshakeRejected("  ", "state-xyz", "state-xyz", "verifier");
   }
 

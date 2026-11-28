@@ -191,7 +191,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("상세 조회는 저장된 필드와 position 순서의 checklist를 반환한다")
   void findDetailReturnsStoredFieldsAndChecklistInPositionOrder() {
-    UUID ownerId = ProjectSeedSql.insertUser(entityManager, "gyuil@momens.works");
+    UUID ownerId = ProjectSeedSql.insertUser(entityManager, "gildong@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "detail");
     UUID projectId = ProjectSeedSql.insertProject(entityManager, workspaceId, ownerId);
     UUID assigneeId = ProjectSeedSql.insertUser(entityManager, "jinsu@momens.works");

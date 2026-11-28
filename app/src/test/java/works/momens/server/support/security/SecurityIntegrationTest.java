@@ -119,7 +119,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Test
   @DisplayName("모바일 refresh는 토큰 없이 컨트롤러까지 도달해 AUTH_REFRESH_TOKEN_INVALID로 응답한다")
-  void authEndpointsArePermitAllAndHandledOutsideResourceServer() throws Exception {
+  void mobileRefreshIsPermitAllAndReachesController() throws Exception {
     mockMvc
         .perform(
             post("/api/auth/refresh")
@@ -184,7 +184,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Test
   @DisplayName("모바일 refresh는 만료된 Bearer 헤더를 무시하고 컨트롤러까지 도달한다")
-  void authEndpointsIgnoreStaleBearerHeaderAndReachController() throws Exception {
+  void mobileRefreshIgnoresStaleBearerHeaderAndReachesController() throws Exception {
     String expired = accessTokens.issueExpiredAccessToken(UUID.randomUUID());
 
     mockMvc
