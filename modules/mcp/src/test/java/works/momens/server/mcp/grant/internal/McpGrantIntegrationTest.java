@@ -42,7 +42,6 @@ import works.momens.server.workspace.membership.WorkspaceRole;
   McpGrantConfig.class,
   McpGrantIntegrationTest.McpTimeConfig.class
 })
-@DisplayName("MCP Grant 영속성 통합 테스트")
 class McpGrantIntegrationTest extends AbstractPostgresIntegrationTest {
 
   private static final Instant NOW = Instant.parse("2026-09-23T08:00:00Z");

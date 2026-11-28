@@ -49,7 +49,6 @@ import works.momens.server.source.connection.SourceCredentialRepository;
 @Import(JpaAuditingConfig.class)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ExtendWith(OutputCaptureExtension.class)
-@DisplayName("Figma token 갱신 PostgreSQL·provider 통합 테스트")
 class FigmaTokenRefresherIntegrationTest extends AbstractPostgresIntegrationTest {
 
   private static final String TOKEN_KEY =

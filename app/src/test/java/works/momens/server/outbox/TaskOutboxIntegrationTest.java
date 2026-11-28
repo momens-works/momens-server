@@ -89,6 +89,7 @@ class TaskOutboxIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("삭제·복원·재삭제하면 각 변경의 outbox 이벤트를 순서대로 모두 저장한다")
   void deleteRestoreAndDeleteAgainPersistEveryEvent() {
     UUID taskId = insertTask();
     UUID creatorId =

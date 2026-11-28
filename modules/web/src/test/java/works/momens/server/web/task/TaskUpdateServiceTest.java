@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -61,6 +62,7 @@ class TaskUpdateServiceTest {
   }
 
   @Test
+  @DisplayName("목록 조회는 태스크와 멤버십을 확인한 뒤 업데이트를 읽는다")
   void listChecksTaskMembershipBeforeReadingUpdates() {
     when(taskReader.findSnapshot(TASK_ID)).thenReturn(Optional.of(task()));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
@@ -76,6 +78,7 @@ class TaskUpdateServiceTest {
   }
 
   @Test
+  @DisplayName("태스크가 없으면 멤버십 확인과 업데이트 조회 없이 TASK_NOT_FOUND로 거부한다")
   void listRejectsMissingTaskBeforeCheckingMembershipOrReadingUpdates() {
     when(taskReader.findSnapshot(TASK_ID)).thenReturn(Optional.empty());
 
@@ -88,6 +91,7 @@ class TaskUpdateServiceTest {
   }
 
   @Test
+  @DisplayName("멤버가 아니면 업데이트 조회 없이 AUTH_FORBIDDEN으로 거부한다")
   void listRejectsNonMemberBeforeReadingUpdates() {
     when(taskReader.findSnapshot(TASK_ID)).thenReturn(Optional.of(task()));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID)).thenReturn(Optional.empty());
@@ -101,6 +105,7 @@ class TaskUpdateServiceTest {
   }
 
   @Test
+  @DisplayName("멤버이면 생성과 삭제를 TaskUpdateWriter에 위임한다")
   void createAndDeleteCheckTaskMembershipBeforeDelegating() {
     when(taskReader.findScope(TASK_ID))
         .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));

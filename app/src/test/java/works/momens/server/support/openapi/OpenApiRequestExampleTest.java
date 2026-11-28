@@ -29,6 +29,7 @@ class OpenApiRequestExampleTest extends AbstractPostgresIntegrationTest {
    * 그리므로, 대표 request schema로 의존성 버전 정렬을 검증한다.
    */
   @Test
+  @DisplayName("request schema에 default: null을 만들지 않고 API-Version 헤더를 문서화한다")
   void requestSchemaDoesNotCarrySpuriousNullDefault() throws Exception {
     String body =
         mockMvc
@@ -57,6 +58,7 @@ class OpenApiRequestExampleTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("모든 operation의 API-Version 기본값과 enum은 지원 버전 1이다")
   void apiVersionDefaultMatchesSupportedVersionOnEveryOperation() throws Exception {
     String body =
         mockMvc
@@ -99,6 +101,7 @@ class OpenApiRequestExampleTest extends AbstractPostgresIntegrationTest {
    * 확인한다.
    */
   @Test
+  @DisplayName("dev Signal 생성 request body는 필드별 예시 값을 문서화한다")
   void devSignalCreateCarriesRequestExample() throws Exception {
     String body =
         mockMvc
@@ -172,6 +175,7 @@ class OpenApiRequestExampleTest extends AbstractPostgresIntegrationTest {
    * OpenApiActualResponseContractTest}가 실제 응답으로 수행한다.
    */
   @Test
+  @DisplayName("모든 스키마 property 키는 snake_case다")
   void allSchemaPropertyKeysAreSnakeCase() throws Exception {
     String body =
         mockMvc

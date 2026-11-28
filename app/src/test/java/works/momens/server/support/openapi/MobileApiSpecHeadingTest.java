@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /** 엔드포인트를 삭제하거나 경로를 바꾼 뒤 모바일 API 명세에 그 엔드포인트의 절이 남지 않게 합니다. */
@@ -22,6 +23,7 @@ class MobileApiSpecHeadingTest {
       Pattern.compile("^###\\s+(GET|POST|PUT|PATCH|DELETE)\\s+(\\S+)\\s*$");
 
   @Test
+  @DisplayName("모바일 API 명세의 엔드포인트 절은 OpenAPI 스냅샷에 있는 operation만 가리킨다")
   void endpointHeadingsReferToSnapshotOperations() throws IOException {
     Set<String> operations =
         OpenApiSnapshot.operations().stream()

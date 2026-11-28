@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -30,6 +31,7 @@ class ProjectDetailReaderIntegrationTest extends AbstractPostgresIntegrationTest
   @Autowired private TestEntityManager entityManager;
 
   @Test
+  @DisplayName("목록 상세 조회는 저장된 웹 필드를 그대로 반환한다")
   void listDetailsReturnsStoredWebFields() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "detail-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "detail");
@@ -69,6 +71,7 @@ class ProjectDetailReaderIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
+  @DisplayName("저장되지 않은 선택 필드는 null로, 집계 필드는 기본값으로 반환한다")
   void listDetailsLeavesOptionalFieldsEmptyWhenNotStored() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "sparse-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "sparse");
@@ -88,6 +91,7 @@ class ProjectDetailReaderIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
+  @DisplayName("소프트 삭제된 프로젝트는 목록에서 제외한다")
   void softDeletedProjectIsGoneFromTheList() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "gone-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "gone");
@@ -98,6 +102,7 @@ class ProjectDetailReaderIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
+  @DisplayName("owner_user_ids는 created_at 순으로, 같으면 owner_user_id 순으로 정렬한다")
   void ownerUserIdsFollowCreatedAtThenOwnerUserId() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "owners-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "owners");
@@ -121,6 +126,7 @@ class ProjectDetailReaderIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
+  @DisplayName("소유자 행이 없으면 owner_user_ids를 owner_id로 채운다")
   void ownerUserIdsFallBackToOwnerIdWhenNoRows() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "fallback-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "fallback");
@@ -130,6 +136,7 @@ class ProjectDetailReaderIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
+  @DisplayName("워크스페이스의 삭제되지 않은 프로젝트를 최신순으로 각자의 소유자와 함께 반환한다")
   void listDetailsReturnsLiveProjectsOfWorkspaceNewestFirstWithOwnOwners() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "list-owner@momens.works");
     UUID explicitOwner = ProjectSeedSql.insertUser(entityManager, "list-explicit@momens.works");
@@ -156,6 +163,7 @@ class ProjectDetailReaderIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
+  @DisplayName("프로젝트가 없는 워크스페이스는 빈 목록을 반환한다")
   void listDetailsIsEmptyForWorkspaceWithoutProjects() {
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "list-empty");
 

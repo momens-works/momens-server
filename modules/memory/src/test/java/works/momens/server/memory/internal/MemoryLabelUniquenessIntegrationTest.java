@@ -20,7 +20,6 @@ import works.momens.server.memory.MemorySeedSql;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@DisplayName("memory 라벨 UNIQUE 제약 통합 테스트")
 class MemoryLabelUniquenessIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private TestEntityManager entityManager;

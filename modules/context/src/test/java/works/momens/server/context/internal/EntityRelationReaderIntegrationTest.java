@@ -24,7 +24,6 @@ import works.momens.server.workspace.WorkspaceSeedSql;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import(EntityRelationReaderImpl.class)
-@DisplayName("EntityRelationReader 통합 테스트")
 class EntityRelationReaderIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private EntityRelationReader entityRelationReader;

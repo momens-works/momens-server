@@ -87,6 +87,7 @@ class McpReferenceTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("유효한 token은 token scope와 검증된 workspace만 허용하는 인증 컨텍스트를 반환한다")
   void returnsOnlyTokenScopesAndTheVerifiedWorkspaceContext() {
     stubToken(authorization(NOW.minusSeconds(1), NOW.plusSeconds(60)).build());
     stubGrant(userId, "public-client", List.of(READ, McpScope.TASKS_WRITE.value()));
@@ -107,6 +108,7 @@ class McpReferenceTokenVerifierTest {
   }
 
   @ParameterizedTest
+  @DisplayName("비어 있거나 공백인 token은 조회 없이 empty_token으로 거부한다")
   @NullAndEmptySource
   @ValueSource(strings = " ")
   void rejectsEmptyTokensWithoutLookup(String token) {
@@ -115,12 +117,14 @@ class McpReferenceTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("저장되지 않은 token은 access_token_not_found로 거부한다")
   void rejectsUnknownTokens() {
     assertRejection(RAW, "access_token_not_found");
     verifyNoInteractions(families, grants, clients, memberships);
   }
 
   @Test
+  @DisplayName("만료 시각이 현재 시각과 같은 token은 token_expired로 거부한다")
   void rejectsExpiredTokenAtTheExactExpiryBoundary() {
     stubToken(authorization(NOW.minusSeconds(60), NOW).build());
     assertRejection(RAW, "token_expired");
@@ -128,6 +132,7 @@ class McpReferenceTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("발급 시각이 미래이거나 무효화된 token은 거부한다")
   void rejectsFutureAndInvalidatedTokens() {
     stubToken(authorization(NOW.plusSeconds(1), NOW.plusSeconds(60)).build());
     assertRejection(RAW, "token_not_yet_valid");
@@ -139,6 +144,7 @@ class McpReferenceTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("resource가 다르거나 없는 token은 resource_mismatch_or_missing으로 거부한다")
   void rejectsWrongOrMissingResource() {
     stubToken(
         authorization(NOW.minusSeconds(1), NOW.plusSeconds(60))
@@ -155,6 +161,7 @@ class McpReferenceTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("활성 token family나 grant가 없으면 client와 membership 조회 없이 거부한다")
   void rejectsMissingOrRevokedFamilyAndGrant() {
     stubToken(authorization(NOW.minusSeconds(1), NOW.plusSeconds(60)).build());
     assertRejection(RAW, "active_family_not_found");
@@ -164,6 +171,7 @@ class McpReferenceTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("grant 사용자가 token 사용자와 다르면 grant_user_mismatch로 거부한다")
   void rejectsDifferentGrantUser() {
     stubToken(authorization(NOW.minusSeconds(1), NOW.plusSeconds(60)).build());
     stubGrant(UUID.randomUUID(), "public-client", List.of(READ));
@@ -172,6 +180,7 @@ class McpReferenceTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("client가 없거나 grant의 client와 다르면 거부한다")
   void rejectsDifferentOrMissingClient() {
     stubToken(authorization(NOW.minusSeconds(1), NOW.plusSeconds(60)).build());
     stubGrant(userId, "another-client", List.of(READ));
@@ -182,6 +191,7 @@ class McpReferenceTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("token scope가 grant나 authorization 범위를 벗어나면 거부한다")
   void rejectsScopesOutsideGrantOrAuthorization() {
     stubToken(authorization(NOW.minusSeconds(1), NOW.plusSeconds(60)).build());
     stubGrant(userId, "public-client", List.of(McpScope.TASKS_WRITE.value()));
@@ -197,6 +207,7 @@ class McpReferenceTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("workspace membership이 없으면 workspace_membership_not_found로 거부한다")
   void rejectsRemovedWorkspaceMembership() {
     stubToken(authorization(NOW.minusSeconds(1), NOW.plusSeconds(60)).build());
     stubGrant(userId, "public-client", List.of(READ));
@@ -205,6 +216,7 @@ class McpReferenceTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("token scope가 비어 있으면 token_scopes_empty로 거부한다")
   void rejectsEmptyScopes() {
     stubToken(
         authorization(NOW.minusSeconds(1), NOW.plusSeconds(60))
@@ -223,6 +235,7 @@ class McpReferenceTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("DB 장애는 인증 거부 로그 없이 예외로 전파한다")
   void propagatesDatabaseFailuresWithoutLoggingAuthenticationRejection() {
     DataAccessResourceFailureException failure =
         new DataAccessResourceFailureException("database unavailable");

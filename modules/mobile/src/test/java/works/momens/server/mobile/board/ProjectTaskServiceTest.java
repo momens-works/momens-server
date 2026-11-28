@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -71,6 +72,7 @@ class ProjectTaskServiceTest {
   private static final LocalDate DUE_DATE = LocalDate.of(2026, 9, 25);
 
   @Test
+  @DisplayName("프로젝트가 없으면 보드 조회는 PROJECT_NOT_FOUND를 던진다")
   void getBoardThrowsProjectNotFoundWhenProjectMissing() {
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.empty());
 
@@ -82,6 +84,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("호출자가 워크스페이스 멤버가 아니면 보드 조회는 AUTH_FORBIDDEN을 던진다")
   void getBoardThrowsForbiddenWhenCallerIsNotMember() {
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(WORKSPACE_ID));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID)).thenReturn(Optional.empty());
@@ -94,6 +97,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("보드는 task를 다섯 상태 그룹에 순서대로 나누고 빈 그룹도 유지한다")
   void getBoardBucketsTasksIntoFiveGroupsInOrderAndKeepsEmptyGroups() {
     stubMember();
     UUID backlogId = UUID.randomUUID();
@@ -152,6 +156,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("보드는 담당자 프로필을 한 번에 조회해 카드의 assignee를 채운다")
   void getBoardFillsAssigneeFromProfilesInOneBatch() {
     stubMember();
     UUID assigned = UUID.randomUUID();
@@ -214,6 +219,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("보드는 저장된 urgent priority를 그대로 반환한다")
   void getBoardReturnsStoredUrgent() {
     stubMember();
     UUID taskId = UUID.randomUUID();
@@ -234,6 +240,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("보드는 자료 개수를 한 번에 조회해 채우고 자료가 없으면 0으로 둔다")
   void getBoardFillsMaterialCountFromLinksInOneBatch() {
     stubMember();
     UUID linked = UUID.randomUUID();
@@ -267,6 +274,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("태스크 생성은 요청 값과 워크스페이스, 호출자를 todo 상태 command로 전달한다")
   void createTaskPassesCommandThroughToCreator() {
     stubMember();
     TaskSnapshot created = snapshot(UUID.randomUUID(), "제목", "pm", "high", "todo");
@@ -291,6 +299,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("호출자가 워크스페이스 멤버가 아니면 태스크 생성은 AUTH_FORBIDDEN을 던진다")
   void createTaskThrowsForbiddenWhenCallerIsNotMember() {
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(WORKSPACE_ID));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID)).thenReturn(Optional.empty());
@@ -303,6 +312,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("task가 없으면 상세 조회는 TASK_NOT_FOUND를 던진다")
   void getTaskDetailThrowsTaskNotFoundWhenTaskMissing() {
     when(taskReader.findScope(TASK_ID)).thenReturn(Optional.empty());
 
@@ -313,6 +323,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("삭제된 task의 워크스페이스 멤버가 아니면 복원은 AUTH_FORBIDDEN을 던지고 복원하지 않는다")
   void restoreTaskThrowsForbiddenForNonMemberOfDeletedTaskWorkspace() {
     when(taskReader.findScopeIncludingDeleted(TASK_ID))
         .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
@@ -326,6 +337,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("task 워크스페이스 멤버가 아니면 상세 조회는 AUTH_FORBIDDEN을 던지고 원장을 조회하지 않는다")
   void getTaskDetailThrowsForbiddenForNonMemberOfTaskWorkspace() {
     when(taskReader.findScope(TASK_ID))
         .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
@@ -341,6 +353,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("상세 조회는 task보다 draft 원장을 먼저 읽고 draft_status를 반환한다")
   void getTaskDetailReadsLedgerBeforeTask() {
     when(taskDraftStatusReader.statusOf(TASK_ID)).thenReturn(DraftStatus.GENERATING);
     when(taskReader.findScope(TASK_ID))
@@ -360,6 +373,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("원장 행이 없는 task의 상세는 draft_status를 READY로 반환한다")
   void getTaskDetailReturnsReadyWhenTaskHasNoLedgerRow() {
     // 비동기 도입 이전·비활성·Signal을 거치지 않은 task가 여기 해당한다.
     when(taskDraftStatusReader.statusOf(TASK_ID)).thenReturn(DraftStatus.READY);
@@ -374,6 +388,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("상세 조회는 담당자 프로필을 결합하고 저장된 urgent priority를 반환한다")
   void getTaskDetailJoinsAssigneeProfileAndReturnsStoredUrgent() {
     UUID assigneeId = UUID.randomUUID();
     when(taskReader.findScope(TASK_ID))
@@ -405,6 +420,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("담당자와 purpose가 없으면 상세는 null과 빈 목록을 반환한다")
   void getTaskDetailReturnsNullAssigneeAndPurposeWhenUnset() {
     when(taskReader.findScope(TASK_ID))
         .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
@@ -423,6 +439,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("상세 조회는 민수 산출물 필드를 변환 없이 그대로 반환한다")
   void getTaskDetailPassesMinsuFieldsThroughUnchanged() {
     UUID questionId = UUID.randomUUID();
     when(taskReader.findScope(TASK_ID))
@@ -448,6 +465,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("상세 조회는 TaskMaterialAssembler가 조립한 자료를 materials로 반환한다")
   void getTaskDetailUsesAssembledMaterials() {
     MobileTaskDetail.Material material =
         new MobileTaskDetail.Material(
@@ -472,6 +490,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("task가 없으면 수정은 TASK_NOT_FOUND를 던진다")
   void updateTaskThrowsTaskNotFoundWhenTaskMissing() {
     when(taskReader.findScope(TASK_ID)).thenReturn(Optional.empty());
 
@@ -496,6 +515,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("호출자가 워크스페이스 멤버가 아니면 수정은 AUTH_FORBIDDEN을 던진다")
   void updateTaskThrowsForbiddenWhenCallerIsNotMember() {
     when(taskReader.findScope(TASK_ID))
         .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
@@ -522,12 +542,14 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("단일 role 요청이 이미 지정된 role이면 기존 roles를 유지한다")
   void updateTaskKeepsExistingRolesWhenRequestedRoleIsAlreadyAssigned() {
     assertThat(rolesSentForSingleRoleUpdate(TaskRole.PM))
         .containsExactlyInAnyOrder(TaskRole.PM, TaskRole.BACKEND);
   }
 
   @Test
+  @DisplayName("단일 role 요청이 지정되지 않은 role이면 roles를 그 role로 교체한다")
   void updateTaskReplacesRolesWhenRequestedRoleIsNotAssigned() {
     assertThat(rolesSentForSingleRoleUpdate(TaskRole.DESIGN)).containsExactly(TaskRole.DESIGN);
   }
@@ -578,6 +600,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("수정은 편집 가능한 전체 상태를 command로 전달한다")
   void updateTaskSendsFullEditableStateToEditor() {
     when(taskReader.findScope(TASK_ID))
         .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
@@ -616,6 +639,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("task가 없으면 체크리스트 토글은 TASK_NOT_FOUND를 던진다")
   void toggleChecklistItemThrowsTaskNotFoundWhenTaskMissing() {
     when(taskReader.findScope(TASK_ID)).thenReturn(Optional.empty());
 
@@ -628,6 +652,7 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("체크리스트 토글은 writer에 위임하고 갱신된 체크리스트를 반환한다")
   void toggleChecklistItemPassesThroughToEditor() {
     UUID itemId = UUID.randomUUID();
     when(taskReader.findScope(TASK_ID))

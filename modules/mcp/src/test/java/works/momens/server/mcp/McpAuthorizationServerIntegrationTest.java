@@ -57,7 +57,6 @@ import works.momens.server.workspace.membership.WorkspaceMembershipReader;
       "momens.mcp.oauth.consent-uri="
     })
 @AutoConfigureMockMvc
-@DisplayName("MCP OAuth discovery·client 등록 통합 테스트")
 class McpAuthorizationServerIntegrationTest extends AbstractPostgresIntegrationTest {
 
   private static final Instant NOW = Instant.parse("2026-09-24T00:00:00Z");

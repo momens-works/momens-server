@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -39,6 +40,7 @@ class MinsuContextTest {
           .withUserConfiguration(TestApplication.class);
 
   @Test
+  @DisplayName("유효한 설정으로 기동하고 client 생성이 실패하면 fallback draft를 반환한다")
   void startsWithValidEnabledConfigAndTurnsClientFactoryFailureIntoFallback() {
     contextRunner
         .withPropertyValues(
@@ -63,6 +65,7 @@ class MinsuContextTest {
   }
 
   @ParameterizedTest
+  @DisplayName("설정이 유효하지 않아도 기동하고 client를 만들지 않으며 설정 유효 gauge를 0으로 둔다")
   @MethodSource("invalidConfiguration")
   void startsWithInvalidProviderModelOrLocationAndDoesNotCreateClient(
       String property, String value) {

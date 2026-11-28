@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.project.task.BoardTask;
 import works.momens.server.project.task.TaskPriority;
@@ -18,11 +19,13 @@ class MobileTaskFilterTest {
   private static final LocalDate DUE_DATE = LocalDate.of(2026, 10, 27);
 
   @Test
+  @DisplayName("조건 없는 필터는 role·담당자·due_date가 없는 task도 포함한다")
   void noneMatchesTaskWithoutRolesAssigneeAndDueDate() {
     assertThat(MobileTaskFilter.none().matches(task(List.of(), "low", null, null))).isTrue();
   }
 
   @Test
+  @DisplayName("같은 필터 안의 값은 OR로 결합한다")
   void valuesInSameFilterAreCombinedWithOr() {
     MobileTaskFilter filter =
         new MobileTaskFilter(
@@ -37,6 +40,7 @@ class MobileTaskFilterTest {
   }
 
   @Test
+  @DisplayName("서로 다른 필터는 AND로 결합한다")
   void differentFiltersAreCombinedWithAnd() {
     MobileTaskFilter filter =
         new MobileTaskFilter(
@@ -53,6 +57,7 @@ class MobileTaskFilterTest {
   }
 
   @Test
+  @DisplayName("due_date 범위는 양 끝을 포함하고 due_date가 없는 task는 제외한다")
   void dueDateRangeIncludesBothEndsAndExcludesTaskWithoutDueDate() {
     LocalDate to = DUE_DATE.plusDays(6);
     MobileTaskFilter range = dueDateFilter(DUE_DATE, to);
@@ -73,6 +78,7 @@ class MobileTaskFilterTest {
   }
 
   @Test
+  @DisplayName("unassigned 필터는 담당자가 없는 task만 포함한다")
   void unassignedMatchesOnlyTaskWithoutAssignee() {
     MobileTaskFilter filter = new MobileTaskFilter(Set.of(), Set.of(), null, null, true);
 
@@ -81,6 +87,7 @@ class MobileTaskFilterTest {
   }
 
   @Test
+  @DisplayName("선택한 담당자들은 OR로 결합하고 담당자가 없는 task는 제외한다")
   void selectedAssigneesAreCombinedWithOr() {
     UUID otherAssigneeId = UUID.randomUUID();
     MobileTaskFilter filter =
@@ -93,6 +100,7 @@ class MobileTaskFilterTest {
   }
 
   @Test
+  @DisplayName("선택한 담당자와 unassigned는 OR로 결합한다")
   void selectedAssigneesAndUnassignedAreCombinedWithOr() {
     MobileTaskFilter filter =
         new MobileTaskFilter(Set.of(), Set.of(), null, Set.of(ASSIGNEE_ID), true);

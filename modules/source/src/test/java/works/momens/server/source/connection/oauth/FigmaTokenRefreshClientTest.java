@@ -29,7 +29,6 @@ import works.momens.server.source.connection.oauth.ProviderDefinition.ClientAuth
 import works.momens.server.source.connection.oauth.ProviderDefinition.IdentityMethod;
 import works.momens.server.source.connection.oauth.ProviderDefinition.TokenBodyFormat;
 
-@DisplayName("Figma token 갱신 HTTP 경계")
 class FigmaTokenRefreshClientTest {
 
   private static final OAuthProvider PROVIDER =

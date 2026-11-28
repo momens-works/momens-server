@@ -21,7 +21,6 @@ import works.momens.server.project.blocker.BlockerReader;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({JpaAuditingConfig.class, BlockerReaderImpl.class})
-@DisplayName("BlockerReader 통합 테스트")
 class BlockerReaderIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private BlockerReader blockerReader;

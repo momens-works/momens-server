@@ -7,6 +7,7 @@ import io.swagger.v3.oas.models.examples.Example;
 import io.swagger.v3.oas.models.media.MediaType;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.common.api.CommonErrorCode;
 
@@ -15,6 +16,7 @@ class SwaggerErrorExampleGeneratorTest {
   private final SwaggerErrorExampleGenerator generator = new SwaggerErrorExampleGenerator();
 
   @Test
+  @DisplayName("에러 코드를 status별 응답으로 묶고 Standard 에러 예시를 추가한다")
   void addsStandardErrorExamplesByStatus() {
     Operation operation = new Operation();
 

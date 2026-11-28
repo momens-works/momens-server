@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -26,6 +27,7 @@ class McpReadPageTest {
   record Item(UUID id, Instant createdAt, String text) {}
 
   @ParameterizedTest
+  @DisplayName("범위를 벗어나거나 정수가 아닌 limit은 거부한다")
   @ValueSource(strings = {"0", "101", "-1", "1.5", "2147483648", "null", "\"20\"", "true"})
   void rejectsInvalidLimits(String limit) {
     assertThatThrownBy(() ->
@@ -34,6 +36,7 @@ class McpReadPageTest {
   }
 
   @Test
+  @DisplayName("cursor는 마이크로초 시각을 보존하고 도구·workspace·사용자·필터가 바뀌면 거부된다")
   void cursorPreservesMicrosecondsAndBindsToolWorkspaceUserAndFilters() {
     var args = mapper.createObjectNode().put("status", "todo").put("limit", 1);
     McpReadPage page = McpReadPage.parse("list_tasks", args, context);
@@ -75,6 +78,7 @@ class McpReadPageTest {
   }
 
   @Test
+  @DisplayName("바이트 한도로 잘린 페이지는 유니코드를 쪼개지 않고 마지막 출력 행부터 이어진다")
   void byteLimitedPageContinuesFromLastEmittedRowAndNeverSplitsUnicode() {
     List<Item> rows =
         IntStream.range(0, 101)
@@ -100,6 +104,7 @@ class McpReadPageTest {
   }
 
   @Test
+  @DisplayName("Instant 범위를 벗어난 cursor 시각은 파싱 단계에서 거부한다")
   void rejectsOutOfRangeCursorTimeBeforeDatabaseAccess() {
     var args = mapper.createObjectNode();
     var page = McpReadPage.parse("list_tasks", args, context);
@@ -115,6 +120,7 @@ class McpReadPageTest {
   }
 
   @Test
+  @DisplayName("형식이 잘못되거나 너무 긴 cursor는 거부한다")
   void rejectsMalformedAndOversizedCursors() {
     for (String cursor : List.of("", "%%%", "a".repeat(1025))) {
       assertThatThrownBy(() ->

@@ -71,7 +71,7 @@ class WorkspaceMemberServiceTest {
   }
 
   @Test
-  @DisplayName("요청받은 role을 workspace 모듈에 그대로 전달합니다")
+  @DisplayName("요청받은 role을 workspace 모듈에 그대로 전달한다")
   void changeRolePassesRoleToEditor() {
     workspaceExists();
     callerHasRole(WorkspaceRole.ADMIN);

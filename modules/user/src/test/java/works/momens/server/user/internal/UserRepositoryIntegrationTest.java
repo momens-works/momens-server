@@ -2,6 +2,7 @@ package works.momens.server.user.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -20,6 +21,7 @@ class UserRepositoryIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private TestEntityManager entityManager;
 
   @Test
+  @DisplayName("사용자를 저장하면 UUID v4 id와 감사 시각을 채운다")
   void savesUserWithGeneratedIdAndAuditFields() {
     User saved = userRepository.save(User.builder().email("a@momens.works").name("홍길동").build());
 
@@ -30,6 +32,7 @@ class UserRepositoryIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("저장한 사용자를 다시 조회한다")
   void readsBackPersistedUser() {
     User saved = userRepository.save(User.builder().email("b@momens.works").name("이름").build());
     entityManager.flush();

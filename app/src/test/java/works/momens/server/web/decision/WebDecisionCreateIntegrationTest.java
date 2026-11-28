@@ -44,7 +44,6 @@ import works.momens.server.project.core.ProjectReader;
 import works.momens.server.project.decision.CreateDecisionCommand;
 import works.momens.server.project.decision.DecisionWriter;
 
-@DisplayName("Decision 생성 API 통합 테스트")
 @SpringBootTest
 @AutoConfigureMockMvc
 class WebDecisionCreateIntegrationTest extends AbstractPostgresIntegrationTest {

@@ -6,6 +6,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -26,6 +27,7 @@ class ProjectSubDomainBoundaryTests {
   private final JavaClasses projectClasses = new ClassFileImporter().importPackages(BASE);
 
   @Test
+  @DisplayName("project 하위 도메인 사이에 순환 의존이 없다")
   void subDomainsAreFreeOfCycles() {
     SlicesRuleDefinition.slices()
         .matching(BASE + ".(*)..")
@@ -42,6 +44,7 @@ class ProjectSubDomainBoundaryTests {
    * 대상 식별자를 사용하므로 다른 하위 도메인에 의존하지 않습니다.
    */
   @Test
+  @DisplayName("project 하위 도메인은 허용된 방향으로만 의존한다")
   void subDomainsDependOnlyInTheAllowedDirection() {
     denyDependency("decision", List.of("task", "taskupdate", "milestone", "blocker"));
     denyDependency("core", List.of("task", "taskupdate", "milestone", "blocker", "decision"));

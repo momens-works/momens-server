@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -47,6 +48,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("멤버에게 프로젝트 스냅샷과 빈 시그널 요약을 반환하고 progress는 태스크로 계산한다")
   void returnsProjectSnapshotForMember() throws Exception {
     UserProfile jinsu = userService.findOrCreate("brief-it-jinsu@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("brief-snapshot");
@@ -84,6 +86,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("priorities는 backlog·done·cancelled를 제외하고 priority와 생성 시각 순으로 4개까지 반환한다")
   void ranksPrioritiesByPriorityThenOldestCreationAndLimitsToFour() throws Exception {
     UserProfile jinsu =
         userService.findOrCreate("brief-it-priority-jinsu@momens.works", "신진수", null);
@@ -120,6 +123,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("당일 시그널은 전환된 것까지 집계하고 다른 날과 삭제된 시그널은 제외한다")
   void returnsTodaySignalsIncludingConvertedAndExcludingOtherDays() throws Exception {
     UserProfile jinsu = userService.findOrCreate("brief-it-signal-jinsu@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("brief-signal");
@@ -171,6 +175,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("시그널 요약은 cursor로 다음 페이지를 이어 조회하고 filter로 type을 거른다")
   void paginatesSignalSummaryWithCursorAndFilter() throws Exception {
     UserProfile jinsu = userService.findOrCreate("brief-it-page-jinsu@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("brief-page");
@@ -221,6 +226,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("브리프는 시그널 첫 20개를 담고 next_cursor로 나머지를 이어 조회한다")
   void briefPrefetchesFirstPageAndCursorContinuesToOverflowItem() throws Exception {
     UserProfile jinsu = userService.findOrCreate("brief-it-overflow@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("brief-overflow");
@@ -271,6 +277,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("조회 중 날짜가 바뀌어도 cursor는 첫 페이지의 당일 범위를 유지한다")
   void keepsTodayWindowAcrossDayBoundaryWhenPaginating() throws Exception {
     UserProfile jinsu =
         userService.findOrCreate("brief-it-day-boundary-jinsu@momens.works", "신진수", null);
@@ -316,6 +323,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("filter를 지정하면 다른 type이 섞여 있어도 모든 cursor 페이지에서 해당 type만 반환한다")
   void keepsSingleFilterAcrossCursorPagesAmongOtherTypes() throws Exception {
     UserProfile jinsu =
         userService.findOrCreate("brief-it-filter-page-jinsu@momens.works", "신진수", null);
@@ -369,6 +377,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("형식이 잘못된 cursor는 COMMON_VALIDATION_FAILED와 cursor 필드를 응답한다")
   void returnsValidationFailedForMalformedCursor() throws Exception {
     UserProfile jinsu = userService.findOrCreate("brief-it-cursor-jinsu@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("brief-cursor");
@@ -388,6 +397,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("target_date와 summary가 없으면 null로 응답한다")
   void returnsNullableSnapshotFieldsAsNull() throws Exception {
     // target_date와 summary는 스키마상 nullable이라 값이 없으면 null로 항상 포함된다(명세 예시와 동일한 키 구성).
     UserProfile gyuil = userService.findOrCreate("brief-it-gyuil@momens.works", "김규일", null);
@@ -408,6 +418,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("progress는 cancelled와 삭제된 태스크를 빼고 done 비율로 계산한다")
   void progressCountsDoneAmongTasksExceptCancelledAndDeleted() throws Exception {
     UserProfile jinsu =
         userService.findOrCreate("brief-it-progress-jinsu@momens.works", "신진수", null);
@@ -435,6 +446,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("cancelled를 제외한 태스크가 모두 done이면 progress는 100이다")
   void progressIsHundredWhenEveryTaskExceptCancelledIsDone() throws Exception {
     UserProfile jinsu =
         userService.findOrCreate("brief-it-cancelled-jinsu@momens.works", "신진수", null);
@@ -452,6 +464,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("done 태스크를 todo로 되돌리면 progress가 줄어든다")
   void progressDecreasesWhenDoneTaskGoesBackToTodo() throws Exception {
     UserProfile jinsu =
         userService.findOrCreate("brief-it-regress-jinsu@momens.works", "신진수", null);
@@ -482,6 +495,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("워크스페이스 멤버가 아니면 403 AUTH_FORBIDDEN으로 응답한다")
   void returnsForbiddenWhenCallerIsNotWorkspaceMember() throws Exception {
     UserProfile gyuil = userService.findOrCreate("brief-it-owner-gyuil@momens.works", "김규일", null);
     UserProfile jinsu =
@@ -500,6 +514,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("없는 프로젝트는 404 PROJECT_NOT_FOUND로 응답한다")
   void returnsNotFoundForUnknownProject() throws Exception {
     UserProfile caller = userService.findOrCreate("brief-it-404@momens.works", "신진수", null);
 
@@ -513,6 +528,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("시그널 요약 조회에서도 없는 프로젝트는 404 PROJECT_NOT_FOUND로 응답한다")
   void returnsNotFoundForUnknownProjectOnSignalSummaryPage() throws Exception {
     UserProfile caller = userService.findOrCreate("brief-it-page-404@momens.works", "신진수", null);
 
@@ -526,6 +542,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("토큰이 없으면 401 AUTH_UNAUTHORIZED로 응답한다")
   void returnsStandardUnauthorizedWithoutToken() throws Exception {
     mockMvc
         .perform(

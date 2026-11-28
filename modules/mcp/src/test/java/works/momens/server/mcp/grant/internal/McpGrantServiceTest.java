@@ -29,7 +29,6 @@ import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("MCP Grant 서비스 단위 테스트")
 class McpGrantServiceTest {
 
   private static final Instant NOW = Instant.parse("2026-09-23T08:00:00Z");

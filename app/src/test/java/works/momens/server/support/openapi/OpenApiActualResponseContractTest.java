@@ -10,6 +10,7 @@ import com.atlassian.oai.validator.OpenApiInteractionValidator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -41,6 +42,7 @@ class OpenApiActualResponseContractTest extends AbstractPostgresIntegrationTest 
   @Autowired private UserService userService;
 
   @Test
+  @DisplayName("/api/me 조회 응답은 문서화된 계약과 일치하고 키가 snake_case다")
   void meResponseMatchesDocumentedContract() throws Exception {
     OpenApiInteractionValidator validator = validatorFromLiveSpec();
     UserProfile user =
@@ -64,6 +66,7 @@ class OpenApiActualResponseContractTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("/api/me 수정 요청과 응답은 문서화된 계약과 일치하고 응답 키가 snake_case다")
   void updateMeRequestAndResponseMatchDocumentedContract() throws Exception {
     OpenApiInteractionValidator validator = validatorFromLiveSpec();
     UserProfile user = userService.findOrCreate("contract-patch-it@momens.works", "홍길동", null);
@@ -93,6 +96,7 @@ class OpenApiActualResponseContractTest extends AbstractPostgresIntegrationTest 
    * {@code me} 스키마가 실제와 같은 shape인지 직접 확인해 이 회귀를 막는다.
    */
   @Test
+  @DisplayName("bootstrap 응답은 문서화된 계약과 일치하고 문서의 me 스키마는 user로 감싸지 않는다")
   void bootstrapResponseMatchesDocumentedContract() throws Exception {
     String spec = fetchApiDocs();
     OpenApiInteractionValidator validator =

@@ -70,7 +70,7 @@ class TaskWriteControllerTest {
   }
 
   @Test
-  @DisplayName("legacy 값이나 대소문자가 다른 status를 보내면 서비스를 호출하지 않고 400을 응답합니다")
+  @DisplayName("legacy 값이나 대소문자가 다른 status를 보내면 서비스를 호출하지 않고 400을 응답한다")
   void rejectsLegacyAndCaseMismatchedStatus() throws Exception {
     for (String status : new String[] {"progress", "Done"}) {
       mockMvc
@@ -86,7 +86,7 @@ class TaskWriteControllerTest {
   }
 
   @Test
-  @DisplayName("웹 태스크 생성 및 수정 요청에 빈 roles 목록이나 중복된 role을 전달하면 요청을 거부합니다")
+  @DisplayName("웹 태스크 생성 및 수정 요청에 빈 roles 목록이나 중복된 role을 전달하면 요청을 거부한다")
   void rejectsEmptyOrDuplicateRolesOnCreateAndUpdate() throws Exception {
     for (String roles : new String[] {"[]", "[\"pm\",\"pm\"]"}) {
       mockMvc

@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -77,6 +78,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("수정하면 제목·역할·우선순위·상태·설명·담당자를 바꾼다")
   void updateReplacesEditableFields() {
     Fixture fixture = newTask();
     UUID assigneeId = ProjectSeedSql.insertUser(entityManager, "assignee@momens.works");
@@ -102,6 +104,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("역할을 추가해도 유지되는 역할 행은 다시 만들지 않는다")
   void updateAddsRoleWithoutRecreatingKeptRole() {
     Fixture fixture = newTask();
     entityManager
@@ -138,6 +141,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("워크스페이스를 떠난 담당자라도 바꾸지 않으면 수정을 허용한다")
   void updateAllowsUnchangedAssigneeWhoLeftWorkspace() {
     Fixture fixture = newTask();
     UUID assigneeId = ProjectSeedSql.insertUser(entityManager, "former-assignee@momens.works");
@@ -168,6 +172,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("assignee_id가 null이면 담당자를 비운다")
   void updateClearsAssigneeWhenAssigneeIdIsNull() {
     Fixture fixture = newTask();
     UUID assigneeId = ProjectSeedSql.insertUser(entityManager, "clear@momens.works");
@@ -198,6 +203,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("checklist를 요청한 순서와 완료 상태로 교체하고 빠진 항목은 삭제한다")
   void updateReplacesChecklistWithCompletedAndOrder() {
     Fixture fixture = newTask();
     TaskDetail seeded =
@@ -247,6 +253,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("없는 checklist 항목 id로 수정하면 TASK_CHECKLIST_ITEM_NOT_FOUND로 거부한다")
   void updateRejectsUnknownChecklistItemId() {
     Fixture fixture = newTask();
 
@@ -267,6 +274,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("checklist 항목 id가 중복되면 COMMON_VALIDATION_FAILED로 거부한다")
   void updateRejectsDuplicateChecklistItemId() {
     Fixture fixture = newTask();
     TaskDetail seeded =
@@ -301,6 +309,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("checklist 항목을 토글하면 완료 상태가 바뀐다")
   void toggleChecklistItemChangesCompleted() {
     Fixture fixture = newTask();
     TaskDetail seeded =
@@ -322,6 +331,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("없는 checklist 항목을 토글하면 TASK_CHECKLIST_ITEM_NOT_FOUND로 거부한다")
   void toggleChecklistItemRejectsUnknownItem() {
     Fixture fixture = newTask();
 
@@ -333,6 +343,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("없는 태스크를 수정하면 TASK_NOT_FOUND로 거부한다")
   void updateRejectsUnknownTask() {
     assertThatThrownBy(() ->
             taskWriter.update(
@@ -351,6 +362,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("수정해도 열린질문과 다음행동은 유지한다")
   void updateKeepsMinsuFields() {
     Fixture fixture = newTask();
     // 민수 산출물은 수정 요청에 없고 이 서버가 쓰지 않는 값이라, 수정 화면이 저장해도 그대로 남아야 한다
@@ -379,6 +391,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("범위 조회는 태스크의 범위를 반환하고 소프트 삭제되거나 없는 태스크는 빈 값을 반환한다")
   void findScopeReturnsScopeAndEmptyForSoftDeleted() {
     Fixture fixture = newTask();
 
@@ -397,6 +410,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("생성자가 아닌 사용자가 삭제하면 AUTH_FORBIDDEN으로 거부하고 태스크를 유지한다")
   void deleteAsCreatorRejectsOtherUser() {
     Fixture fixture = newTask();
 
@@ -408,6 +422,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("생성자만 복구할 수 있고 삭제 전 상태로 되살려 task.restored를 발행한다")
   void restoreAsCreatorKeepsDeletedStateAndPublishesRestored() {
     Fixture fixture = newTask();
     taskWriter.update(
@@ -451,6 +466,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("삭제되지 않은 태스크를 복구하면 아무것도 하지 않고 task.restored를 발행하지 않는다")
   void restoreAsCreatorIgnoresTaskNotDeleted() {
     Fixture fixture = newTask();
 

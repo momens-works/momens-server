@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.security.Principal;
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -41,6 +42,7 @@ class MobileUserControllerTest {
   private final Principal principal = USER_ID::toString;
 
   @Test
+  @DisplayName("내 정보 조회는 계정 정보를 snake_case로 반환한다")
   void getMeReturnsSnakeCaseAccountInfo() throws Exception {
     when(userService.getProfile(eq(USER_ID)))
         .thenReturn(profile("https://cdn.momens.works/avatars/minji.png"));
@@ -55,6 +57,7 @@ class MobileUserControllerTest {
   }
 
   @Test
+  @DisplayName("프로필 사진이 없으면 avatar_url을 생략하지 않고 null로 반환한다")
   void getMeReturnsNullAvatarUrlWhenProfileImageIsNotSet() throws Exception {
     when(userService.getProfile(eq(USER_ID))).thenReturn(profile(null));
 

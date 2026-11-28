@@ -51,6 +51,7 @@ class TaskWriterImplTest {
   @InjectMocks private TaskWriterImpl taskWriter;
 
   @Test
+  @DisplayName("생성하면 명령의 상태·우선순위·역할로 저장하고 task.created 이벤트를 발행한다")
   void createUsesCommandPolicyAndAppendsCreatedEvent() {
     UUID projectId = UUID.randomUUID();
     UUID workspaceId = UUID.randomUUID();
@@ -89,6 +90,7 @@ class TaskWriterImplTest {
   }
 
   @Test
+  @DisplayName("signal에서 생성하면 상태와 origin을 유지하고 priority가 없으면 medium으로 저장한다")
   void createKeepsSignalStatusAndOriginAndDefaultsMissingPriority() {
     UUID projectId = UUID.randomUUID();
     UUID workspaceId = UUID.randomUUID();
@@ -119,6 +121,7 @@ class TaskWriterImplTest {
   }
 
   @Test
+  @DisplayName("생성하면 설명·상태·마일스톤·담당자·마감일을 저장한다")
   void createStoresAllCanonicalFields() {
     UUID projectId = UUID.randomUUID();
     UUID workspaceId = UUID.randomUUID();
@@ -155,6 +158,7 @@ class TaskWriterImplTest {
   }
 
   @Test
+  @DisplayName("부분 수정은 지정한 필드만 반영한다")
   void patchAppliesOnlyFieldsMarkedAsSet() {
     UUID projectId = UUID.randomUUID();
     UUID workspaceId = UUID.randomUUID();
@@ -200,6 +204,7 @@ class TaskWriterImplTest {
   }
 
   @Test
+  @DisplayName("워크스페이스 멤버가 아닌 담당자로 바꾸면 COMMON_VALIDATION_FAILED로 거부한다")
   void updateRejectsChangedAssigneeWhoIsNotWorkspaceMember() {
     UUID projectId = UUID.randomUUID();
     UUID workspaceId = UUID.randomUUID();

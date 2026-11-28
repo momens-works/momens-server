@@ -29,6 +29,7 @@ class UserServiceIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private UserRepository userRepository;
 
   @Test
+  @DisplayName("없는 이메일이면 새 사용자를 만들어 프로필을 반환한다")
   void findOrCreateCreatesNewUser() {
     UserProfile created = userService.findOrCreate("new@momens.works", "홍길동", "https://a/x.png");
 
@@ -64,6 +65,7 @@ class UserServiceIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("프로필 수정은 전달한 필드만 바꾼다")
   void updateProfileChangesProvidedFieldsOnly() {
     UUID id = userService.findOrCreate("edit@momens.works", "원래", null).id();
 
@@ -77,6 +79,7 @@ class UserServiceIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("여러 프로필 조회는 존재하는 사용자만 반환한다")
   void getProfilesReturnsOnlyExistingUsers() {
     UUID kim = userService.findOrCreate("kim@momens.works", "김민지", "https://a/kim.png").id();
     UUID lee = userService.findOrCreate("lee@momens.works", "이서준", null).id();
@@ -106,6 +109,7 @@ class UserServiceIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("없는 사용자의 프로필을 조회하면 USER_NOT_FOUND로 거부한다")
   void getProfileThrowsWhenMissing() {
     assertThatThrownBy(() -> userService.getProfile(UUID.randomUUID()))
         .isInstanceOf(BusinessException.class)

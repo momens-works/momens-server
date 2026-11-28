@@ -5,6 +5,7 @@ import static org.mockito.BDDMockito.given;
 
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -41,6 +42,7 @@ class MilestoneCreatorIntegrationTest extends AbstractPostgresIntegrationTest {
   @MockitoBean private WorkspaceMembershipReader workspaceMembershipReader;
 
   @Test
+  @DisplayName("요청한 소유자와 레거시 기본값으로 마일스톤을 저장한다")
   void savesRequestedOwnersAndLegacyDefaults() {
     Fixture fixture = newProject("momens-milestone");
     givenMembers(fixture.workspaceId(), fixture.requesterId());
@@ -64,6 +66,7 @@ class MilestoneCreatorIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("소유자를 생략하면 프로젝트 소유자가 아니라 요청자를 소유자로 저장한다")
   void ownsTheRequesterWhenOwnersAreOmitted() {
     Fixture fixture = newProject("momens-omitted-owners");
     UUID formerMember = ProjectSeedSql.insertUser(entityManager, "formermember@momens.works");

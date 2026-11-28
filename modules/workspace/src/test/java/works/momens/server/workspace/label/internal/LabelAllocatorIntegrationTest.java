@@ -10,6 +10,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -35,6 +36,7 @@ class LabelAllocatorIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private TestEntityManager entityManager;
 
   @Test
+  @DisplayName("워크스페이스마다 MOM label을 순서대로 발급한다")
   void allocatesSequentialMomLabelsPerWorkspace() {
     UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-seq");
 
@@ -44,6 +46,7 @@ class LabelAllocatorIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("워크스페이스마다 label 번호를 따로 센다")
   void keepsSequencesIndependentAcrossWorkspaces() {
     UUID first = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-a");
     UUID second = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-b");
@@ -54,6 +57,7 @@ class LabelAllocatorIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("prefix마다 label 번호를 따로 센다")
   void keepsSequencesIndependentAcrossPrefixes() {
     UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-prefix");
 
@@ -68,6 +72,7 @@ class LabelAllocatorIntegrationTest extends AbstractPostgresIntegrationTest {
    * MOM-0001..MOM-00NN}과 정확히 일치하면 중복도 누락도 없는 것입니다.
    */
   @Test
+  @DisplayName("같은 워크스페이스에 동시에 발급해도 번호가 겹치거나 빠지지 않는다")
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
   void allocatesWithoutDuplicatesUnderConcurrency() throws Exception {
     int threads = 20;

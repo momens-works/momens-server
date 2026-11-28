@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -30,6 +31,7 @@ class ExceptionCatchingTryBlocksTest {
   private final CallGraph callGraph = new CallGraph(classes);
 
   @Test
+  @DisplayName("도메인 에러 코드에 도달하며 BusinessException을 잡는 try 블록은 등록 목록과 일치한다")
   void registeredTryBlocksMatchTryBlocksCatchingDomainErrorCodes() {
     Set<String> catchingDomainErrorCodes =
         catchingTryBlocks()
@@ -47,6 +49,7 @@ class ExceptionCatchingTryBlocksTest {
   }
 
   @Test
+  @DisplayName("한 메서드에는 도메인 에러 코드에 도달하는 try 블록이 하나만 있다")
   void methodsHaveAtMostOneTryBlockCatchingDomainErrorCodes() {
     Map<String, Long> countByCodeUnit =
         catchingTryBlocks()

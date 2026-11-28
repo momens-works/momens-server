@@ -39,7 +39,6 @@ import works.momens.server.user.UserService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@DisplayName("웹 블로커 쓰기 통합 테스트")
 class WebBlockerWriteIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private MockMvc mockMvc;
   @Autowired private AccessTokenTestFactory accessTokens;

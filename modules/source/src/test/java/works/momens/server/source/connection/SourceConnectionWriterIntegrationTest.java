@@ -46,7 +46,6 @@ import works.momens.server.source.connection.oauth.FigmaWebhookCleaner;
   SourceConnectionWriterIntegrationTest.Transactions.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@DisplayName("source 연결 비활성화 PostgreSQL 통합 테스트")
 class SourceConnectionWriterIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private SourceConnectionWriter writer;

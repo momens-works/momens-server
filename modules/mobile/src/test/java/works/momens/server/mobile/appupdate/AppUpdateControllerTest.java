@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -29,6 +30,7 @@ class AppUpdateControllerTest {
   @Autowired private MockMvc mockMvc;
 
   @Test
+  @DisplayName("최소 버전보다 낮은 app_version이면 update_required를 true로 응답한다")
   void respondsUpdateRequiredForVersionBelowMinimum() throws Exception {
     mockMvc
         .perform(
@@ -41,6 +43,7 @@ class AppUpdateControllerTest {
   }
 
   @Test
+  @DisplayName("형식이 잘못된 app_version은 필드 이름과 함께 검증 실패로 거부한다")
   void rejectsMalformedAppVersionWithFieldName() {
     assertThatThrownBy(() ->
             mockMvc.perform(

@@ -39,7 +39,6 @@ import works.momens.server.project.milestone.MilestoneReader;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "momens.mcp.oauth.consent-uri=https://app.example.com/oauth/authorize")
 @AutoConfigureMockMvc
-@DisplayName("MCP OAuth 인증 경계와 도구 호출 통합 테스트")
 class McpOAuthSecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   @Value("${local.server.port}")
   int port;
