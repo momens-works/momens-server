@@ -22,7 +22,7 @@ class InvitationEmailSenderImplTest {
     return new InvitationEmail(
         "모먼스<script>",
         inviterName,
-        "gyuil@momens.works",
+        "gildong@momens.works",
         "jinsu@momens.works",
         "member",
         "raw-token",
@@ -41,7 +41,7 @@ class InvitationEmailSenderImplTest {
         .contains("A workspace admin invited you to join 모먼스<script> on Momens")
         .contains("https://app.momens.works/invite?token=raw-token")
         .contains("Fri, 28 Aug 2026 09:05:03 UTC")
-        .contains("gyuil@momens.works")
+        .contains("gildong@momens.works")
         .contains("help@momens.works");
     assertThat(message.html()).doesNotContain("{{.").contains("모먼스&lt;script&gt;");
   }

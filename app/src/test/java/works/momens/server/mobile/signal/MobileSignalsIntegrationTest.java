@@ -126,15 +126,15 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("workspace 멤버가 아니면 AUTH_FORBIDDEN을 반환한다")
   void returnsForbiddenWhenCallerIsNotWorkspaceMember() throws Exception {
-    UserProfile gyuil =
-        userService.findOrCreate("signals-it-owner-gyuil@momens.works", "김규일", null);
+    UserProfile gildong =
+        userService.findOrCreate("signals-it-owner-gildong@momens.works", "홍길동", null);
     UserProfile jinsu =
         userService.findOrCreate("signals-it-stranger-jinsu@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("signals-forbidden");
-    addMember(workspace, gyuil.id(), "owner");
-    UUID project = insertProject(workspace, gyuil.id(), "signals-forbidden-project");
+    addMember(workspace, gildong.id(), "owner");
+    UUID project = insertProject(workspace, gildong.id(), "signals-forbidden-project");
 
-    // 규일만 멤버인 workspace의 project를 진수 토큰으로 조회한다.
+    // 길동만 멤버인 workspace의 project를 진수 토큰으로 조회한다.
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/signals", project)
@@ -229,13 +229,13 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("상세 조회에서 workspace 멤버가 아니면 AUTH_FORBIDDEN을 반환한다")
   void returnsForbiddenOnDetailWhenNotMember() throws Exception {
-    UserProfile gyuil =
-        userService.findOrCreate("signals-it-detail-owner@momens.works", "김규일", null);
+    UserProfile gildong =
+        userService.findOrCreate("signals-it-detail-owner@momens.works", "홍길동", null);
     UserProfile jinsu =
         userService.findOrCreate("signals-it-detail-stranger@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("signals-detail-forbidden");
-    addMember(workspace, gyuil.id(), "owner");
-    UUID project = insertProject(workspace, gyuil.id(), "detail-forbidden-project");
+    addMember(workspace, gildong.id(), "owner");
+    UUID project = insertProject(workspace, gildong.id(), "detail-forbidden-project");
     UUID signal = insertSignal(workspace, project, "risk", "제목", null, null);
 
     mockMvc
@@ -434,13 +434,13 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("action 요청에서 workspace 멤버가 아니면 AUTH_FORBIDDEN을 반환한다")
   void actionsReturnForbiddenWhenNotMember() throws Exception {
-    UserProfile gyuil =
-        userService.findOrCreate("signals-it-action-owner@momens.works", "김규일", null);
+    UserProfile gildong =
+        userService.findOrCreate("signals-it-action-owner@momens.works", "홍길동", null);
     UserProfile jinsu =
         userService.findOrCreate("signals-it-action-stranger@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("signals-action-forbidden");
-    addMember(workspace, gyuil.id(), "owner");
-    UUID project = insertProject(workspace, gyuil.id(), "signals-action-forbidden-project");
+    addMember(workspace, gildong.id(), "owner");
+    UUID project = insertProject(workspace, gildong.id(), "signals-action-forbidden-project");
     UUID signal = insertSignal(workspace, project, "risk", "제목", null, null);
 
     mockMvc

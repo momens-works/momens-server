@@ -68,7 +68,7 @@ class OutboxAtomicityIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("두 번째 outbox insert가 실패하면 task, signal_action, 첫 outbox도 함께 rollback된다")
   void rollsBackTaskSignalActionAndFirstOutboxWhenSecondOutboxInsertFails() throws Exception {
-    UserProfile user = userService.findOrCreate("outbox-atomicity-it@momens.works", "김규일", null);
+    UserProfile user = userService.findOrCreate("outbox-atomicity-it@momens.works", "홍길동", null);
     UUID workspace = insertWorkspace("outbox-atomicity");
     addMember(workspace, user.id(), "owner");
     UUID project = insertProject(workspace, user.id(), "outbox-atomicity-project");

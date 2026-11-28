@@ -67,8 +67,7 @@ class MinsuContextTest {
   @ParameterizedTest
   @DisplayName("설정이 유효하지 않아도 기동하고 client를 만들지 않으며 설정 유효 gauge를 0으로 둔다")
   @MethodSource("invalidConfiguration")
-  void startsWithInvalidProviderModelOrLocationAndDoesNotCreateClient(
-      String property, String value) {
+  void startsWithInvalidConfigurationAndDoesNotCreateClient(String property, String value) {
     contextRunner
         .withPropertyValues(
             "momens.minsu.task-draft.enabled=true",

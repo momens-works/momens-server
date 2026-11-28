@@ -67,34 +67,34 @@ class ProjectMemberServiceTest {
   @DisplayName("검색어가 없으면 호출자를 맨 앞에 두고 나머지는 이름과 id 순으로 정렬한다")
   void listPutsCallerFirstThenSortsByNameAndIdWithoutQuery() {
     // 같은 이름이 둘일 때 id 보조 정렬로 순서가 결정적인지까지 본다.
-    UUID firstGyuil = UUID.fromString("00000000-0000-0000-0000-000000000001");
-    UUID secondGyuil = UUID.fromString("00000000-0000-0000-0000-000000000002");
+    UUID firstGildong = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    UUID secondGildong = UUID.fromString("00000000-0000-0000-0000-000000000002");
     UUID jinsu = UUID.fromString("00000000-0000-0000-0000-000000000003");
     stubMembers(
         profile(jinsu, "신진수", null),
-        profile(secondGyuil, "김규일", "https://a/2.png"),
-        profile(firstGyuil, "김규일", "https://a/1.png"));
+        profile(secondGildong, "홍길동", "https://a/2.png"),
+        profile(firstGildong, "홍길동", "https://a/1.png"));
 
     List<ProjectMember> members = projectMemberService.list(PROJECT_ID, jinsu, null);
 
     assertThat(members)
         .containsExactly(
             new ProjectMember(jinsu, "신진수", null),
-            new ProjectMember(firstGyuil, "김규일", "https://a/1.png"),
-            new ProjectMember(secondGyuil, "김규일", "https://a/2.png"));
+            new ProjectMember(firstGildong, "홍길동", "https://a/1.png"),
+            new ProjectMember(secondGildong, "홍길동", "https://a/2.png"));
   }
 
   @Test
   @DisplayName("검색어는 앞뒤 공백을 무시하고 대소문자 구분 없는 이름 부분 일치로 거른다")
   void listFiltersByNameContainingIgnoringCase() {
     UUID jinsu = UUID.randomUUID();
-    UUID gyuil = UUID.randomUUID();
-    stubMembers(profile(jinsu, "신진수", null), profile(gyuil, "Gyuil Kim", null));
+    UUID gildong = UUID.randomUUID();
+    stubMembers(profile(jinsu, "신진수", null), profile(gildong, "Gildong Hong", null));
 
     // 앞뒤 공백은 trim하고, 대소문자를 무시한 부분 일치로 거른다(2026-07-04 가결정).
-    assertThat(projectMemberService.list(PROJECT_ID, jinsu, " gYuIl "))
+    assertThat(projectMemberService.list(PROJECT_ID, jinsu, " gIlDoNg "))
         .extracting(ProjectMember::id)
-        .containsExactly(gyuil);
+        .containsExactly(gildong);
     assertThat(projectMemberService.list(PROJECT_ID, jinsu, "진수"))
         .extracting(ProjectMember::id)
         .containsExactly(jinsu);
@@ -104,7 +104,7 @@ class ProjectMemberServiceTest {
   @DisplayName("공백 검색어면 전체 멤버를 반환한다")
   void listReturnsAllMembersForBlankQuery() {
     UUID jinsu = UUID.randomUUID();
-    stubMembers(profile(jinsu, "신진수", null), profile(UUID.randomUUID(), "김규일", null));
+    stubMembers(profile(jinsu, "신진수", null), profile(UUID.randomUUID(), "홍길동", null));
 
     assertThat(projectMemberService.list(PROJECT_ID, jinsu, "   ")).hasSize(2);
   }

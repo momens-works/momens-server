@@ -41,12 +41,12 @@ class ProjectMemberControllerTest {
   @Test
   @DisplayName("멤버 목록을 snake_case로 반환하고 avatar_url이 없어도 null로 포함한다")
   void listMembersReturnsSnakeCaseMembers() throws Exception {
-    UUID gyuil = UUID.randomUUID();
+    UUID gildong = UUID.randomUUID();
     UUID jinsu = UUID.randomUUID();
     when(projectMemberService.list(eq(PROJECT_ID), eq(USER_ID), eq(null)))
         .thenReturn(
             List.of(
-                new ProjectMember(gyuil, "김규일", "https://a/gyuil.png"),
+                new ProjectMember(gildong, "홍길동", "https://a/gildong.png"),
                 new ProjectMember(jinsu, "신진수", null)));
 
     mockMvc
@@ -56,9 +56,9 @@ class ProjectMemberControllerTest {
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.members.length()").value(2))
-        .andExpect(jsonPath("$.members[0].id").value(gyuil.toString()))
-        .andExpect(jsonPath("$.members[0].name").value("김규일"))
-        .andExpect(jsonPath("$.members[0].avatar_url").value("https://a/gyuil.png"))
+        .andExpect(jsonPath("$.members[0].id").value(gildong.toString()))
+        .andExpect(jsonPath("$.members[0].name").value("홍길동"))
+        .andExpect(jsonPath("$.members[0].avatar_url").value("https://a/gildong.png"))
         // 신규 Standard 계약이라 avatar_url은 값이 없어도 null로 항상 포함된다(명세 예시와 동일).
         .andExpect(jsonPath("$.members[1].avatar_url", nullValue()));
   }

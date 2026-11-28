@@ -81,7 +81,7 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
-  @DisplayName("워크스페이스가 없으면 404로 응답한다")
+  @DisplayName("워크스페이스가 없으면 멤버 목록 조회에 404로 응답한다")
   void listReturnsNotFoundForMissingWorkspace() throws Exception {
     UserProfile caller = user("members-missing-ws@momens.works", "요청자");
 
@@ -135,7 +135,7 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
-  @DisplayName("대상이 owner이면 409로 응답한다")
+  @DisplayName("대상이 owner이면 역할 변경을 409로 거부한다")
   void updateRejectsOwnerTarget() throws Exception {
     UUID workspaceId = insertWorkspace("web-members-owner-protected");
     UserProfile admin = user("members-owner-protected-admin@momens.works", "관리자");
@@ -231,7 +231,7 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
-  @DisplayName("대상이 owner이면 409로 응답한다")
+  @DisplayName("대상이 owner이면 멤버 제거를 409로 거부한다")
   void removeRejectsOwnerTarget() throws Exception {
     UUID workspaceId = insertWorkspace("web-members-remove-owner");
     UserProfile admin = user("members-remove-owner-admin@momens.works", "관리자");
@@ -249,7 +249,7 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
-  @DisplayName("워크스페이스가 없으면 404로 응답한다")
+  @DisplayName("워크스페이스가 없으면 멤버 제거에 404로 응답한다")
   void removeReturnsNotFoundForMissingWorkspace() throws Exception {
     UserProfile caller = user("members-remove-missing-ws@momens.works", "요청자");
 
