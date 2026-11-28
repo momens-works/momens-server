@@ -70,7 +70,6 @@ import works.momens.server.workspace.membership.WorkspaceMembershipDetail;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
-@DisplayName("MCP 쓰기 도구 서비스 단위 테스트")
 class McpWriteToolServiceTest {
   private final WorkspaceReader workspaces = mock(WorkspaceReader.class);
   private final McpTaskLinks links =
@@ -530,6 +529,7 @@ class McpWriteToolServiceTest {
   }
 
   @ParameterizedTest
+  @DisplayName("마일스톤 수정에서 null이나 빈 문자열을 명시한 필드는 삭제한다")
   @ValueSource(strings = {"null", "\"\""})
   void explicitNullAndEmptyClearMilestoneFields(String value) {
     seed();
@@ -554,6 +554,7 @@ class McpWriteToolServiceTest {
   }
 
   @ParameterizedTest
+  @DisplayName("마일스톤 수정에서 타입이 잘못된 필드는 조회와 writer 호출 전에 거부한다")
   @ValueSource(
       strings = {
         "{\"description\":42}",
@@ -574,6 +575,7 @@ class McpWriteToolServiceTest {
   }
 
   @Test
+  @DisplayName("마일스톤 수정에서 새 설명·요약·목표일 값을 writer에 전달한다")
   void mapsMilestoneReplacementValues() {
     seed();
     when(milestoneWriter.update(any())).thenReturn(milestone(milestoneId, projectId, "Release"));

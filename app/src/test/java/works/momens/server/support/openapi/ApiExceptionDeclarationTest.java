@@ -10,6 +10,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.common.api.ApiException;
 import works.momens.server.common.api.ApiExceptions;
@@ -41,6 +42,7 @@ class ApiExceptionDeclarationTest {
   private final ApiExceptionResolver apiExceptionResolver = new ApiExceptionResolver();
 
   @Test
+  @DisplayName("@ApiException의 codes에 지정한 이름은 모두 해당 enum에 존재한다")
   void everyDeclaredCodeExistsInItsEnum() {
     List<String> failures = new ArrayList<>();
 
@@ -56,6 +58,7 @@ class ApiExceptionDeclarationTest {
   }
 
   @Test
+  @DisplayName("@ApiException을 선언한 메서드를 하나 이상 찾는다")
   void declaringMethodsAreFound() {
     assertThat(declaringMethods()).isNotEmpty();
   }

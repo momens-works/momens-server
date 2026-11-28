@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -19,6 +20,7 @@ class McpOriginValidationFilterTest {
               List.of(URI.create("https://app.momens.works"))));
 
   @Test
+  @DisplayName("허용되지 않은 Origin의 transport 요청은 403으로 거부한다")
   void rejectsUntrustedOriginOnTransportEndpoint() throws Exception {
     MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/mcp");
     request.addHeader("Origin", "https://attacker.example");
@@ -30,6 +32,7 @@ class McpOriginValidationFilterTest {
   }
 
   @Test
+  @DisplayName("설정된 Origin이나 Origin이 없는 요청은 통과시킨다")
   void acceptsConfiguredAndMissingOrigins() throws Exception {
     MockHttpServletRequest configured = new MockHttpServletRequest("POST", "/api/mcp");
     configured.addHeader("Origin", "https://app.momens.works");

@@ -21,6 +21,7 @@ class OutboxAppenderImplTest {
   @InjectMocks private OutboxAppenderImpl outboxAppender;
 
   @Test
+  @DisplayName("api-server 발행으로 저장하고 이벤트 타입과 aggregate id로 멱등키를 만든다")
   void appendsWithIssuedByApiServerAndComposedIdempotencyKey() {
     UUID workspaceId = UUID.randomUUID();
     UUID taskId = UUID.randomUUID();
@@ -42,6 +43,7 @@ class OutboxAppenderImplTest {
   }
 
   @Test
+  @DisplayName("payload에 null로 넣은 필드도 직렬화해 저장한다")
   void serializesExplicitNullFields() {
     UUID workspaceId = UUID.randomUUID();
     UUID taskId = UUID.randomUUID();

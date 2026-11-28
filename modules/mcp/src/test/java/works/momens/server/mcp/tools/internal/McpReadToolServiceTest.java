@@ -109,6 +109,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("읽기 도구 schema는 golden과 일치하고 외부 수정에 영향받지 않으며 scope로 필터링된다")
   void catalogMatchesGoldenAndDoesNotExposeMutableSchema() throws Exception {
     ArrayNode actual = mapper.createArrayNode();
     for (McpToolDefinition tool : service.list(context)) {
@@ -134,6 +135,7 @@ class McpReadToolServiceTest {
   }
 
   @ParameterizedTest
+  @DisplayName("철회된 grant는 도메인 조회 전에 모든 읽기 도구 호출을 차단한다")
   @ValueSource(
       strings = {
         "list_projects",
@@ -151,6 +153,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("탈퇴한 멤버와 필요한 scope가 제거된 grant의 호출을 거부한다")
   void deniesRemovedMembershipAndReducedGrantScopes() {
     when(memberships.roleOf(workspaceId, userId)).thenReturn(Optional.empty());
     assertThat(call("list_projects", "{}").path("isError").asBoolean()).isTrue();
@@ -162,6 +165,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("다른 워크스페이스와 부족한 token scope의 호출을 조회 전에 거부한다")
   void rejectsMismatchedGrantIdentityAndMissingTokenScope() {
     McpAuthenticationContext wrongWorkspace =
         new McpAuthenticationContext(
@@ -187,6 +191,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("프로젝트·멤버·마일스톤 목록은 기존 텍스트 응답을 유지한다")
   void preservesProjectMemberAndMilestoneText() {
     seed();
     assertThat(text(call("list_projects", "{}")))
@@ -201,6 +206,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("태스크 목록에 필터를 적용하고 태스크 상세에 활동 내역을 표시한다")
   void filtersTasksAndDisplaysDetailActivities() {
     seed();
     when(tasks.listPage(workspaceId, projectId, userId, false, "todo", null, null, 21))
@@ -226,6 +232,7 @@ class McpReadToolServiceTest {
   }
 
   @ParameterizedTest
+  @DisplayName("활동 작성자 프로필을 한 번에 조회하고 프로필이나 이름이 없는 작성자도 활동을 유지한다")
   @NullSource
   @ValueSource(strings = {" "})
   void batchesActivityAuthorsAndPreservesMissingProfilesAndKinds(String missingName) {
@@ -270,6 +277,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("작성자 id가 없는 활동은 Unknown author로 표시하고 작성자를 조회하지 않는다")
   void preservesActivitiesWithoutAuthorIdsAndSkipsAuthorLookup() {
     seed();
     when(updates.listPage(taskId, null, null, 11))
@@ -291,6 +299,7 @@ class McpReadToolServiceTest {
   }
 
   @ParameterizedTest
+  @DisplayName("v2는 미할당 별칭을 미할당 필터로 처리하고 list_tasks는 기존처럼 필터 없이 조회한다")
   @ValueSource(strings = {"none", "unassign", " UNASSIGNED "})
   void v2UnassignedAliasesPreserveLegacyContract(String alias) {
     String args = mapper.createObjectNode().put("assignee", alias).toString();
@@ -301,6 +310,7 @@ class McpReadToolServiceTest {
   }
 
   @ParameterizedTest
+  @DisplayName("v2는 me·이메일·이름·이름 일부로 담당자를 찾는다")
   @ValueSource(strings = {"me", " ALICE@example.com ", "alice", "Ali"})
   void v2ResolvesMemberReferences(String reference) {
     seed();
@@ -309,6 +319,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("첫 페이지에 없는 멤버는 다음 페이지를 조회해 담당자로 찾는다")
   void resolvesMemberBeyondFirstBatchWithoutCollectingWholeWorkspace() {
     List<WorkspaceMembershipDetail> first =
         IntStream.range(0, 100)
@@ -327,6 +338,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("v2는 프로젝트·미할당·상태 필터와 limit을 함께 reader에 전달한다")
   void pushesCombinedFiltersAndLimitToReader() {
     seed();
     call(
@@ -424,6 +436,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("태스크 id는 워크스페이스 범위로 조회하고 없으면 활동을 읽기 전에 거부한다")
   void taskLookupIsScopedBeforeReadingComments() {
     assertThat(call("get_task", "{\"task\":\"" + taskId + "\"}").path("isError").asBoolean())
         .isTrue();
@@ -432,6 +445,7 @@ class McpReadToolServiceTest {
   }
 
   @ParameterizedTest
+  @DisplayName("삭제된 프로젝트의 태스크는 id나 label로 조회해도 활동을 읽기 전에 거부한다")
   @ValueSource(booleans = {false, true})
   void rejectsTaskInDeletedProjectBeforeReadingComments(boolean useId) {
     seed();
@@ -449,6 +463,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("알 수 없는 도구는 빈 결과를, 잘못된 인자는 도구 오류를 반환한다")
   void distinguishesUnknownToolsFromInvalidArguments() {
     assertThat(service.call("create_task", mapper.createObjectNode(), context)).isEmpty();
     assertThat(call("get_task", "{}").path("isError").asBoolean()).isTrue();
@@ -459,6 +474,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("빈 목록은 기존 안내 문구를 반환한다")
   void emptyListsKeepLegacyMessages() {
     assertThat(text(call("list_projects", "{}"))).isEqualTo("No projects in this workspace yet.");
     assertThat(text(call("list_members", "{}"))).isEqualTo("No members found.");
@@ -467,6 +483,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("프로젝트 이름이 모호하거나 이름보다 긴 입력이면 거부하고 key로는 찾는다")
   void projectResolutionDoesNotLetLongInputMatchShortNameAndRejectsAmbiguity() {
     seed();
     ProjectDetail first = projects.listByIds(workspaceId, List.of(projectId)).getFirst();
@@ -525,6 +542,7 @@ class McpReadToolServiceTest {
   }
 
   @ParameterizedTest
+  @DisplayName("여러 멤버에 해당하는 담당자 참조는 거부하고 이메일로는 찾는다")
   @ValueSource(strings = {"Alice", "Ali"})
   void ambiguousAssigneeRequiresEmail(String reference) {
     UUID otherUserId = UUID.randomUUID();
@@ -550,6 +568,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("선택 필드가 없는 태스크는 최소 텍스트로 표시한다")
   void taskWithoutOptionalFieldsKeepsMinimalText() {
     seed();
     TaskSnapshot task =
@@ -591,6 +610,7 @@ class McpReadToolServiceTest {
   }
 
   @ParameterizedTest
+  @DisplayName("다음 페이지 확인용 행의 프로젝트는 조회하지 않고 cursor는 마지막 표시 행을 가리킨다")
   @ValueSource(strings = {"list_tasks", "list_tasks_v2", "list_milestones"})
   void skipsLookaheadProjectButKeepsCursorAtLastDisplayedRow(String tool) {
     seed();
@@ -625,6 +645,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("다음 페이지 확인용 멤버의 프로필은 조회하지 않는다")
   void skipsLookaheadMemberProfile() {
     seed();
     UUID lookaheadUser = UUID.randomUUID();
@@ -642,6 +663,7 @@ class McpReadToolServiceTest {
   }
 
   @ParameterizedTest
+  @DisplayName("다음 페이지 확인용 활동의 작성자는 조회하지 않는다")
   @ValueSource(strings = {"get_task", "list_task_updates"})
   void skipsLookaheadActivityAuthor(String tool) {
     seed();
@@ -667,6 +689,7 @@ class McpReadToolServiceTest {
   }
 
   @ParameterizedTest
+  @DisplayName("프로젝트가 없거나 다른 워크스페이스에 속하면 활동을 읽기 전에 거부한다")
   @ValueSource(booleans = {false, true})
   void activityListRejectsMissingOrForeignParentBeforeReadingActivities(boolean foreignWorkspace) {
     seed();

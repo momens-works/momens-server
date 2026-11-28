@@ -8,6 +8,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -23,6 +24,7 @@ class McpTaskLinksTest {
   private final WorkspaceReader workspaces = mock(WorkspaceReader.class);
 
   @ParameterizedTest
+  @DisplayName("설정된 origin으로 링크를 만들고 경로와 쿼리 값을 인코딩한다")
   @ValueSource(
       strings = {"http://localhost:5173", "https://dev.example.com/", "https://app.example.com"})
   void usesConfiguredOriginAndEncodesSegmentsAndQuery(String origin) {
@@ -40,6 +42,7 @@ class McpTaskLinksTest {
   }
 
   @ParameterizedTest
+  @DisplayName("태스크 링크는 label이 있으면 label을, 없으면 task id를 사용한다")
   @NullSource
   @ValueSource(strings = {"MOM-1052"})
   void matchesWebTaskIdentity(String label) {

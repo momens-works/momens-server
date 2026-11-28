@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -29,6 +30,7 @@ class ProjectRepositoryIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private TestEntityManager entityManager;
 
   @Test
+  @DisplayName("프로젝트를 저장하고 다시 읽으면 매핑된 컬럼과 감사 필드, 기본 status가 채워진다")
   void savesAndReadsProjectWithMappedColumns() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "momens-project");

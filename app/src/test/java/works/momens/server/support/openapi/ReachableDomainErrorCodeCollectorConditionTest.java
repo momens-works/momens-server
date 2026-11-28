@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.ErrorCode;
@@ -42,6 +43,7 @@ class ReachableDomainErrorCodeCollectorConditionTest {
   private final JavaClasses classes = MainSourceClasses.imported();
 
   @Test
+  @DisplayName("컨트롤러 메서드의 operationId 집합은 OpenAPI 스냅샷과 일치한다")
   void handlerMethodOperationIdsMatchSnapshot() throws IOException {
     Set<String> handlerOperationIds =
         HandlerMethods.declaredIn(classes).stream()
@@ -55,6 +57,7 @@ class ReachableDomainErrorCodeCollectorConditionTest {
   }
 
   @Test
+  @DisplayName("도메인 에러 코드 상수는 메서드 본문에서만 참조하고 values()나 valueOf()로 조회하지 않는다")
   void domainErrorCodeConstantsAreReferencedOnlyInMethods() {
     List<String> violations =
         allCodeUnits()
@@ -82,6 +85,7 @@ class ReachableDomainErrorCodeCollectorConditionTest {
   }
 
   @Test
+  @DisplayName("BusinessException 외의 클래스는 도메인 에러 코드를 필드에 저장하지 않는다")
   void onlyBusinessExceptionHoldsDomainErrorCodeInField() {
     List<String> violations =
         classes.stream()
@@ -101,6 +105,7 @@ class ReachableDomainErrorCodeCollectorConditionTest {
   }
 
   @Test
+  @DisplayName("프레임워크가 호출하는 메서드는 도메인 에러 코드에 도달하지 않는다")
   void frameworkInvokedCodeUnitsDoNotReachDomainErrorCodes() {
     CallGraph callGraph = new CallGraph(classes);
     ReachableDomainErrorCodeCollector collector = new ReachableDomainErrorCodeCollector(callGraph);
@@ -121,6 +126,7 @@ class ReachableDomainErrorCodeCollectorConditionTest {
   }
 
   @Test
+  @DisplayName("도메인 에러 코드를 참조하는 클래스는 외부 라이브러리 타입을 구현하거나 상속하지 않는다")
   void classesReferencingDomainErrorCodesDoNotImplementExternalTypes() {
     List<String> violations =
         allCodeUnits()

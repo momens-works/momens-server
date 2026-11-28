@@ -53,6 +53,7 @@ class ProjectTaskControllerTest {
   private final Principal principal = USER_ID::toString;
 
   @Test
+  @DisplayName("보드 조회는 상태 그룹과 task 카드를 snake_case로 반환한다")
   void getBoardReturnsSnakeCaseGroups() throws Exception {
     UUID taskId = UUID.randomUUID();
     when(projectTaskService.getBoard(eq(PROJECT_ID), eq(USER_ID), any()))
@@ -93,6 +94,7 @@ class ProjectTaskControllerTest {
   }
 
   @Test
+  @DisplayName("태스크를 생성하면 201과 생성된 task를 반환한다")
   void createTaskReturnsCreatedTask() throws Exception {
     UUID taskId = UUID.randomUUID();
     when(projectTaskService.createTask(
@@ -130,7 +132,7 @@ class ProjectTaskControllerTest {
   }
 
   @Test
-  @DisplayName("urgent로 태스크를 생성하면 응답에도 urgent가 그대로 반환됩니다")
+  @DisplayName("urgent로 태스크를 생성하면 응답에도 urgent가 그대로 반환된다")
   void createTaskReturnsStoredUrgent() throws Exception {
     UUID taskId = UUID.randomUUID();
     when(projectTaskService.createTask(
@@ -168,6 +170,7 @@ class ProjectTaskControllerTest {
   }
 
   @Test
+  @DisplayName("공백 title로 태스크를 생성하면 400으로 거부한다")
   void createTaskRejectsBlankTitle() throws Exception {
     mockMvc
         .perform(
@@ -180,6 +183,7 @@ class ProjectTaskControllerTest {
   }
 
   @Test
+  @DisplayName("최대 길이를 넘는 title로 태스크를 생성하면 400으로 거부한다")
   void createTaskRejectsTitleOverMaxLength() throws Exception {
     String overMaxLength = "가".repeat(TaskPolicy.TITLE_MAX_LENGTH + 1);
     mockMvc
@@ -196,6 +200,7 @@ class ProjectTaskControllerTest {
   }
 
   @Test
+  @DisplayName("반복된 assignee_ids와 unassigned를 함께 필터로 전달한다")
   void getBoardPassesRepeatedAssigneeIdsTogetherWithUnassigned() throws Exception {
     when(projectTaskService.getBoard(eq(PROJECT_ID), eq(USER_ID), any())).thenReturn(List.of());
 
@@ -215,6 +220,7 @@ class ProjectTaskControllerTest {
   }
 
   @Test
+  @DisplayName("role 없이 태스크를 생성하면 roles 필드 이름과 함께 검증 실패로 거부한다")
   void createTaskRejectsMissingRolesWithFieldName() {
     assertThatThrownBy(() ->
             mockMvc.perform(
@@ -233,6 +239,7 @@ class ProjectTaskControllerTest {
   }
 
   @Test
+  @DisplayName("알 수 없는 role이나 priority로 태스크를 생성하면 400으로 거부한다")
   void createTaskRejectsUnknownRoleAndPriority() throws Exception {
     mockMvc
         .perform(
@@ -254,6 +261,7 @@ class ProjectTaskControllerTest {
   }
 
   @Test
+  @DisplayName("생성 가능한 네 가지 밖의 role로 태스크를 생성하면 400으로 거부한다")
   void createTaskRejectsRolesOutsideCreationFour() throws Exception {
     for (String role : new String[] {"android", "qa"}) {
       mockMvc

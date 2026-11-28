@@ -50,7 +50,6 @@ import works.momens.server.workspace.membership.WorkspaceRole;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({JpaAuditingConfig.class, MemoryWriterImpl.class})
-@DisplayName("MemoryWriter 통합 테스트")
 class MemoryWriterIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private MemoryWriter memoryWriter;

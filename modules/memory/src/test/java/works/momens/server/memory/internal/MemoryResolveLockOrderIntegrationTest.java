@@ -48,7 +48,6 @@ import works.momens.server.workspace.membership.WorkspaceRole;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({JpaAuditingConfig.class, MemoryWriterImpl.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@DisplayName("메모리 해결 잠금 순서 통합 테스트")
 class MemoryResolveLockOrderIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private MemoryWriter memoryWriter;

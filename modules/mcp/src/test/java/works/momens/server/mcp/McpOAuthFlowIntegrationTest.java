@@ -75,7 +75,6 @@ import works.momens.server.workspace.membership.WorkspaceRole;
     })
 @Import(JpaAuditingConfig.class)
 @AutoConfigureMockMvc
-@DisplayName("MCP OAuth 인가·토큰 수명주기 통합 테스트")
 class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
   private static final String RESOURCE = "https://api.momens.works/api/mcp";
   private static final String REDIRECT = "http://localhost:3000/callback";

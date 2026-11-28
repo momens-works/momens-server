@@ -25,7 +25,6 @@ import works.momens.server.workspace.WorkspaceSeedSql;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import(EntityRelationWriterImpl.class)
 @Transactional(propagation = Propagation.REQUIRED)
-@DisplayName("EntityRelationWriter 통합 테스트")
 class EntityRelationWriterIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private EntityRelationWriter entityRelationWriter;

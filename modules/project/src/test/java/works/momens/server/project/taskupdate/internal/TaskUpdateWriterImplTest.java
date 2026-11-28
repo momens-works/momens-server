@@ -25,7 +25,7 @@ class TaskUpdateWriterImplTest {
   @InjectMocks private TaskUpdateWriterImpl writer;
 
   @Test
-  @DisplayName("태스크 업데이트는 전달받은 소속과 kind로 저장하고 본문의 앞뒤 공백을 제거합니다")
+  @DisplayName("태스크 업데이트는 전달받은 소속과 kind로 저장하고 본문의 앞뒤 공백을 제거한다")
   void createsFromCommand() {
     writer.create(
         new CreateTaskUpdateCommand(

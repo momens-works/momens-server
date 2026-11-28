@@ -39,14 +39,14 @@ class OpenApiPathIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private Environment environment;
 
   @Test
-  @DisplayName("OpenAPI 문서와 Swagger UI 경로는 모두 `/api` 접두사 아래에 선언됩니다.")
+  @DisplayName("OpenAPI 문서와 Swagger UI 경로는 모두 `/api` 접두사 아래에 선언된다")
   void declaresDocumentPathsUnderApiPrefix() {
     assertThat(environment.getProperty(API_DOCS_PATH_PROPERTY)).startsWith(API_PREFIX);
     assertThat(environment.getProperty(SWAGGER_UI_PATH_PROPERTY)).startsWith(API_PREFIX);
   }
 
   @Test
-  @DisplayName("Swagger UI 진입 요청은 `/api` 아래의 진입 문서로 리다이렉트되며, 정적 리소스도 같은 접두사 아래에서 제공됩니다.")
+  @DisplayName("Swagger UI 진입 요청은 `/api` 아래의 진입 문서로 리다이렉트되며, 정적 리소스도 같은 접두사 아래에서 제공된다")
   void servesSwaggerUiEntryAndStaticResourceUnderApiPrefix() throws Exception {
     String entryPath = environment.getProperty(SWAGGER_UI_PATH_PROPERTY);
 
@@ -64,7 +64,7 @@ class OpenApiPathIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("이전 OpenAPI 문서 경로는 인증 없이 접근할 수 없습니다.")
+  @DisplayName("이전 OpenAPI 문서 경로는 인증 없이 접근할 수 없다")
   void rejectsLegacyApiDocsPathWithoutAuthentication() throws Exception {
     mvc.perform(get(LEGACY_API_DOCS_PATH)).andExpect(status().isUnauthorized());
   }

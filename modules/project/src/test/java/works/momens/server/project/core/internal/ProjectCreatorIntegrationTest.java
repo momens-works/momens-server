@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -53,6 +54,7 @@ class ProjectCreatorIntegrationTest extends AbstractPostgresIntegrationTest {
   @MockitoBean private WorkspaceMembershipReader workspaceMembershipReader;
 
   @Test
+  @DisplayName("발급된 라벨과 요청값, 지정한 소유자를 저장한다")
   void savesAllocatedLabelRequestedValuesAndOwners() {
     UUID requesterId = ProjectSeedSql.insertUser(entityManager, "requester@momens.works");
     UUID memberId = ProjectSeedSql.insertUser(entityManager, "member@momens.works");
@@ -99,6 +101,7 @@ class ProjectCreatorIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("소유자를 생략하면 레거시 기본값을 적용하고 요청자를 소유자로 저장한다")
   void appliesLegacyDefaultsAndOwnsTheRequesterWhenOwnersAreOmitted() {
     UUID requesterId = ProjectSeedSql.insertUser(entityManager, "solo@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "momens-default");
@@ -119,6 +122,7 @@ class ProjectCreatorIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("같은 사용자를 소유자로 중복 지정하면 COMMON_VALIDATION_FAILED로 거부한다")
   void rejectsDuplicateOwnerUserIds() {
     UUID requesterId = ProjectSeedSql.insertUser(entityManager, "dup@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "momens-duplicate");

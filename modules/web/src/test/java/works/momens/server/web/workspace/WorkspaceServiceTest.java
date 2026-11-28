@@ -57,7 +57,7 @@ class WorkspaceServiceTest {
   private static final UUID USER_ID = UUID.randomUUID();
 
   @Test
-  @DisplayName("목록은 reader 결과를 그대로 반환한다(별도 권한 검사 없음)")
+  @DisplayName("목록은 별도 권한 검사 없이 reader 결과를 그대로 반환한다")
   void listReturnsReaderResultAsIs() {
     WorkspaceDetail detail = detail();
     when(workspaceReader.listByMemberUserId(USER_ID)).thenReturn(List.of(detail));

@@ -6,6 +6,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -30,6 +31,7 @@ class WorkspaceSubDomainBoundaryTests {
   private final JavaClasses workspaceClasses = new ClassFileImporter().importPackages(BASE);
 
   @Test
+  @DisplayName("workspace 하위 도메인 사이에 순환 의존이 없다")
   void subDomainsAreFreeOfCycles() {
     SlicesRuleDefinition.slices()
         .matching(BASE + ".(*)..")
@@ -48,6 +50,7 @@ class WorkspaceSubDomainBoundaryTests {
    * 속한 워크스페이스를 조회할 때 먼저 멤버십을 확인하기 때문입니다. {@code membership}과 {@code label}은 다른 하위 도메인을 참조하지 않습니다.
    */
   @Test
+  @DisplayName("workspace 하위 도메인은 허용된 방향으로만 의존한다")
   void subDomainsDependOnlyInTheAllowedDirection() {
     denyDependency("core", List.of("invitation", "label", "email"));
     denyDependency("membership", List.of("core", "invitation", "label", "email"));

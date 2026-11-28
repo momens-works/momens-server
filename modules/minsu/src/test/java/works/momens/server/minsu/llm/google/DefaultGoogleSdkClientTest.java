@@ -3,12 +3,14 @@ package works.momens.server.minsu.llm.google;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.genai.types.GenerateContentResponse;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.minsu.llm.LlmResponse;
 
 class DefaultGoogleSdkClientTest {
 
   @Test
+  @DisplayName("SDK 응답을 vendor 중립 응답으로 변환한다")
   void mapsSdkResponseToVendorNeutralResponse() {
     GenerateContentResponse sdkResponse =
         GenerateContentResponse.fromJson(
@@ -38,6 +40,7 @@ class DefaultGoogleSdkClientTest {
   }
 
   @Test
+  @DisplayName("candidate가 없는 응답도 예외 없이 변환한다")
   void mapsMissingCandidateWithoutThrowing() {
     GenerateContentResponse sdkResponse =
         GenerateContentResponse.fromJson(
@@ -56,6 +59,7 @@ class DefaultGoogleSdkClientTest {
   }
 
   @Test
+  @DisplayName("SAFETY로 종료된 응답도 예외 없이 빈 text로 변환한다")
   void mapsSafetyFinishReasonWithoutThrowing() {
     GenerateContentResponse sdkResponse =
         GenerateContentResponse.fromJson(

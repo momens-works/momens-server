@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class InvitationEmailSenderImplTest {
@@ -29,6 +30,7 @@ class InvitationEmailSenderImplTest {
   }
 
   @Test
+  @DisplayName("초대 메일은 레거시 템플릿 값을 채우고 HTML에서 워크스페이스 이름을 escape한다")
   void rendersLegacyTemplateValues() {
     sender("https://app.momens.works/invite").send(invitation(""));
 

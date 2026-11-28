@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -52,6 +53,7 @@ class TaskWriteServiceTest {
   }
 
   @Test
+  @DisplayName("상태와 우선순위를 생략하면 status는 backlog로, priority는 도메인 기본값에 맡긴다")
   void createUsesBacklogAndLeavesPriorityDefaultToDomainWhenValuesAreOmitted() {
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(WORKSPACE_ID));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
@@ -67,6 +69,7 @@ class TaskWriteServiceTest {
   }
 
   @Test
+  @DisplayName("빈 제목은 반영하지 않고 status를 null로 지정하면 거부한다")
   void patchKeepsTitleOnEmptyStringAndRejectsNullStatus() {
     when(taskReader.findScope(TASK_ID))
         .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));

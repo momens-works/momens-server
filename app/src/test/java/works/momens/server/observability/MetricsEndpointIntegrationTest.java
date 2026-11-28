@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -41,11 +42,13 @@ class MetricsEndpointIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private MockMvc mockMvc;
 
   @Test
+  @DisplayName("노출된 지표 엔드포인트도 인증 없이 요청하면 401로 응답한다")
   void requiresAuthenticationEvenWhenExposed() throws Exception {
     mockMvc.perform(get("/actuator/metrics")).andExpect(status().isUnauthorized());
   }
 
   @Test
+  @DisplayName("인증된 요청에는 지표 목록을 반환한다")
   void servesMetricsToAuthenticatedCaller() throws Exception {
     mockMvc
         .perform(get("/actuator/metrics").header("Authorization", "Bearer " + devToken()))
@@ -55,6 +58,7 @@ class MetricsEndpointIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("readiness health 엔드포인트는 인증 없이 200으로 응답한다")
   void keepsHealthPublic() throws Exception {
     mockMvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk());
   }

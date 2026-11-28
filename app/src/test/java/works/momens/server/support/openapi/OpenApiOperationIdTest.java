@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -61,6 +62,7 @@ class OpenApiOperationIdTest {
           .importPackages(BASE_PACKAGE);
 
   @Test
+  @DisplayName("@Operation을 선언한 모든 메서드는 camelCase operationId를 명시한다")
   void everyOperationDeclaresOperationId() {
     methods()
         .that()
@@ -70,6 +72,7 @@ class OpenApiOperationIdTest {
   }
 
   @Test
+  @DisplayName("스냅샷의 모든 operationId는 @Operation에 명시된 값이다")
   void snapshotOperationIdsAreDeclared() throws IOException {
     Set<String> declared = declaredOperationIds();
 
@@ -84,6 +87,7 @@ class OpenApiOperationIdTest {
   }
 
   @Test
+  @DisplayName("operationId는 경로의 클라이언트 구분 세그먼트가 있을 때만 해당 접두사로 시작한다")
   void operationIdPrefixFollowsClientPath() throws IOException {
     List<String> violations = new ArrayList<>();
     for (OpenApiOperation operation : OpenApiSnapshot.operations()) {

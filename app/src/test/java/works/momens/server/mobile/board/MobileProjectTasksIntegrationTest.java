@@ -12,6 +12,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -37,6 +38,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
+  @DisplayName("보드는 다섯 상태 그룹을 in_progress·todo·done·cancelled·backlog 순서로 반환한다")
   void boardGroupsAllFiveStatusesInOrder() throws Exception {
     UserProfile jinsu = userService.findOrCreate("tasks-it-board@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("tasks-board");
@@ -82,6 +84,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("보드는 모든 필터에 맞는 태스크만 전체 roles와 함께 반환하고 unassigned 필터도 적용한다")
   void boardReturnsOnlyTasksMatchingFiltersWithFullRoles() throws Exception {
     UserProfile jinsu = userService.findOrCreate("tasks-it-filter@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("tasks-filter");
@@ -143,6 +146,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("due_date_from이 due_date_to보다 늦으면 COMMON_VALIDATION_FAILED와 due_date_from 필드를 응답한다")
   void boardRejectsDueDateFromAfterDueDateTo() throws Exception {
     UserProfile jinsu = userService.findOrCreate("tasks-it-due-range@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("tasks-due-range");
@@ -162,6 +166,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("태스크를 생성하면 todo 상태와 MOM- 라벨로 저장하고 응답한다")
   void createTaskPersistsTodoTaskWithMomLabel() throws Exception {
     UserProfile jinsu = userService.findOrCreate("tasks-it-create@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("tasks-create");
@@ -195,6 +200,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("roles 두 개로 생성하면 생성·상세·보드 응답이 두 역할을 같은 순서로 반환한다")
   void createWithTwoRolesReturnsBothRolesFromCreateDetailAndBoard() throws Exception {
     UserProfile user = userService.findOrCreate("tasks-it-roles@momens.works", "user", null);
     UUID workspace = insertWorkspace("tasks-roles");
@@ -236,6 +242,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @ParameterizedTest
+  @DisplayName("roles가 없거나 비었거나 중복되면 COMMON_VALIDATION_FAILED와 roles 필드를 응답한다")
   @ValueSource(
       strings = {
         "{\"title\":\"Roles\",\"priority\":\"high\"}",
@@ -262,6 +269,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("제목이 공백이면 COMMON_VALIDATION_FAILED로 응답한다")
   void createTaskRejectsBlankTitleWithStandardError() throws Exception {
     UserProfile jinsu = userService.findOrCreate("tasks-it-validation@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("tasks-validation");
@@ -280,6 +288,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("수정 요청의 체크리스트 id가 중복되면 COMMON_VALIDATION_FAILED와 checklist_items 필드를 응답한다")
   void duplicateChecklistIdsReturnRequestField() throws Exception {
     UserProfile user =
         userService.findOrCreate("tasks-duplicate-checklist@momens.works", "사용자", null);
@@ -312,6 +321,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("생성 시 due_date를 저장하고 수정 요청의 due_date가 null이면 지운다")
   void createStoresDueDateAndUpdateWithNullClearsIt() throws Exception {
     UserProfile jinsu = userService.findOrCreate("tasks-it-due-date@momens.works", "신진수", null);
     UUID workspace = insertWorkspace("tasks-due-date");
@@ -348,6 +358,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("수정 요청에 due_date가 없으면 기존 due_date를 유지한다")
   void updateWithoutDueDateKeepsIt() throws Exception {
     UserProfile jinsu =
         userService.findOrCreate("tasks-it-keep-due-date@momens.works", "신진수", null);
@@ -377,6 +388,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("워크스페이스 멤버가 아니면 403 AUTH_FORBIDDEN으로 응답한다")
   void returnsForbiddenWhenCallerIsNotWorkspaceMember() throws Exception {
     UserProfile gyuil = userService.findOrCreate("tasks-it-owner@momens.works", "김규일", null);
     UserProfile jinsu = userService.findOrCreate("tasks-it-stranger@momens.works", "신진수", null);
@@ -394,6 +406,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("없는 프로젝트는 404 PROJECT_NOT_FOUND로 응답한다")
   void returnsNotFoundForUnknownProject() throws Exception {
     UserProfile caller = userService.findOrCreate("tasks-it-404@momens.works", "신진수", null);
 
@@ -407,6 +420,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("토큰이 없으면 401 AUTH_UNAUTHORIZED로 응답한다")
   void returnsStandardUnauthorizedWithoutToken() throws Exception {
     mockMvc
         .perform(

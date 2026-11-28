@@ -37,7 +37,7 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Test
   @DisplayName(
-      "웹 태스크 수정 시 제목이 빈 문자열이면 기존 값을 유지하고, canonical하지 않은 status와 kind는 COMMON_VALIDATION_FAILED로 거부합니다")
+      "웹 태스크 수정 시 제목이 빈 문자열이면 기존 값을 유지하고, canonical하지 않은 status와 kind는 COMMON_VALIDATION_FAILED로 거부한다")
   void keepsTitleOnEmptyStringAndRejectsNonCanonicalValues() throws Exception {
     UserProfile caller = userService.findOrCreate("web-task-write@momens.works", "홍길동", null);
     UUID workspaceId = insertWorkspace();
@@ -82,7 +82,7 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("웹에서 role을 지정해 생성한 태스크는 웹과 모바일 조회에서 동일한 role 목록을 반환하고, role 없이 생성한 태스크는 빈 목록을 반환합니다")
+  @DisplayName("웹에서 role을 지정해 생성한 태스크는 웹과 모바일 조회에서 동일한 role 목록을 반환하고, role 없이 생성한 태스크는 빈 목록을 반환한다")
   void createsTasksWithAndWithoutRolesReadableFromWebAndMobile() throws Exception {
     UserProfile caller = userService.findOrCreate("web-task-roles@momens.works", "user", null);
     UUID workspaceId = insertWorkspace();
@@ -130,7 +130,7 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("웹에서 role만 수정해도 version과 updated_at이 갱신되며, 변경된 role 목록이 모바일 상세 조회에 반영됩니다")
+  @DisplayName("웹에서 role만 수정해도 version과 updated_at이 갱신되며, 변경된 role 목록이 모바일 상세 조회에 반영된다")
   void patchingOnlyRolesIncrementsVersionAndIsReadableFromMobile() throws Exception {
     UserProfile caller =
         userService.findOrCreate("web-task-roles-patch@momens.works", "user", null);

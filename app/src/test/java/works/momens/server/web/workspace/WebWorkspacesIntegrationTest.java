@@ -341,6 +341,7 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("snapshot milestones는 비운 description·summary·target_date를 생략하고 progress 0을 반영한다")
   void snapshotReflectsClearedMilestoneFields() throws Exception {
     UserProfile caller =
         userService.findOrCreate("web-it-milestone-clear@momens.works", "홍길동", null);

@@ -34,7 +34,6 @@ import works.momens.server.web.memory.dto.response.ConfirmedMemoryResponse;
 @WebMvcTest(MemoryWriteController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(MemoryWriteControllerTest.ApiVersioningTestConfig.class)
-@DisplayName("MemoryWriteController 테스트")
 class MemoryWriteControllerTest {
 
   @Autowired private MockMvc mockMvc;

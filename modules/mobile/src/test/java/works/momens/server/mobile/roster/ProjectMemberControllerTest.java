@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -38,6 +39,7 @@ class ProjectMemberControllerTest {
   private final Principal principal = USER_ID::toString;
 
   @Test
+  @DisplayName("멤버 목록을 snake_case로 반환하고 avatar_url이 없어도 null로 포함한다")
   void listMembersReturnsSnakeCaseMembers() throws Exception {
     UUID gyuil = UUID.randomUUID();
     UUID jinsu = UUID.randomUUID();
@@ -62,6 +64,7 @@ class ProjectMemberControllerTest {
   }
 
   @Test
+  @DisplayName("query를 서비스에 그대로 전달한다")
   void listMembersPassesQueryThrough() throws Exception {
     when(projectMemberService.list(eq(PROJECT_ID), eq(USER_ID), eq("진수")))
         .thenReturn(List.of(new ProjectMember(UUID.randomUUID(), "신진수", null)));

@@ -3,6 +3,7 @@ package works.momens.server.workspace.membership.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -22,6 +23,7 @@ class WorkspaceMemberRepositoryIntegrationTest extends AbstractPostgresIntegrati
   @Autowired private TestEntityManager entityManager;
 
   @Test
+  @DisplayName("워크스페이스 멤버를 복합 키로 저장하고 감사 시각을 채운다")
   void savesWorkspaceMemberWithCompositeKeyAndAuditFields() {
     UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-ops");
     UUID userId = WorkspaceSeedSql.insertUser(entityManager, "owner@momens.works");

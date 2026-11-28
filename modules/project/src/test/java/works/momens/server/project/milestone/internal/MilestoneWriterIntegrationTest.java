@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -37,6 +38,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   @MockitoBean private WorkspaceMembershipReader workspaceMembershipReader;
 
   @Test
+  @DisplayName("MCP 수정 필드를 반영하고 기존 소유자는 유지한다")
   void updatesMcpFieldsAndKeepsExistingOwners() {
     Fixture fixture = newFixture("writer-update");
     Milestone milestone = saveMilestone(fixture.projectId(), "기존 마일스톤");
@@ -72,6 +74,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("알 수 없는 health_status나 100을 넘는 progress는 거부한다")
   void rejectsInvalidHealthStatusAndProgress() {
     Fixture fixture = newFixture("writer-validation");
     Milestone milestone = saveMilestone(fixture.projectId(), "마일스톤");
@@ -112,6 +115,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("알 수 없는 status는 거부한다")
   void rejectsInvalidStatus() {
     Fixture fixture = newFixture("writer-status-validation");
     Milestone milestone = saveMilestone(fixture.projectId(), "마일스톤");
@@ -135,6 +139,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @ParameterizedTest
+  @DisplayName("null이나 빈 문자열로 명시한 선택 필드는 비우고 progress 0을 허용한다")
   @NullAndEmptySource
   void clearsExplicitOptionalFieldsAndAcceptsZeroProgress(String clearedText) {
     Milestone milestone = savePopulatedMilestone("writer-clear");
@@ -170,6 +175,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("필드를 생략하거나 같은 값으로 수정하면 updated_at을 바꾸지 않는다")
   void omittedFieldsAndIdenticalValuesKeepUpdatedAt() {
     Milestone milestone = savePopulatedMilestone("writer-noop");
     Instant updatedAtBefore = milestone.getUpdatedAt();
@@ -212,6 +218,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("한 필드만 비우면 다른 선택 필드는 유지한다")
   void clearingOneFieldPreservesOtherOptionalFields() {
     Milestone milestone = savePopulatedMilestone("writer-partial");
     MilestoneDetail detail =
@@ -249,6 +256,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("삭제하면 마일스톤을 소프트 삭제한다")
   void softDeletesMilestone() {
     Fixture fixture = newFixture("writer-delete");
     Milestone milestone = saveMilestone(fixture.projectId(), "삭제할 마일스톤");

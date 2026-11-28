@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -38,6 +39,7 @@ class ProjectMemberServiceTest {
   private static final UUID CALLER_ID = UUID.randomUUID();
 
   @Test
+  @DisplayName("프로젝트가 없으면 멤버 조회는 PROJECT_NOT_FOUND를 던진다")
   void listThrowsProjectNotFoundWhenProjectMissing() {
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.empty());
 
@@ -48,6 +50,7 @@ class ProjectMemberServiceTest {
   }
 
   @Test
+  @DisplayName("호출자가 멤버 목록에 없으면 AUTH_FORBIDDEN을 던진다")
   void listThrowsForbiddenWhenCallerIsNotInMembershipSnapshot() {
     // 요청자의 접근 권한은 별도로 조회하지 않고, 응답에 사용할 멤버 목록을 기준으로 확인합니다.
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(WORKSPACE_ID));
@@ -61,6 +64,7 @@ class ProjectMemberServiceTest {
   }
 
   @Test
+  @DisplayName("검색어가 없으면 호출자를 맨 앞에 두고 나머지는 이름과 id 순으로 정렬한다")
   void listPutsCallerFirstThenSortsByNameAndIdWithoutQuery() {
     // 같은 이름이 둘일 때 id 보조 정렬로 순서가 결정적인지까지 본다.
     UUID firstGyuil = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -81,6 +85,7 @@ class ProjectMemberServiceTest {
   }
 
   @Test
+  @DisplayName("검색어는 앞뒤 공백을 무시하고 대소문자 구분 없는 이름 부분 일치로 거른다")
   void listFiltersByNameContainingIgnoringCase() {
     UUID jinsu = UUID.randomUUID();
     UUID gyuil = UUID.randomUUID();
@@ -96,6 +101,7 @@ class ProjectMemberServiceTest {
   }
 
   @Test
+  @DisplayName("공백 검색어면 전체 멤버를 반환한다")
   void listReturnsAllMembersForBlankQuery() {
     UUID jinsu = UUID.randomUUID();
     stubMembers(profile(jinsu, "신진수", null), profile(UUID.randomUUID(), "김규일", null));
@@ -104,6 +110,7 @@ class ProjectMemberServiceTest {
   }
 
   @Test
+  @DisplayName("사용자 프로필이 없는 멤버십은 목록에서 뺀다")
   void listSkipsMembershipWhoseUserProfileIsMissing() {
     UUID existing = UUID.randomUUID();
     UUID missing = UUID.randomUUID();

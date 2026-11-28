@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -74,6 +75,7 @@ class McpTransportControllerTest {
   @MockitoBean private McpToolExecutor toolExecutor;
 
   @Test
+  @DisplayName("인증되지 않은 요청은 401과 resource metadata 위치를 담은 WWW-Authenticate로 응답한다")
   void rejectsUnauthenticatedRequestWithResourceMetadataHint() throws Exception {
     mockMvc
         .perform(
@@ -90,6 +92,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("protected resource metadata는 resource·인가 서버·scope·bearer 방식을 응답한다")
   void exposesProtectedResourceMetadata() throws Exception {
     mockMvc
         .perform(get("/.well-known/oauth-protected-resource/api/mcp"))
@@ -101,6 +104,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("server/discover는 세션 없이 지원 버전과 capabilities를 응답한다")
   void discoversProtocolAndCapabilitiesWithoutSession() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -127,6 +131,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("tools/list는 검증된 인증 컨텍스트로 도구 목록을 조회해 응답한다")
   void listsDeterministicToolsWithVerifiedAuthenticationContext() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
     when(toolCatalog.list(AUTHENTICATION_CONTEXT))
@@ -155,6 +160,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("알 수 없는 method는 404와 -32601 Method not found로 응답한다")
   void mapsUnknownMethodToJsonRpcError() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -173,6 +179,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("최신 프로토콜 헤더가 없으면 400과 -32020으로 거부한다")
   void rejectsMissingLatestProtocolHeaders() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -188,6 +195,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("최신 버전 헤더만 있고 Mcp-Method 헤더가 없으면 400과 -32020으로 거부한다")
   void rejectsLatestVersionHeaderWithoutMethodHeader() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -201,6 +209,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("Accept에 event stream 없이 JSON만 있으면 400과 -32020으로 거부한다")
   void rejectsRequestWithoutBothRequiredAcceptTypes() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -218,6 +227,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("지원하지 않는 프로토콜 버전은 -32022와 지원 버전 목록으로 거부한다")
   void rejectsUnsupportedProtocolVersionWithSupportedVersions() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
     String request = discoverRequest().replace("2026-07-28", "2025-03-26");
@@ -239,6 +249,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("잘못된 JSON은 400과 id 없는 -32700 parse 오류로 응답한다")
   void mapsMalformedJsonToJsonRpcParseError() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -255,6 +266,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("clientInfo가 없는 server/discover 요청도 허용한다")
   void acceptsDiscoveryWithoutClientInfoOrName() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -271,6 +283,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("정수가 아닌 JSON-RPC id는 400과 -32600으로 거부한다")
   void rejectsNonIntegralJsonRpcId() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -285,6 +298,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("최신 프로토콜의 notification은 400과 -32600으로 거부한다")
   void rejectsLatestProtocolNotificationWithBadRequest() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -303,6 +317,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("이름이 비었거나 input schema가 객체가 아닌 도구 정의는 생성할 수 없다")
   void rejectsInvalidToolDefinition() {
     assertThrows(
         IllegalArgumentException.class, () -> new McpToolDefinition(" ", "description", schema()));
@@ -312,6 +327,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("base64로 인코딩된 Mcp-Name 헤더를 디코딩해 검증하고 미등록 도구는 -32602로 응답한다")
   void decodesBase64SentinelMcpNameBeforeValidation() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -330,6 +346,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("tools/call은 인자와 검증된 인증 컨텍스트로 도구를 실행해 결과를 응답한다")
   void dispatchesToolCallWithArgumentsAndVerifiedContext() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
     ObjectMapper mapper = new ObjectMapper();
@@ -356,6 +373,7 @@ class McpTransportControllerTest {
   }
 
   @ParameterizedTest
+  @DisplayName("예기치 않은 도구 오류는 -32603으로 응답하고 오류 상세와 미등록 도구 이름을 숨긴다")
   @ValueSource(strings = {"list_projects", "unregistered-private-input"})
   @ExtendWith(OutputCaptureExtension.class)
   void hidesUnexpectedToolFailureDetails(String toolName, CapturedOutput output) throws Exception {
@@ -385,6 +403,7 @@ class McpTransportControllerTest {
   }
 
   @ParameterizedTest
+  @DisplayName("legacy client의 initialize는 세션 없이 요청한 버전으로 응답한다")
   @ValueSource(strings = {"2025-06-18", "2025-11-25"})
   void initializesLegacyClientWithRequestedVersion(String version) throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
@@ -401,6 +420,7 @@ class McpTransportControllerTest {
   }
 
   @ParameterizedTest
+  @DisplayName("지원하지 않는 initialize 버전에는 최신 legacy 버전을 제시한다")
   @ValueSource(strings = {"2024-11-05", "2026-07-28"})
   void offersLatestLegacyVersionWhenInitializeVersionIsUnsupported(String version)
       throws Exception {
@@ -413,6 +433,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("protocolVersion이 없는 legacy initialize는 -32602로 거부한다")
   void rejectsLegacyInitializeWithoutProtocolVersion() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -425,6 +446,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("legacy notification은 202와 빈 본문으로 응답한다")
   void acceptsLegacyNotificationWithoutBody() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -438,6 +460,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("지원하지 않는 버전 헤더의 legacy notification은 400과 -32022로 거부한다")
   void rejectsLegacyNotificationWithUnsupportedVersionHeader() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -452,6 +475,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("Accept에 JSON만 있는 legacy 요청도 허용한다")
   void acceptsLegacyRequestAdvertisingOnlyJson() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -465,6 +489,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("legacy ping에는 빈 result로 응답한다")
   void answersLegacyPing() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -475,6 +500,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("legacy client의 tools/list는 최신 프로토콜 전용 필드 없이 응답한다")
   void listsToolsForLegacyClientWithoutLatestOnlyFields() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
     when(toolCatalog.list(AUTHENTICATION_CONTEXT))
@@ -495,6 +521,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("legacy client의 tools/call은 resultType 없이 도구 결과를 응답한다")
   void callsToolForLegacyClientWithoutResultType() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
     ObjectMapper mapper = new ObjectMapper();
@@ -522,6 +549,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("지원하지 않는 legacy 버전 헤더는 -32022와 legacy 지원 버전 목록으로 거부한다")
   void rejectsUnsupportedLegacyVersionHeaderWithSupportedVersions() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 
@@ -540,6 +568,7 @@ class McpTransportControllerTest {
   }
 
   @Test
+  @DisplayName("legacy client가 지원하지 않는 method를 호출하면 -32601로 응답한다")
   void mapsUnknownLegacyMethodToJsonRpcError() throws Exception {
     when(bearerTokenVerifier.verify("token")).thenReturn(Optional.of(AUTHENTICATION_CONTEXT));
 

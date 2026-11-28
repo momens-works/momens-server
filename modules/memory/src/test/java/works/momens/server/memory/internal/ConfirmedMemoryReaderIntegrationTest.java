@@ -23,7 +23,6 @@ import works.momens.server.memory.MemorySeedSql;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({JpaAuditingConfig.class, ConfirmedMemoryReaderImpl.class})
-@DisplayName("ConfirmedMemoryReader 통합 테스트")
 class ConfirmedMemoryReaderIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private ConfirmedMemoryReader confirmedMemoryReader;

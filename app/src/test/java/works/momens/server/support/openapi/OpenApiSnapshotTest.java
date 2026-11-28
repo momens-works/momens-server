@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -61,6 +62,7 @@ class OpenApiSnapshotTest extends AbstractPostgresIntegrationTest {
   @Autowired private MockMvc mockMvc;
 
   @Test
+  @DisplayName("커밋된 OpenAPI 스냅샷은 서버가 생성한 문서와 일치한다")
   void snapshotMatchesLiveSpec() throws Exception {
     String actual = normalize(fetchApiDocs());
     Path snapshot = OpenApiSnapshot.path();

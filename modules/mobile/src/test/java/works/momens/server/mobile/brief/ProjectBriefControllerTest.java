@@ -12,6 +12,7 @@ import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -44,6 +45,7 @@ class ProjectBriefControllerTest {
   private final Principal principal = USER_ID::toString;
 
   @Test
+  @DisplayName("브리프는 project와 signal_summary, priorities를 snake_case로 반환한다")
   void getBriefReturnsSnakeCaseBrief() throws Exception {
     when(projectBriefService.getBrief(eq(PROJECT_ID), eq(USER_ID)))
         .thenReturn(
@@ -102,6 +104,7 @@ class ProjectBriefControllerTest {
   }
 
   @Test
+  @DisplayName("signal 요약 페이지는 filter·cursor·limit을 서비스에 그대로 전달한다")
   void getSignalSummaryPagePassesQueryParamsThrough() throws Exception {
     when(projectBriefService.getSignalSummaryPage(
             eq(PROJECT_ID), eq(USER_ID), eq("change"), eq("cursor-1"), eq(5)))
@@ -124,6 +127,7 @@ class ProjectBriefControllerTest {
   }
 
   @Test
+  @DisplayName("filter가 없으면 signal 요약 페이지는 all로 조회한다")
   void getSignalSummaryPageDefaultsFilterToAll() throws Exception {
     when(projectBriefService.getSignalSummaryPage(
             eq(PROJECT_ID), eq(USER_ID), eq("all"), isNull(), isNull()))

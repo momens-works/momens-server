@@ -98,7 +98,7 @@ class SignalActionServiceImplTest {
   }
 
   @Test
-  @DisplayName("workspace 멤버가 아니면 AUTH_FORBIDDEN을 던진다(404 우선)")
+  @DisplayName("signal이 있어도 workspace 멤버가 아니면 AUTH_FORBIDDEN을 던진다")
   void throwsForbiddenWhenNotMember() {
     when(signalReader.findLive(SIGNAL_ID)).thenReturn(Optional.of(snapshot()));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID)).thenReturn(Optional.empty());

@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +59,7 @@ class TaskControllerTest {
   private final Principal principal = USER_ID::toString;
 
   @Test
+  @DisplayName("상세 조회는 snake_case 상세와 체크리스트에서 파생한 개수를 반환한다")
   void getTaskDetailReturnsSnakeCaseDetailWithDerivedChecklistCounts() throws Exception {
     UUID assigneeId = UUID.randomUUID();
     UUID doneItemId = UUID.randomUUID();
@@ -129,6 +131,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("담당자와 purpose가 없으면 null을, 체크리스트가 없으면 0개와 빈 목록을 반환한다")
   void getTaskDetailReturnsNullAssigneePurposeAndEmptyChecklist() throws Exception {
     when(projectTaskService.getTaskDetail(TASK_ID, USER_ID))
         .thenReturn(
@@ -166,6 +169,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("삭제는 version을 서비스에 전달하고 204를 반환한다")
   void deleteTaskPassesVersionAndReturnsNoContent() throws Exception {
     mockMvc
         .perform(
@@ -178,6 +182,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("복원은 서비스에 위임하고 204를 반환한다")
   void restoreTaskReturnsNoContent() throws Exception {
     mockMvc
         .perform(post("/api/mobile/tasks/{taskId}/restore", TASK_ID).principal(principal))
@@ -187,6 +192,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("유효한 수정 요청은 204를 반환한다")
   void updateTaskReturnsNoContent() throws Exception {
     mockMvc
         .perform(
@@ -201,6 +207,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("체크리스트 항목의 completed를 서비스에 전달하고 생략하면 false로 둔다")
   void updateTaskPassesChecklistCompletedToService() throws Exception {
     mockMvc
         .perform(
@@ -234,6 +241,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("빈 title로 수정해도 204를 반환한다")
   void updateTaskAllowsEmptyTitle() throws Exception {
     mockMvc
         .perform(
@@ -247,6 +255,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("다섯 가지 밖의 status로 수정하면 400으로 거부한다")
   void updateTaskRejectsStatusOutsideFiveValues() throws Exception {
     mockMvc
         .perform(
@@ -260,6 +269,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("체크리스트 항목이 다섯 개를 넘으면 400으로 거부한다")
   void updateTaskRejectsMoreThanFiveChecklistItems() throws Exception {
     mockMvc
         .perform(
@@ -274,6 +284,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("최대 길이를 넘는 title로 수정하면 400으로 거부한다")
   void updateTaskRejectsTitleOverMaxLength() throws Exception {
     String title = "가".repeat(TaskPolicy.TITLE_MAX_LENGTH + 1);
     mockMvc
@@ -290,6 +301,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("300자를 넘는 purpose로 수정하면 400으로 거부한다")
   void updateTaskRejectsPurposeLongerThan300() throws Exception {
     String purpose = "가".repeat(301);
     mockMvc
@@ -306,6 +318,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("50자를 넘는 체크리스트 항목 title로 수정하면 400으로 거부한다")
   void updateTaskRejectsChecklistTitleLongerThan50() throws Exception {
     String itemTitle = "가".repeat(51);
     mockMvc
@@ -322,6 +335,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("체크리스트 토글은 개수 요약과 바뀐 항목을 반환한다")
   void toggleChecklistItemReturnsChecklistSummary() throws Exception {
     UUID itemId = UUID.randomUUID();
     UUID otherId = UUID.randomUUID();
@@ -360,6 +374,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("completed 없이 체크리스트를 토글하면 400으로 거부한다")
   void toggleChecklistItemRejectsMissingCompleted() throws Exception {
     mockMvc
         .perform(

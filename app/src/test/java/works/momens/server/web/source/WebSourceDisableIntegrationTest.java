@@ -34,7 +34,6 @@ import works.momens.server.user.UserService;
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @ExtendWith(OutputCaptureExtension.class)
-@DisplayName("source 연결 비활성화 HTTP 통합 테스트")
 class WebSourceDisableIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private MockMvc mvc;

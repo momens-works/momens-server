@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,6 +29,7 @@ class MobileProjectMembersIntegrationTest extends AbstractPostgresIntegrationTes
   @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
+  @DisplayName("호출자를 맨 앞에 두고 나머지 워크스페이스 멤버를 이름순으로 반환한다")
   void returnsCallerFirstThenWorkspaceMembersSortedByName() throws Exception {
     UserProfile jinsu = userService.findOrCreate("members-it-jinsu@momens.works", "신진수", null);
     UserProfile gyuilEng =
@@ -60,6 +62,7 @@ class MobileProjectMembersIntegrationTest extends AbstractPostgresIntegrationTes
   }
 
   @Test
+  @DisplayName("query는 대소문자를 무시하고 이름으로 멤버를 거른다")
   void filtersMembersByNameIgnoringCase() throws Exception {
     UserProfile jinsu =
         userService.findOrCreate("members-it-filter-jinsu@momens.works", "신진수", null);
@@ -82,6 +85,7 @@ class MobileProjectMembersIntegrationTest extends AbstractPostgresIntegrationTes
   }
 
   @Test
+  @DisplayName("워크스페이스 멤버가 아니면 403 AUTH_FORBIDDEN으로 응답한다")
   void returnsForbiddenWhenCallerIsNotWorkspaceMember() throws Exception {
     UserProfile gyuil =
         userService.findOrCreate("members-it-owner-gyuil@momens.works", "김규일", null);
@@ -101,6 +105,7 @@ class MobileProjectMembersIntegrationTest extends AbstractPostgresIntegrationTes
   }
 
   @Test
+  @DisplayName("없는 프로젝트는 404 PROJECT_NOT_FOUND로 응답한다")
   void returnsNotFoundForUnknownProject() throws Exception {
     UserProfile caller = userService.findOrCreate("members-it-404@momens.works", "신진수", null);
 
@@ -114,6 +119,7 @@ class MobileProjectMembersIntegrationTest extends AbstractPostgresIntegrationTes
   }
 
   @Test
+  @DisplayName("토큰이 없으면 401 AUTH_UNAUTHORIZED로 응답한다")
   void returnsStandardUnauthorizedWithoutToken() throws Exception {
     mockMvc
         .perform(

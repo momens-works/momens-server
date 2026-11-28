@@ -44,7 +44,7 @@ class SchedulingConfigIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("@EnableScheduling을 선언한 빈은 SchedulingConfig 하나입니다")
+  @DisplayName("@EnableScheduling을 선언한 빈은 SchedulingConfig 하나다")
   void onlySchedulingConfigEnablesScheduling() {
     assertThat(context.getBeansWithAnnotation(EnableScheduling.class))
         .containsOnlyKeys("schedulingConfig");

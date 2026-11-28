@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -78,6 +79,7 @@ class McpReadPaginationIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("task 목록은 생성 시각이 같아도 중복이나 누락 없이 페이지를 넘기고 필터를 SQL에서 적용한다")
   void taskPagesPreserveUuidTiesAndPushFiltersIntoSql() {
     List<String> expected = new ArrayList<>();
     for (int i = 0; i < 125; i++) {
@@ -116,6 +118,7 @@ class McpReadPaginationIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("project·milestone·member·activity 목록을 모두 페이지로 넘기고 task 상세의 activity 본문을 잘라낸다")
   void pagesAllOtherListsAndLimitsActivityBodies() {
     for (int i = 0; i < 25; i++) {
       UUID id = UUID.randomUUID();
@@ -185,6 +188,7 @@ class McpReadPaginationIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("project는 이름이 정확히 일치할 때만 찾고 다른 workspace의 grant로는 조회할 수 없다")
   void lookupCandidatesHonorExactNamesAndWorkspaceIsolation() {
     UUID otherProject = UUID.randomUUID();
     jdbc.update(
@@ -220,6 +224,7 @@ class McpReadPaginationIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @ParameterizedTest
+  @DisplayName("project 이름은 후보가 여러 배치에 걸쳐도 Java의 공백 제거와 대소문자 무시 규칙으로 일치시킨다")
   @ValueSource(strings = {"\tMain\t", "\u2003Main\u3000", "Ma\u0131n"})
   void projectNameMatchingPreservesJavaWhitespaceAndCaseAcrossPages(String exactName) {
     jdbc.update("UPDATE projects SET name=? WHERE id=?", exactName, projectId);

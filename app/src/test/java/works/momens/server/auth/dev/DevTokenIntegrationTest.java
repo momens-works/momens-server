@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,6 +36,7 @@ class DevTokenIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private UserService userService;
 
   @Test
+  @DisplayName("email을 생략하면 기본 allowlist 사용자의 토큰을 발급하고 그 토큰으로 보호 API를 통과한다")
   void issuesTokenForDefaultAllowlistUserThatAuthenticatesProtectedApi() throws Exception {
     UUID firstAllowedId =
         userService.findOrCreate("owner@momens.works", "owner@momens.works", null).id();
@@ -60,6 +62,7 @@ class DevTokenIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("allowlist에 있는 email을 요청하면 그 사용자의 토큰을 발급한다")
   void issuesTokenForRequestedAllowlistEmail() throws Exception {
     UUID memberId =
         userService.findOrCreate("member@momens.works", "member@momens.works", null).id();
@@ -85,6 +88,7 @@ class DevTokenIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("시크릿이 틀리면 401 AUTH_DEV_TOKEN_SECRET_INVALID로 응답한다")
   void rejectsWrongSecret() throws Exception {
     mockMvc
         .perform(
@@ -96,6 +100,7 @@ class DevTokenIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("시크릿 헤더가 없으면 401 AUTH_DEV_TOKEN_SECRET_INVALID로 응답한다")
   void rejectsMissingSecret() throws Exception {
     mockMvc
         .perform(post("/api/dev/auth/token").header(API_VERSION_HEADER, API_VERSION))
@@ -104,6 +109,7 @@ class DevTokenIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("allowlist에 없는 email이면 403 AUTH_DEV_TOKEN_EMAIL_NOT_ALLOWED로 응답한다")
   void rejectsEmailNotInAllowlist() throws Exception {
     mockMvc
         .perform(
@@ -117,6 +123,7 @@ class DevTokenIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("기존 사용자에게 토큰을 발급해도 저장된 이름과 프로필 이미지를 덮어쓰지 않는다")
   void doesNotOverwriteExistingUserProfile() throws Exception {
     UUID userId =
         userService.findOrCreate("preserve@momens.works", "홍길동", "https://example.com/a.png").id();

@@ -11,6 +11,7 @@ import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -40,6 +41,7 @@ class BootstrapControllerTest {
   private final Principal principal = USER_ID::toString;
 
   @Test
+  @DisplayName("bootstrap은 사용자와 기본 project, project 목록을 snake_case로 반환한다")
   void getBootstrapReturnsSnakeCaseEntryContext() throws Exception {
     UUID projectId = UUID.fromString("30d9e9fe-f43b-4097-a88e-dc19f0a5b025");
     when(bootstrapService.load(eq(USER_ID)))
@@ -65,6 +67,7 @@ class BootstrapControllerTest {
   }
 
   @Test
+  @DisplayName("project가 없는 사용자는 default_project_id를 null로, projects를 빈 목록으로 반환한다")
   void getBootstrapReturnsNullDefaultAndEmptyProjectsWhenUserHasNoProject() throws Exception {
     when(bootstrapService.load(eq(USER_ID)))
         .thenReturn(new BootstrapContext(profile(), null, List.of(), false));

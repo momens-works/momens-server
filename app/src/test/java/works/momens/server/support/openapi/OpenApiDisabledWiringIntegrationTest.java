@@ -37,7 +37,7 @@ class OpenApiDisabledWiringIntegrationTest extends AbstractPostgresIntegrationTe
   }
 
   @Test
-  @DisplayName("OpenAPI 문서 제공을 비활성화하면 문서 경로 요청에 401이 아닌 404를 반환합니다.")
+  @DisplayName("OpenAPI 문서 제공을 비활성화하면 문서 경로 요청에 401이 아닌 404를 반환한다")
   void answersNotFoundOnApiDocsPathWhenApiDocsDisabled() throws Exception {
     mvc.perform(get("/api/v3/api-docs")).andExpect(status().isNotFound());
   }

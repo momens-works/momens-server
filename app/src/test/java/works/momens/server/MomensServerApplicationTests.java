@@ -2,6 +2,7 @@ package works.momens.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,6 +30,7 @@ class MomensServerApplicationTests extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("컨텍스트가 로드되고 민수 task draft 설정은 기본값으로 모두 꺼져 있다")
   void contextLoadsWithMinsuDisabledByDefault() {
     assertThat(signalTaskDraftGenerator).isNotNull();
     assertThat(environment.getProperty("momens.minsu.task-draft.enabled", Boolean.class)).isFalse();

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.Method;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.common.api.ApiException;
 import works.momens.server.common.api.CommonErrorCode;
@@ -28,17 +29,20 @@ class ApiExceptionResolverTest {
   private final ApiExceptionResolver apiExceptionResolver = new ApiExceptionResolver();
 
   @Test
+  @DisplayName("codes를 지정하면 지정한 코드만 선언 순서대로 반환한다")
   void resolvesOnlyDeclaredCodes() {
     assertThat(resolve("partial"))
         .containsExactly(CommonErrorCode.COMMON_NOT_FOUND, CommonErrorCode.AUTH_FORBIDDEN);
   }
 
   @Test
+  @DisplayName("codes가 비어 있으면 enum의 모든 상수를 반환한다")
   void resolvesEveryConstantWhenCodesAreEmpty() {
     assertThat(resolve("all")).containsExactly(CommonErrorCode.values());
   }
 
   @Test
+  @DisplayName("enum에 없는 코드를 지정하면 IllegalArgumentException을 던진다")
   void rejectsCodeThatDoesNotExistInEnum() {
     assertThatThrownBy(() -> resolve("unknown"))
         .isInstanceOf(IllegalArgumentException.class)

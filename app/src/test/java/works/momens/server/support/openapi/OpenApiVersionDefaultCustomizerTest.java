@@ -8,11 +8,13 @@ import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.Paths;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.parameters.Parameter;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class OpenApiVersionDefaultCustomizerTest {
 
   @Test
+  @DisplayName("API-Version 기본값이 있으면 1로 정규화한다")
   void normalizesExistingDefault() {
     StringSchema schema = new StringSchema()._default("1.0.0");
 
@@ -22,6 +24,7 @@ class OpenApiVersionDefaultCustomizerTest {
   }
 
   @Test
+  @DisplayName("API-Version 기본값이 없으면 1로 채운다")
   void fillsAbsentDefault() {
     StringSchema schema = new StringSchema();
 

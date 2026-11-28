@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.common.api.ErrorCode;
 
@@ -40,6 +41,7 @@ class ApiExceptionConsistencyTest {
   private final ApiExceptionResolver apiExceptionResolver = new ApiExceptionResolver();
 
   @Test
+  @DisplayName("컨트롤러 메서드의 @ApiException 선언은 호출 경로에서 도달하는 도메인 에러 코드와 일치한다")
   void declaredDomainErrorCodesMatchReachableDomainErrorCodes() {
     List<String> mismatches =
         collector.collect(HandlerMethods.declaredIn(classes)).entrySet().stream()
