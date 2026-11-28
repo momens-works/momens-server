@@ -194,3 +194,11 @@ class ThingController {
 - service 단위 테스트
 - repository 통합 테스트 — PostgreSQL Testcontainers 사용
   ([데이터 > 영속성 > DB](persistence.md#db) 참고, H2 미사용)
+
+테스트 이름:
+
+- 모든 테스트 메서드에 `@DisplayName`을 붙여 검증하는 동작을 한국어 평서형 문장(`~한다`)으로
+  쓰고, 마침표를 찍지 않습니다.
+- 테스트 클래스에는 `@DisplayName`을 쓰지 않습니다.
+- `./gradlew verifyTestDisplayNames`(`check`에 포함)가 메서드의 `@DisplayName` 누락과 클래스의
+  `@DisplayName` 사용을 검사합니다. 문장 형태는 리뷰에서 확인합니다.

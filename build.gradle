@@ -205,10 +205,92 @@ tasks.register('verifyNoUnnecessaryFqn') {
     }
 }
 
+// 테스트 이름 규칙(docs/rules/code-conventions.md)은 모든 모듈의 소스에 적용합니다. app 테스트에서는
+// 다른 모듈의 테스트 클래스를 읽을 수 없으므로 ArchUnit 대신 Java 구문 트리로 검사합니다.
+tasks.register('verifyTestDisplayNames') {
+    group = 'verification'
+    description = '테스트 메서드의 @DisplayName 누락과 테스트 클래스의 @DisplayName 사용을 검사합니다.'
+
+    def rootPath = rootProject.projectDir.toPath()
+    def javaSources = files(subprojects.collect { subproject ->
+        subproject.fileTree('src') {
+            include '**/*.java'
+        }
+    })
+    inputs.files(javaSources).withPathSensitivity(PathSensitivity.RELATIVE)
+
+    doLast {
+        def testAnnotations = ['Test', 'ParameterizedTest', 'RepeatedTest', 'TestFactory', 'TestTemplate'] as Set
+        def simpleName = { com.sun.source.tree.AnnotationTree annotation ->
+            annotation.annotationType.toString().tokenize('.').last()
+        }
+        def compiler = javax.tools.ToolProvider.systemJavaCompiler
+        def fileManager = compiler.getStandardFileManager(null, null, java.nio.charset.StandardCharsets.UTF_8)
+        def violations = [] as Set
+        def diagnostics = new javax.tools.DiagnosticCollector<javax.tools.JavaFileObject>()
+        try {
+            javaSources.files.sort().each { File source ->
+                def task = (com.sun.source.util.JavacTask) compiler.getTask(
+                    null, fileManager, diagnostics, ['-proc:none'], null, fileManager.getJavaFileObjects(source))
+                task.parse().each { unit ->
+                    def positions = com.sun.source.util.Trees.instance(task).sourcePositions
+                    def location = { com.sun.source.tree.Tree node ->
+                        def line = unit.lineMap.getLineNumber(positions.getStartPosition(unit, node))
+                        "${rootPath.relativize(source.toPath()).toString().replace(File.separator, '/')}:${line}"
+                    }
+                    new com.sun.source.util.TreeScanner<Void, Void>() {
+                        @Override
+                        Void visitClass(com.sun.source.tree.ClassTree node, Void ignored) {
+                            if (node.modifiers.annotations.any { simpleName(it) == 'DisplayName' }) {
+                                violations.add("${location(node)}: ${node.simpleName}: 클래스에 @DisplayName을 쓰지 않습니다")
+                            }
+                            super.visitClass(node, ignored)
+                        }
+
+                        @Override
+                        Void visitMethod(com.sun.source.tree.MethodTree node, Void ignored) {
+                            def annotations = node.modifiers.annotations
+                            if (annotations.any { simpleName(it) in testAnnotations }) {
+                                def displayName = annotations.find { simpleName(it) == 'DisplayName' }
+                                def value = displayName?.arguments?.find()
+                                if (value instanceof com.sun.source.tree.AssignmentTree) {
+                                    value = value.expression
+                                }
+                                if (displayName == null) {
+                                    violations.add("${location(node)}: ${node.name}: @DisplayName이 없습니다")
+                                } else if (value instanceof com.sun.source.tree.LiteralTree
+                                        && value.value?.toString()?.isBlank()) {
+                                    violations.add("${location(node)}: ${node.name}: @DisplayName이 비어 있습니다")
+                                }
+                            }
+                            super.visitMethod(node, ignored)
+                        }
+                    }.scan(unit, null)
+                }
+            }
+        } finally {
+            fileManager.close()
+        }
+
+        def parseErrors = diagnostics.diagnostics.findAll { it.kind == javax.tools.Diagnostic.Kind.ERROR }
+        if (!parseErrors.isEmpty()) {
+            throw new GradleException(
+                "Java 소스를 파싱하지 못했습니다.\n- " + parseErrors.join('\n- '))
+        }
+
+        if (!violations.isEmpty()) {
+            throw new GradleException(
+                "테스트 이름 규칙을 지키지 않은 테스트가 있습니다(docs/rules/code-conventions.md).\n- "
+                    + violations.sort().join('\n- '))
+        }
+    }
+}
+
 tasks.named('check') {
     dependsOn tasks.named('verifyDockerModuleBuildScripts')
     dependsOn tasks.named('verifyDependencyVersionsInCatalog')
     dependsOn tasks.named('verifyNoUnnecessaryFqn')
+    dependsOn tasks.named('verifyTestDisplayNames')
 }
 
 subprojects {
