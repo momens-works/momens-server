@@ -17,12 +17,14 @@ import org.junit.jupiter.api.Test;
 import works.momens.server.minsu.llm.LlmRequest;
 import works.momens.server.minsu.llm.LlmResponse;
 import works.momens.server.minsu.llm.LlmTimeoutException;
+import works.momens.server.minsu.llm.LlmUseCase;
 import works.momens.server.minsu.llm.ModelSelection;
 
 class GoogleGenAiLlmClientTest {
 
   private static final ModelSelection SELECTION =
-      new ModelSelection("google", "gemini-3.5-flash-lite", "project", "global");
+      new ModelSelection(
+          LlmUseCase.SIGNAL_TASK_DRAFT, "google", "gemini-3.5-flash-lite", "project", "global");
   private static final LlmRequest REQUEST = new LlmRequest("v1", "system", "{}", List.of());
   private static final Duration TIMEOUT = Duration.ofSeconds(8);
 

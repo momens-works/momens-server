@@ -12,8 +12,8 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.minsu.SignalTaskDraftInput;
-import works.momens.server.minsu.draft.json.MinsuJson;
 import works.momens.server.minsu.llm.LlmRequest;
+import works.momens.server.minsu.llm.MinsuJson;
 
 class SignalTaskDraftPromptTest {
 

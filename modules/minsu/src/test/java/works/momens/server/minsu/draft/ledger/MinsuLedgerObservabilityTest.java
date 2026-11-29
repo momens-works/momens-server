@@ -21,7 +21,7 @@ class MinsuLedgerObservabilityTest {
   @Test
   @DisplayName("사건이 없어도 모든 종료 사유가 0으로 등록돼 있다")
   void preRegistersEveryCompletionReason() {
-    assertThat(meterRegistry.find("momens.minsu.ledger.completion.attempts").summaries())
+    assertThat(meterRegistry.find("momens.minsu.task.draft.completion.attempts").summaries())
         .hasSize(CompletionReason.values().length);
     assertAll(
         Stream.of(CompletionReason.values())
@@ -34,9 +34,9 @@ class MinsuLedgerObservabilityTest {
     assertAll(
         () -> assertThat(enrollments("success")).isZero(),
         () -> assertThat(enrollments("failure")).isZero(),
-        () -> assertThat(counter("momens.minsu.ledger.reclaims")).isZero(),
-        () -> assertThat(counter("momens.minsu.ledger.stale.results")).isZero(),
-        () -> assertThat(counter("momens.minsu.ledger.deadline.projections")).isZero());
+        () -> assertThat(counter("momens.minsu.task.draft.reclaims")).isZero(),
+        () -> assertThat(counter("momens.minsu.task.draft.stale.results")).isZero(),
+        () -> assertThat(counter("momens.minsu.task.draft.deadline.projections")).isZero());
   }
 
   @Test
@@ -46,10 +46,18 @@ class MinsuLedgerObservabilityTest {
     // 확정이고, 첫 사건 전까지 _count가 없어 rate()가 값을 못 내는 문제도 그대로 생긴다.
     assertAll(
         () ->
-            assertThat(meterRegistry.get("momens.minsu.ledger.claim.wait.duration").timer().count())
+            assertThat(
+                    meterRegistry
+                        .get("momens.minsu.task.draft.claim.wait.duration")
+                        .timer()
+                        .count())
                 .isZero(),
         () ->
-            assertThat(meterRegistry.get("momens.minsu.ledger.generation.duration").timer().count())
+            assertThat(
+                    meterRegistry
+                        .get("momens.minsu.task.draft.generation.duration")
+                        .timer()
+                        .count())
                 .isZero());
   }
 
@@ -58,7 +66,8 @@ class MinsuLedgerObservabilityTest {
   void countsRetryExhaustionByFailureReason() {
     // 종료 사유는 retry_exhausted 하나라 timeout 소진과 invalid_output 소진이 섞인다. 두 실패의
     // 대응이 정반대라 원인을 따로 세지 않으면 값을 조정할 근거가 되지 못한다.
-    assertThat(meterRegistry.find("momens.minsu.ledger.retry.exhaustions").counters()).hasSize(5);
+    assertThat(meterRegistry.find("momens.minsu.task.draft.retry.exhaustions").counters())
+        .hasSize(5);
 
     observability.recordRetryExhaustion("timeout");
 
@@ -87,7 +96,7 @@ class MinsuLedgerObservabilityTest {
     observability.recordReclaims(0);
     observability.recordReclaims(2);
 
-    assertThat(counter("momens.minsu.ledger.reclaims")).isEqualTo(2);
+    assertThat(counter("momens.minsu.task.draft.reclaims")).isEqualTo(2);
   }
 
   @Test
@@ -100,14 +109,14 @@ class MinsuLedgerObservabilityTest {
         () ->
             assertThat(
                     meterRegistry
-                        .get("momens.minsu.ledger.claim.wait.duration")
+                        .get("momens.minsu.task.draft.claim.wait.duration")
                         .timer()
                         .totalTime(TimeUnit.SECONDS))
                 .isZero(),
         () ->
             assertThat(
                     meterRegistry
-                        .get("momens.minsu.ledger.generation.duration")
+                        .get("momens.minsu.task.draft.generation.duration")
                         .timer()
                         .totalTime(TimeUnit.SECONDS))
                 .isZero());
@@ -127,7 +136,7 @@ class MinsuLedgerObservabilityTest {
       assertAll(
           () -> assertThat(completions("generated")).isZero(),
           () -> assertThat(enrollments("success")).isZero(),
-          () -> assertThat(counter("momens.minsu.ledger.reclaims")).isZero());
+          () -> assertThat(counter("momens.minsu.task.draft.reclaims")).isZero());
     } finally {
       TransactionSynchronizationManager.clearSynchronization();
     }
@@ -145,8 +154,8 @@ class MinsuLedgerObservabilityTest {
       observability.recordEnrollment(false);
 
       assertAll(
-          () -> assertThat(counter("momens.minsu.ledger.stale.results")).isEqualTo(1),
-          () -> assertThat(counter("momens.minsu.ledger.deadline.projections")).isEqualTo(1),
+          () -> assertThat(counter("momens.minsu.task.draft.stale.results")).isEqualTo(1),
+          () -> assertThat(counter("momens.minsu.task.draft.deadline.projections")).isEqualTo(1),
           () -> assertThat(enrollments("failure")).isEqualTo(1));
     } finally {
       TransactionSynchronizationManager.clearSynchronization();
@@ -159,14 +168,14 @@ class MinsuLedgerObservabilityTest {
 
   private DistributionSummary summary(String reason) {
     return meterRegistry
-        .get("momens.minsu.ledger.completion.attempts")
+        .get("momens.minsu.task.draft.completion.attempts")
         .tag("completion.reason", reason)
         .summary();
   }
 
   private double retryExhaustions(String failureReason) {
     return meterRegistry
-        .get("momens.minsu.ledger.retry.exhaustions")
+        .get("momens.minsu.task.draft.retry.exhaustions")
         .tag("failure.reason", failureReason)
         .counter()
         .count();
@@ -178,7 +187,7 @@ class MinsuLedgerObservabilityTest {
 
   private double enrollments(String outcome) {
     return meterRegistry
-        .get("momens.minsu.ledger.enrollments")
+        .get("momens.minsu.task.draft.enrollments")
         .tag("outcome", outcome)
         .counter()
         .count();

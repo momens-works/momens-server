@@ -33,13 +33,15 @@ import works.momens.server.minsu.SignalTaskDraftInput;
 import works.momens.server.minsu.TaskDraft;
 import works.momens.server.minsu.draft.config.MinsuAsyncProperties;
 import works.momens.server.minsu.draft.config.MinsuConfigStatus;
-import works.momens.server.minsu.draft.json.MinsuJson;
 import works.momens.server.minsu.draft.ledger.TaskDraftGenerationEnroller;
 import works.momens.server.minsu.draft.prompt.SignalTaskDraftPrompt;
 import works.momens.server.minsu.llm.LlmClient;
 import works.momens.server.minsu.llm.LlmRequest;
 import works.momens.server.minsu.llm.LlmResponse;
 import works.momens.server.minsu.llm.LlmTimeoutException;
+import works.momens.server.minsu.llm.LlmTokenMetrics;
+import works.momens.server.minsu.llm.LlmUseCase;
+import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.minsu.llm.MinsuLlmProperties;
 import works.momens.server.minsu.llm.ModelSelection;
 import works.momens.server.minsu.llm.ModelSelectionPolicy;
@@ -50,7 +52,8 @@ import works.momens.server.project.task.TaskRole;
 class DefaultSignalTaskDraftGeneratorTest {
 
   private static final ModelSelection SELECTION =
-      new ModelSelection("google", "gemini-3.5-flash-lite", "project", "global");
+      new ModelSelection(
+          LlmUseCase.SIGNAL_TASK_DRAFT, "google", "gemini-3.5-flash-lite", "project", "global");
 
   /** 동기 경로의 SDK timeout. 비동기 값과 별도 키다. */
   private static final Duration SYNC_TIMEOUT = Duration.ofSeconds(8);
@@ -557,7 +560,13 @@ class DefaultSignalTaskDraftGeneratorTest {
         new MinsuLlmProperties("google", "gemini-3.5-flash-lite", SYNC_TIMEOUT, null),
         enroller,
         new TaskDraftAttempt(
-            config, selectionPolicy, client, new SignalTaskDraftPrompt(json), json, observability),
+            config,
+            selectionPolicy,
+            client,
+            new SignalTaskDraftPrompt(json),
+            json,
+            observability,
+            new LlmTokenMetrics(meterRegistry)),
         observability);
   }
 

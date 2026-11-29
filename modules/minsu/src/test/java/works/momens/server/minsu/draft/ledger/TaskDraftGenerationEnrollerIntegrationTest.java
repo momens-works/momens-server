@@ -23,7 +23,7 @@ import works.momens.server.minsu.SignalTaskDraftInput;
 import works.momens.server.minsu.TaskDraft;
 import works.momens.server.minsu.TaskDraftEnrollmentException;
 import works.momens.server.minsu.draft.config.MinsuAsyncProperties;
-import works.momens.server.minsu.draft.json.MinsuJson;
+import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
 

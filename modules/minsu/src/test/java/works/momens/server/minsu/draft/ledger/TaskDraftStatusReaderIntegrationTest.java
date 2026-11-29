@@ -74,7 +74,7 @@ class TaskDraftStatusReaderIntegrationTest extends AbstractPostgresIntegrationTe
     reader.statusOf(persist(Instant.now().plus(1, ChronoUnit.HOURS), "retry_exhausted"));
     reader.statusOf(persist(Instant.now().minus(1, ChronoUnit.MINUTES), null));
 
-    assertThat(meterRegistry.get("momens.minsu.ledger.deadline.projections").counter().count())
+    assertThat(meterRegistry.get("momens.minsu.task.draft.deadline.projections").counter().count())
         .isEqualTo(1);
   }
 

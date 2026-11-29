@@ -9,7 +9,7 @@ import works.momens.server.minsu.SignalTaskDraftInput;
 import works.momens.server.minsu.TaskDraft;
 import works.momens.server.minsu.TaskDraftEnrollmentException;
 import works.momens.server.minsu.draft.config.MinsuAsyncProperties;
-import works.momens.server.minsu.draft.json.MinsuJson;
+import works.momens.server.minsu.llm.MinsuJson;
 
 /**
  * 생성 원장 적재.

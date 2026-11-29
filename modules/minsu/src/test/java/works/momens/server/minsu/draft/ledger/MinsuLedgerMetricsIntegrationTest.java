@@ -45,27 +45,34 @@ class MinsuLedgerMetricsIntegrationTest extends AbstractPostgresIntegrationTest 
 
     assertAll(
         () ->
-            assertThat(gauge(metrics, meterRegistry, "momens.minsu.ledger.generations", "pending"))
-                .isZero(),
-        () ->
             assertThat(
-                    gauge(metrics, meterRegistry, "momens.minsu.ledger.generations", "processing"))
-                .isZero(),
-        () ->
-            assertThat(gauge(metrics, meterRegistry, "momens.minsu.ledger.oldest.unfinished.age"))
-                .isZero(),
-        () ->
-            assertThat(gauge(metrics, meterRegistry, "momens.minsu.ledger.expired.leases"))
-                .isZero(),
-        () ->
-            assertThat(gauge(metrics, meterRegistry, "momens.minsu.ledger.expired.lease.max.age"))
+                    gauge(metrics, meterRegistry, "momens.minsu.task.draft.generations", "pending"))
                 .isZero(),
         () ->
             assertThat(
                     gauge(
                         metrics,
                         meterRegistry,
-                        "momens.minsu.ledger.deadline.exceeded.generations"))
+                        "momens.minsu.task.draft.generations",
+                        "processing"))
+                .isZero(),
+        () ->
+            assertThat(
+                    gauge(metrics, meterRegistry, "momens.minsu.task.draft.oldest.unfinished.age"))
+                .isZero(),
+        () ->
+            assertThat(gauge(metrics, meterRegistry, "momens.minsu.task.draft.expired.leases"))
+                .isZero(),
+        () ->
+            assertThat(
+                    gauge(metrics, meterRegistry, "momens.minsu.task.draft.expired.lease.max.age"))
+                .isZero(),
+        () ->
+            assertThat(
+                    gauge(
+                        metrics,
+                        meterRegistry,
+                        "momens.minsu.task.draft.deadline.exceeded.generations"))
                 .isZero());
   }
 
@@ -86,15 +93,21 @@ class MinsuLedgerMetricsIntegrationTest extends AbstractPostgresIntegrationTest 
 
     assertAll(
         () ->
-            assertThat(gauge(metrics, meterRegistry, "momens.minsu.ledger.generations", "pending"))
+            assertThat(
+                    gauge(metrics, meterRegistry, "momens.minsu.task.draft.generations", "pending"))
                 .isEqualTo(2),
         () ->
             assertThat(
-                    gauge(metrics, meterRegistry, "momens.minsu.ledger.generations", "processing"))
+                    gauge(
+                        metrics,
+                        meterRegistry,
+                        "momens.minsu.task.draft.generations",
+                        "processing"))
                 .isEqualTo(1),
         // 종료된 행은 나이 집계에서도 빠져야 한다. 남아 있으면 테이블이 쌓일수록 age가 계속 커진다.
         () ->
-            assertThat(gauge(metrics, meterRegistry, "momens.minsu.ledger.oldest.unfinished.age"))
+            assertThat(
+                    gauge(metrics, meterRegistry, "momens.minsu.task.draft.oldest.unfinished.age"))
                 .isBetween(115.0, 125.0));
   }
 
@@ -112,14 +125,15 @@ class MinsuLedgerMetricsIntegrationTest extends AbstractPostgresIntegrationTest 
 
     assertAll(
         () ->
-            assertThat(gauge(metrics, meterRegistry, "momens.minsu.ledger.expired.leases"))
+            assertThat(gauge(metrics, meterRegistry, "momens.minsu.task.draft.expired.leases"))
                 .isEqualTo(2),
         // 가장 오래 만료된 쪽(90초) 기준이다. 30초 쪽이 나오면 최대가 아니라 최소를 보고 있다는 뜻이다.
         // 정확히 90이 아닌 이유는 Postgres NOW()가 트랜잭션 시작 시각이어서다. 이 테스트는 삽입과 집계가
         // 한 트랜잭션이라 기준 시각이 삽입보다 이르다. 운영에서는 refresh()마다 트랜잭션이 새로 열려
         // 오차가 밀리초 단위다.
         () ->
-            assertThat(gauge(metrics, meterRegistry, "momens.minsu.ledger.expired.lease.max.age"))
+            assertThat(
+                    gauge(metrics, meterRegistry, "momens.minsu.task.draft.expired.lease.max.age"))
                 .isBetween(85.0, 95.0));
   }
 
@@ -134,7 +148,8 @@ class MinsuLedgerMetricsIntegrationTest extends AbstractPostgresIntegrationTest 
 
     metrics.refresh();
 
-    assertThat(gauge(metrics, meterRegistry, "momens.minsu.ledger.deadline.exceeded.generations"))
+    assertThat(
+            gauge(metrics, meterRegistry, "momens.minsu.task.draft.deadline.exceeded.generations"))
         .isEqualTo(1);
   }
 
@@ -144,11 +159,11 @@ class MinsuLedgerMetricsIntegrationTest extends AbstractPostgresIntegrationTest 
     SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
     MinsuLedgerMetrics metrics = new MinsuLedgerMetrics(repository, meterRegistry);
     Thread.sleep(50);
-    double beforeRefresh = gauge(metrics, meterRegistry, "momens.minsu.ledger.snapshot.age");
+    double beforeRefresh = gauge(metrics, meterRegistry, "momens.minsu.task.draft.snapshot.age");
 
     metrics.refresh();
 
-    assertThat(gauge(metrics, meterRegistry, "momens.minsu.ledger.snapshot.age"))
+    assertThat(gauge(metrics, meterRegistry, "momens.minsu.task.draft.snapshot.age"))
         .isLessThan(beforeRefresh)
         .isNotNegative();
   }
@@ -163,11 +178,11 @@ class MinsuLedgerMetricsIntegrationTest extends AbstractPostgresIntegrationTest 
     SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
     MinsuLedgerMetrics metrics = new MinsuLedgerMetrics(failing, meterRegistry);
     Thread.sleep(30);
-    double beforeFailure = gauge(metrics, meterRegistry, "momens.minsu.ledger.snapshot.age");
+    double beforeFailure = gauge(metrics, meterRegistry, "momens.minsu.task.draft.snapshot.age");
 
     metrics.refresh();
 
-    assertThat(gauge(metrics, meterRegistry, "momens.minsu.ledger.snapshot.age"))
+    assertThat(gauge(metrics, meterRegistry, "momens.minsu.task.draft.snapshot.age"))
         .isGreaterThan(beforeFailure);
   }
 
