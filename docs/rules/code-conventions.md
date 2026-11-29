@@ -197,8 +197,8 @@ class ThingController {
 
 테스트 이름:
 
-- 모든 테스트 메서드에 `@DisplayName`을 붙여 검증하는 동작을 한국어 평서형 문장(`~한다`)으로
-  쓰고, 마침표를 찍지 않습니다.
+- 모든 테스트 메서드에 `@DisplayName`을 붙여 검증하는 동작을 `~다`로 끝나는 한국어 평서형
+  문장(예: `~한다`, `~이다`)으로 쓰고, 마침표를 찍지 않습니다.
 - 테스트 클래스에는 `@DisplayName`을 쓰지 않습니다.
-- `./gradlew verifyTestDisplayNames`(`check`에 포함)가 메서드의 `@DisplayName` 누락과 클래스의
-  `@DisplayName` 사용을 검사합니다. 문장 형태는 리뷰에서 확인합니다.
+- `./gradlew verifyTestDisplayNames`(`check`에 포함)가 메서드의 `@DisplayName` 누락, 빈 값이나
+  공백만 있는 값, 클래스의 `@DisplayName` 사용을 검사합니다. 문장 형태는 리뷰에서 확인합니다.
