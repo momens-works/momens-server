@@ -194,7 +194,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "gildong@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "detail");
     UUID projectId = ProjectSeedSql.insertProject(entityManager, workspaceId, ownerId);
-    UUID assigneeId = ProjectSeedSql.insertUser(entityManager, "jinsu@momens.works");
+    UUID assigneeId = ProjectSeedSql.insertUser(entityManager, "cheolsu@momens.works");
 
     UUID taskId =
         saveTask(

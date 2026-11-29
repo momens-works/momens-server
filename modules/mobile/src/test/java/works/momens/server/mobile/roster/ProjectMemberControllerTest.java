@@ -42,12 +42,12 @@ class ProjectMemberControllerTest {
   @DisplayName("멤버 목록을 snake_case로 반환하고 avatar_url이 없어도 null로 포함한다")
   void listMembersReturnsSnakeCaseMembers() throws Exception {
     UUID gildong = UUID.randomUUID();
-    UUID jinsu = UUID.randomUUID();
+    UUID cheolsu = UUID.randomUUID();
     when(projectMemberService.list(eq(PROJECT_ID), eq(USER_ID), eq(null)))
         .thenReturn(
             List.of(
                 new ProjectMember(gildong, "홍길동", "https://a/gildong.png"),
-                new ProjectMember(jinsu, "신진수", null)));
+                new ProjectMember(cheolsu, "김철수", null)));
 
     mockMvc
         .perform(
@@ -66,17 +66,17 @@ class ProjectMemberControllerTest {
   @Test
   @DisplayName("query를 서비스에 그대로 전달한다")
   void listMembersPassesQueryThrough() throws Exception {
-    when(projectMemberService.list(eq(PROJECT_ID), eq(USER_ID), eq("진수")))
-        .thenReturn(List.of(new ProjectMember(UUID.randomUUID(), "신진수", null)));
+    when(projectMemberService.list(eq(PROJECT_ID), eq(USER_ID), eq("철수")))
+        .thenReturn(List.of(new ProjectMember(UUID.randomUUID(), "김철수", null)));
 
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/members", PROJECT_ID)
-                .param("query", "진수")
+                .param("query", "철수")
                 .principal(principal)
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.members[0].name").value("신진수"));
+        .andExpect(jsonPath("$.members[0].name").value("김철수"));
   }
 
   @TestConfiguration

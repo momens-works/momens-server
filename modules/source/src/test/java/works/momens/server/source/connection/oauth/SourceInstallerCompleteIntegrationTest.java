@@ -93,7 +93,7 @@ class SourceInstallerCompleteIntegrationTest extends AbstractPostgresIntegration
         "/token", exchange -> respond(exchange, tokenStatus.get(), tokenBody.get()));
     server.createContext(
         "/identity",
-        exchange -> respond(exchange, 200, "{\"login\":\"jsshin\",\"name\":\"신진수\",\"id\":7}"));
+        exchange -> respond(exchange, 200, "{\"login\":\"jsshin\",\"name\":\"김철수\",\"id\":7}"));
     server.createContext(
         "/slack-identity",
         exchange ->
@@ -283,7 +283,7 @@ class SourceInstallerCompleteIntegrationTest extends AbstractPostgresIntegration
         .isEqualTo("https://app.momens.works/settings/sources");
     assertThat(completed.connection().status()).isEqualTo("ACTIVE");
     assertThat(completed.connection().externalWorkspaceId()).isEqualTo("jsshin");
-    assertThat(completed.connection().externalWorkspaceName()).isEqualTo("신진수");
+    assertThat(completed.connection().externalWorkspaceName()).isEqualTo("김철수");
     assertThat(completed.connection().connectedByUserId()).isEqualTo(userId);
 
     var credential = credentialRepository.findById(completed.connection().id()).orElseThrow();
@@ -597,7 +597,7 @@ class SourceInstallerCompleteIntegrationTest extends AbstractPostgresIntegration
             + " VALUES (?, ?, ?, NOW(), NOW())",
         id,
         "install-test-" + id + "@momens.works",
-        "신진수");
+        "김철수");
     return id;
   }
 

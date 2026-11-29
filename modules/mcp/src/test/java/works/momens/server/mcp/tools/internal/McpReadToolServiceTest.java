@@ -206,7 +206,7 @@ class McpReadToolServiceTest {
   }
 
   @Test
-  @DisplayName("태스크 목록에 필터를 적용하고 태스크 상세에 활동 내역을 표시한다")
+  @DisplayName("태스크 목록 필터와 label 조회는 대소문자와 앞뒤 공백을 무시하고 상세에 활동 내역을 표시한다")
   void filtersTasksAndDisplaysDetailActivities() {
     seed();
     when(tasks.listPage(workspaceId, projectId, userId, false, "todo", null, null, 21))

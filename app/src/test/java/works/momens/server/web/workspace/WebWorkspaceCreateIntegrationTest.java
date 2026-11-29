@@ -51,7 +51,7 @@ class WebWorkspaceCreateIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("워크스페이스를 생성하면 owner 멤버십, Welcome 프로젝트, 메모리 세 건을 함께 저장한다")
   void createsWorkspaceWithOwnerWelcomeProjectAndStarterMemories() throws Exception {
-    UserProfile caller = userService.findOrCreate("web-it-create@momens.works", "신진수", null);
+    UserProfile caller = userService.findOrCreate("web-it-create@momens.works", "김철수", null);
 
     String body =
         mockMvc
@@ -125,7 +125,7 @@ class WebWorkspaceCreateIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("메모리 저장에 실패하면 워크스페이스와 owner 멤버십까지 롤백한다")
   void rollsBackWorkspaceAndOwnerWhenStarterContentFails() throws Exception {
-    UserProfile caller = userService.findOrCreate("web-it-rollback@momens.works", "신진수", null);
+    UserProfile caller = userService.findOrCreate("web-it-rollback@momens.works", "김철수", null);
     willThrow(new IllegalStateException("starter memory 저장 실패"))
         .given(confirmedMemoryCreator)
         .create(any());

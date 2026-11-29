@@ -32,7 +32,7 @@ class UserRepositoryIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("저장한 사용자를 다시 조회한다")
+  @DisplayName("사용자를 저장하고 영속성 컨텍스트를 비운 뒤 조회하면 이메일, 이름, 생성 시각을 그대로 읽는다")
   void readsBackPersistedUser() {
     User saved = userRepository.save(User.builder().email("b@momens.works").name("이름").build());
     entityManager.flush();

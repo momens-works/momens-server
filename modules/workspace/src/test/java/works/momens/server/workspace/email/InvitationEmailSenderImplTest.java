@@ -23,7 +23,7 @@ class InvitationEmailSenderImplTest {
         "모먼스<script>",
         inviterName,
         "gildong@momens.works",
-        "jinsu@momens.works",
+        "cheolsu@momens.works",
         "member",
         "raw-token",
         Instant.parse("2026-08-28T09:05:03Z"));
@@ -35,7 +35,7 @@ class InvitationEmailSenderImplTest {
     sender("https://app.momens.works/invite").send(invitation(""));
 
     EmailMessage message = sent.getFirst();
-    assertThat(message.to()).isEqualTo("jinsu@momens.works");
+    assertThat(message.to()).isEqualTo("cheolsu@momens.works");
     assertThat(message.subject()).isEqualTo("You're invited to join 모먼스<script> on Momens");
     assertThat(message.text())
         .contains("A workspace admin invited you to join 모먼스<script> on Momens")

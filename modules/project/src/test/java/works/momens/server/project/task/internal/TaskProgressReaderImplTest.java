@@ -60,7 +60,7 @@ class TaskProgressReaderImplTest {
 
   @Test
   @DisplayName("집계 대상 태스크가 모두 done이면 100을 반환한다")
-  void progressOfReturnsHundredOnlyWhenEveryCountedTaskIsDone() {
+  void progressOfReturnsHundredWhenEveryCountedTaskIsDone() {
     liveProject();
     stubTasks(5, 0);
 

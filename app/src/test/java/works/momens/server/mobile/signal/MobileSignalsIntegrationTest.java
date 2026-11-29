@@ -41,18 +41,18 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("workspace 멤버에게 미처리 Signal 목록을 반환한다")
   void returnsUnprocessedSignalsForWorkspaceMember() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("signals-it-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("signals-it-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-list");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "signals-list-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-list-project");
     UUID unprocessed = insertSignal(workspace, project, "risk", "이탈 가능성 발견", "완료율에 영향", "점검 제안");
     UUID processed = insertSignal(workspace, project, "decision", "이미 처리됨", null, null);
-    insertAction(workspace, processed, jinsu.id());
+    insertAction(workspace, processed, cheolsu.id());
 
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/signals", project)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.title").value("오늘 확인해야 할 시그널"))
@@ -66,14 +66,15 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("query parameter 없이 조회하면 기본 크기인 5건과 next_cursor를 반환하고, 해당 cursor로 나머지 시그널을 이어서 조회한다")
   void pagesUnprocessedSignalsByDefaultSizeAndCursor() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("signals-it-page-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("signals-it-page-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-page");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "signals-page-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-page-project");
     for (int i = 1; i <= 6; i++) {
       insertSignal(workspace, project, "risk", "cursor pagination 확인용 미처리 시그널 " + i, null, null);
     }
-    String token = accessTokens.issueAccessToken(jinsu.id());
+    String token = accessTokens.issueAccessToken(cheolsu.id());
 
     String firstPageBody =
         mockMvc
@@ -128,17 +129,17 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   void returnsForbiddenWhenCallerIsNotWorkspaceMember() throws Exception {
     UserProfile gildong =
         userService.findOrCreate("signals-it-owner-gildong@momens.works", "홍길동", null);
-    UserProfile jinsu =
-        userService.findOrCreate("signals-it-stranger-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("signals-it-stranger-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-forbidden");
     addMember(workspace, gildong.id(), "owner");
     UUID project = insertProject(workspace, gildong.id(), "signals-forbidden-project");
 
-    // 길동만 멤버인 workspace의 project를 진수 토큰으로 조회한다.
+    // 길동만 멤버인 workspace의 project를 철수 토큰으로 조회한다.
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/signals", project)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.error.code").value("AUTH_FORBIDDEN"));
@@ -147,7 +148,7 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("없는 project를 조회하면 PROJECT_NOT_FOUND를 반환한다")
   void returnsNotFoundForUnknownProject() throws Exception {
-    UserProfile caller = userService.findOrCreate("signals-it-404@momens.works", "신진수", null);
+    UserProfile caller = userService.findOrCreate("signals-it-404@momens.works", "김철수", null);
 
     mockMvc
         .perform(
@@ -172,10 +173,10 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("멤버에게 근거의 대상·변화·영향이 담긴 Signal 상세를 반환한다")
   void returnsSignalDetailWithEvidenceDetailsForMember() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("signals-it-detail@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("signals-it-detail@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-detail");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "Q2 Activation Readiness");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "Q2 Activation Readiness");
     UUID signal = insertSignal(workspace, project, "risk", "이탈 가능성 발견", "완료율에 영향", "점검 제안");
     // source_ref는 source·occurred_at·source_url을, signal_evidence는 대상·변화·영향을 채운다.
     UUID sourceRef = insertSourceRef(workspace, "figma", "권한 화면", null, "본문 요약", "https://f/1");
@@ -184,7 +185,7 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
     mockMvc
         .perform(
             get("/api/mobile/signals/{signalId}", signal)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(signal.toString()))
@@ -209,18 +210,18 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("이미 처리된 Signal의 상세를 조회하면 SIGNAL_NOT_FOUND를 반환한다")
   void returnsNotFoundOnDetailForProcessedSignal() throws Exception {
-    UserProfile jinsu =
-        userService.findOrCreate("signals-it-detail-processed@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("signals-it-detail-processed@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-detail-processed");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "signals-detail-processed-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-detail-processed-project");
     UUID signal = insertSignal(workspace, project, "risk", "제목", null, null);
-    insertAction(workspace, signal, jinsu.id());
+    insertAction(workspace, signal, cheolsu.id());
 
     mockMvc
         .perform(
             get("/api/mobile/signals/{signalId}", signal)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.error.code").value("SIGNAL_NOT_FOUND"));
@@ -231,8 +232,8 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   void returnsForbiddenOnDetailWhenNotMember() throws Exception {
     UserProfile gildong =
         userService.findOrCreate("signals-it-detail-owner@momens.works", "홍길동", null);
-    UserProfile jinsu =
-        userService.findOrCreate("signals-it-detail-stranger@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("signals-it-detail-stranger@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-detail-forbidden");
     addMember(workspace, gildong.id(), "owner");
     UUID project = insertProject(workspace, gildong.id(), "detail-forbidden-project");
@@ -241,7 +242,7 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
     mockMvc
         .perform(
             get("/api/mobile/signals/{signalId}", signal)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.error.code").value("AUTH_FORBIDDEN"));
@@ -251,7 +252,7 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @DisplayName("없는 Signal을 조회하면 SIGNAL_NOT_FOUND를 반환한다")
   void returnsNotFoundForUnknownSignal() throws Exception {
     UserProfile caller =
-        userService.findOrCreate("signals-it-detail-404@momens.works", "신진수", null);
+        userService.findOrCreate("signals-it-detail-404@momens.works", "김철수", null);
 
     mockMvc
         .perform(
@@ -265,12 +266,12 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("convert-to-task는 태스크를 생성하고 재요청은 멱등 replay로 200을 반환한다")
   void convertToTaskCreatesTaskAndReplaysOnRetry() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("signals-it-convert@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("signals-it-convert@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-convert");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "signals-convert-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-convert-project");
     UUID signal = insertSignal(workspace, project, "risk", "이탈 가능성 발견", "완료율에 영향", null);
-    String token = "Bearer " + accessTokens.issueAccessToken(jinsu.id());
+    String token = "Bearer " + accessTokens.issueAccessToken(cheolsu.id());
 
     mockMvc
         .perform(
@@ -317,17 +318,17 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("Minsu가 비활성화된 기본 설정에서는 정규화된 Signal 제목을 태스크 제목으로 사용한다")
   void convertToTaskUsesNormalizedSignalTitleAsFallback() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("signals-it-truncate@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("signals-it-truncate@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-truncate");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "signals-truncate-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-truncate-project");
     UUID signal =
         insertSignal(workspace, project, "risk", "Android 13+ 권한 요청 플로우에서 이탈 가능성 발견", null, null);
 
     mockMvc
         .perform(
             post("/api/mobile/signals/{signalId}/actions/convert-to-task", signal)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.task.title").value("Android 13+ 권한 요청 플로우에서 이탈 가능성 발견"));
@@ -341,12 +342,12 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("dismiss는 처리 기록만 남기고, 재요청은 멱등 replay로 200을 반환하며 목록에서 제외한다")
   void dismissRecordsActionAndExcludesFromList() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("signals-it-dismiss@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("signals-it-dismiss@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-dismiss");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "signals-dismiss-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-dismiss-project");
     UUID signal = insertSignal(workspace, project, "decision", "제목", null, null);
-    String token = "Bearer " + accessTokens.issueAccessToken(jinsu.id());
+    String token = "Bearer " + accessTokens.issueAccessToken(cheolsu.id());
 
     mockMvc
         .perform(
@@ -382,12 +383,13 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("이미 dismiss된 Signal에 convert-to-task를 요청하면 SIGNAL_INVALID_STATE를 반환한다")
   void convertToTaskAfterDismissReturnsInvalidState() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("signals-it-conflict-1@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("signals-it-conflict-1@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-conflict-1");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "signals-conflict-1-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-conflict-1-project");
     UUID signal = insertSignal(workspace, project, "risk", "제목", null, null);
-    String token = "Bearer " + accessTokens.issueAccessToken(jinsu.id());
+    String token = "Bearer " + accessTokens.issueAccessToken(cheolsu.id());
 
     mockMvc
         .perform(
@@ -408,12 +410,13 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("이미 전환된 Signal에 dismiss를 요청하면 SIGNAL_INVALID_STATE를 반환한다")
   void dismissAfterConvertToTaskReturnsInvalidState() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("signals-it-conflict-2@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("signals-it-conflict-2@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-conflict-2");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "signals-conflict-2-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-conflict-2-project");
     UUID signal = insertSignal(workspace, project, "risk", "제목", null, null);
-    String token = "Bearer " + accessTokens.issueAccessToken(jinsu.id());
+    String token = "Bearer " + accessTokens.issueAccessToken(cheolsu.id());
 
     mockMvc
         .perform(
@@ -436,8 +439,8 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   void actionsReturnForbiddenWhenNotMember() throws Exception {
     UserProfile gildong =
         userService.findOrCreate("signals-it-action-owner@momens.works", "홍길동", null);
-    UserProfile jinsu =
-        userService.findOrCreate("signals-it-action-stranger@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("signals-it-action-stranger@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-action-forbidden");
     addMember(workspace, gildong.id(), "owner");
     UUID project = insertProject(workspace, gildong.id(), "signals-action-forbidden-project");
@@ -446,7 +449,7 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
     mockMvc
         .perform(
             post("/api/mobile/signals/{signalId}/actions/dismiss", signal)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.error.code").value("AUTH_FORBIDDEN"));
@@ -456,7 +459,7 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @DisplayName("없는 Signal에 action을 요청하면 SIGNAL_NOT_FOUND를 반환한다")
   void actionsReturnNotFoundForUnknownSignal() throws Exception {
     UserProfile caller =
-        userService.findOrCreate("signals-it-action-404@momens.works", "신진수", null);
+        userService.findOrCreate("signals-it-action-404@momens.works", "김철수", null);
 
     mockMvc
         .perform(

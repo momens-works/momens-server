@@ -50,13 +50,13 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("멤버에게 프로젝트 스냅샷과 빈 시그널 요약을 반환하고 progress는 태스크로 계산한다")
   void returnsProjectSnapshotForMember() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("brief-it-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("brief-it-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("brief-snapshot");
-    addMember(workspace, jinsu.id(), "owner");
+    addMember(workspace, cheolsu.id(), "owner");
     UUID project =
         insertProject(
             workspace,
-            jinsu.id(),
+            cheolsu.id(),
             "Q2 Activation Readiness",
             LocalDate.of(2026, 6, 30),
             64,
@@ -65,7 +65,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/brief", project)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.project.id").value(project.toString()))
@@ -88,11 +88,11 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("priorities는 backlog·done·cancelled를 제외하고 priority와 생성 시각 순으로 4개까지 반환한다")
   void ranksPrioritiesByPriorityThenOldestCreationAndLimitsToFour() throws Exception {
-    UserProfile jinsu =
-        userService.findOrCreate("brief-it-priority-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("brief-it-priority-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("brief-priority");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "brief-priority-project", null, 0, null);
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "brief-priority-project", null, 0, null);
     UUID urgentOld =
         insertTask(workspace, project, "긴급 오래됨", "in_progress", "urgent", "2026-07-01T00:00:00Z");
     UUID highNew = insertTask(workspace, project, "높음 최신", "todo", "high", "2026-07-03T00:00:00Z");
@@ -109,7 +109,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/brief", project)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.priorities.length()").value(4))
@@ -125,10 +125,11 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("당일 시그널은 전환된 것까지 집계하고 다른 날과 삭제된 시그널은 제외한다")
   void returnsTodaySignalsIncludingConvertedAndExcludingOtherDays() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("brief-it-signal-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("brief-it-signal-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("brief-signal");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "brief-signal-project", null, 0, null);
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "brief-signal-project", null, 0, null);
     // 모두 당일(KST 2026-07-10) 범위 안이다.
     insertSignal(workspace, project, "decision", "소셜 로그인은 MVP 범위에서 제외", "2026-07-10T00:00:00Z");
     insertSignal(workspace, project, "decision", "회원가입 MVP 범위 1차 확정", "2026-07-10T01:00:00Z");
@@ -139,7 +140,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
     insertSignal(workspace, project, "question", "권한 요청 문구 결정 필요", "2026-07-10T04:00:00Z");
     UUID voc = insertSignal(workspace, project, "change", "권한 요청 반복 문의", "2026-07-10T05:00:00Z");
     // risk 하나를 태스크로 전환해도 당일 집계에는 그대로 남는다(MOM-81 핵심).
-    insertAction(workspace, converted, jinsu.id());
+    insertAction(workspace, converted, cheolsu.id());
     // 어제(범위 밖)와 당일에 소프트 삭제된 시그널은 집계에서 빠진다.
     insertSignal(workspace, project, "risk", "어제 온 시그널", "2026-07-09T00:00:00Z");
     insertDeletedSignal(workspace, project, "change", "당일 삭제", "2026-07-10T06:00:00Z");
@@ -147,7 +148,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/brief", project)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         // 전환된 risk까지 그대로 세서 전체 6. 나머지는 라벨 글자수 오름차순과 알파벳순(Risk, Change, Decision, Question).
@@ -177,10 +178,11 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("시그널 요약은 cursor로 다음 페이지를 이어 조회하고 filter로 type을 거른다")
   void paginatesSignalSummaryWithCursorAndFilter() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("brief-it-page-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("brief-it-page-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("brief-page");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "brief-page-project", null, 0, null);
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "brief-page-project", null, 0, null);
     UUID oldest = insertSignal(workspace, project, "decision", "가장 오래된 결정", "2026-07-10T01:00:00Z");
     insertSignal(workspace, project, "risk", "리스크", "2026-07-10T02:00:00Z");
     insertSignal(workspace, project, "question", "질문", "2026-07-10T03:00:00Z");
@@ -192,7 +194,8 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
             .perform(
                 get("/api/mobile/projects/{projectId}/brief/signal-summary", project)
                     .param("limit", "3")
-                    .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                    .header(
+                        "Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                     .header("API-Version", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.items.length()").value(3))
@@ -206,7 +209,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
             get("/api/mobile/projects/{projectId}/brief/signal-summary", project)
                 .param("cursor", nextCursor)
                 .param("limit", "3")
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items.length()").value(1))
@@ -217,7 +220,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
         .perform(
             get("/api/mobile/projects/{projectId}/brief/signal-summary", project)
                 .param("filter", "decision")
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items.length()").value(2))
@@ -228,10 +231,10 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("브리프는 시그널 첫 20개를 담고 next_cursor로 나머지를 이어 조회한다")
   void briefPrefetchesFirstPageAndCursorContinuesToOverflowItem() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("brief-it-overflow@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("brief-it-overflow@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("brief-overflow");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "brief-overflow-project", null, 0, null);
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "brief-overflow-project", null, 0, null);
     // 당일 시그널 21개를 생성해 첫 페이지(20개)를 초과하는 상황을 재현합니다. i=0이 가장 오래된 시그널입니다.
     UUID oldest = null;
     for (int i = 0; i < 21; i++) {
@@ -251,7 +254,8 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
         mockMvc
             .perform(
                 get("/api/mobile/projects/{projectId}/brief", project)
-                    .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                    .header(
+                        "Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                     .header("API-Version", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.signal_summary.items.length()").value(20))
@@ -267,7 +271,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
         .perform(
             get("/api/mobile/projects/{projectId}/brief/signal-summary", project)
                 .param("cursor", nextCursor)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items.length()").value(1))
@@ -279,12 +283,12 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("조회 중 날짜가 바뀌어도 cursor는 첫 페이지의 당일 범위를 유지한다")
   void keepsTodayWindowAcrossDayBoundaryWhenPaginating() throws Exception {
-    UserProfile jinsu =
-        userService.findOrCreate("brief-it-day-boundary-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("brief-it-day-boundary-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("brief-day-boundary");
-    addMember(workspace, jinsu.id(), "owner");
+    addMember(workspace, cheolsu.id(), "owner");
     UUID project =
-        insertProject(workspace, jinsu.id(), "brief-day-boundary-project", null, 0, null);
+        insertProject(workspace, cheolsu.id(), "brief-day-boundary-project", null, 0, null);
     // 모두 KST 기준 2026-07-10 데이터입니다. limit=3으로 최신 3개를 조회하고,
     // 남은 1개는 next_cursor로 이어 조회합니다.
     UUID oldest = insertSignal(workspace, project, "decision", "가장 오래된 결정", "2026-07-10T01:00:00Z");
@@ -297,7 +301,8 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
             .perform(
                 get("/api/mobile/projects/{projectId}/brief/signal-summary", project)
                     .param("limit", "3")
-                    .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                    .header(
+                        "Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                     .header("API-Version", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.items.length()").value(3))
@@ -314,7 +319,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
             get("/api/mobile/projects/{projectId}/brief/signal-summary", project)
                 .param("cursor", nextCursor)
                 .param("limit", "3")
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items.length()").value(1))
@@ -325,11 +330,12 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("filter를 지정하면 다른 type이 섞여 있어도 모든 cursor 페이지에서 해당 type만 반환한다")
   void keepsSingleFilterAcrossCursorPagesAmongOtherTypes() throws Exception {
-    UserProfile jinsu =
-        userService.findOrCreate("brief-it-filter-page-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("brief-it-filter-page-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("brief-filter-page");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "brief-filter-page-project", null, 0, null);
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project =
+        insertProject(workspace, cheolsu.id(), "brief-filter-page-project", null, 0, null);
     // 당일(KST 2026-07-10) 범위 안에 decision과 다른 type을 시간순으로 번갈아 심는다.
     UUID d4 = insertSignal(workspace, project, "decision", "결정 4", "2026-07-10T05:00:00Z");
     insertSignal(workspace, project, "risk", "리스크", "2026-07-10T04:30:00Z");
@@ -345,7 +351,8 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
                 get("/api/mobile/projects/{projectId}/brief/signal-summary", project)
                     .param("filter", "decision")
                     .param("limit", "2")
-                    .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                    .header(
+                        "Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                     .header("API-Version", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.items.length()").value(2))
@@ -365,7 +372,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
                 .param("filter", "decision")
                 .param("limit", "2")
                 .param("cursor", nextCursor)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items.length()").value(2))
@@ -379,16 +386,17 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("형식이 잘못된 cursor는 COMMON_VALIDATION_FAILED와 cursor 필드를 응답한다")
   void returnsValidationFailedForMalformedCursor() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("brief-it-cursor-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("brief-it-cursor-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("brief-cursor");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "brief-cursor-project", null, 0, null);
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "brief-cursor-project", null, 0, null);
 
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/brief/signal-summary", project)
                 .param("cursor", "not-a-cursor")
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error.code").value("COMMON_VALIDATION_FAILED"))
@@ -420,11 +428,11 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("progress는 cancelled와 삭제된 태스크를 빼고 done 비율로 계산한다")
   void progressCountsDoneAmongTasksExceptCancelledAndDeleted() throws Exception {
-    UserProfile jinsu =
-        userService.findOrCreate("brief-it-progress-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("brief-it-progress-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("brief-progress");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "brief-progress-project", null, 0, null);
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "brief-progress-project", null, 0, null);
     insertTask(workspace, project, "완료 1", "done", "medium", "2026-07-10T01:00:00Z");
     insertTask(workspace, project, "완료 2", "done", "medium", "2026-07-10T02:00:00Z");
     insertTask(workspace, project, "할 일", "todo", "medium", "2026-07-10T03:00:00Z");
@@ -438,7 +446,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/brief", project)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         // done 2건 대비 분모 4건(done 2, todo 1, in_progress 1)이라 50이다.
@@ -448,11 +456,11 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("cancelled를 제외한 태스크가 모두 done이면 progress는 100이다")
   void progressIsHundredWhenEveryTaskExceptCancelledIsDone() throws Exception {
-    UserProfile jinsu =
-        userService.findOrCreate("brief-it-cancelled-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("brief-it-cancelled-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("brief-cancelled");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "brief-cancelled-project", null, 0, null);
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "brief-cancelled-project", null, 0, null);
     insertTask(workspace, project, "완료 1", "done", "medium", "2026-07-10T01:00:00Z");
     insertTask(workspace, project, "완료 2", "done", "medium", "2026-07-10T02:00:00Z");
     // cancelled를 분모에 포함하면 진행률이 40%(2/5)에 머물러 100이 될 수 없다.
@@ -460,28 +468,28 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
     insertTask(workspace, project, "취소 2", "cancelled", "medium", "2026-07-10T04:00:00Z");
     insertTask(workspace, project, "취소 3", "cancelled", "medium", "2026-07-10T05:00:00Z");
 
-    assertProgress(project, jinsu.id(), 100);
+    assertProgress(project, cheolsu.id(), 100);
   }
 
   @Test
   @DisplayName("done 태스크를 todo로 되돌리면 progress가 줄어든다")
   void progressDecreasesWhenDoneTaskGoesBackToTodo() throws Exception {
-    UserProfile jinsu =
-        userService.findOrCreate("brief-it-regress-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("brief-it-regress-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("brief-regress");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "brief-regress-project", null, 0, null);
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "brief-regress-project", null, 0, null);
     UUID done = insertTask(workspace, project, "완료 1", "done", "medium", "2026-07-10T01:00:00Z");
     insertTask(workspace, project, "완료 2", "done", "medium", "2026-07-10T02:00:00Z");
     insertTask(workspace, project, "할 일 1", "todo", "medium", "2026-07-10T03:00:00Z");
     insertTask(workspace, project, "할 일 2", "todo", "medium", "2026-07-10T04:00:00Z");
 
-    assertProgress(project, jinsu.id(), 50);
+    assertProgress(project, cheolsu.id(), 50);
 
     // 완료를 되돌리면 진행률도 줄어야 한다. 진행률은 조회 시 태스크 상태를 기준으로 계산하므로 별도 갱신 없이 바로 반영된다.
     jdbcTemplate.update("UPDATE tasks SET status = 'todo' WHERE id = ?", done);
 
-    assertProgress(project, jinsu.id(), 25);
+    assertProgress(project, cheolsu.id(), 25);
   }
 
   private void assertProgress(UUID projectId, UUID userId, int expected) throws Exception {
@@ -499,8 +507,8 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   void returnsForbiddenWhenCallerIsNotWorkspaceMember() throws Exception {
     UserProfile gildong =
         userService.findOrCreate("brief-it-owner-gildong@momens.works", "홍길동", null);
-    UserProfile jinsu =
-        userService.findOrCreate("brief-it-stranger-jinsu@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("brief-it-stranger-cheolsu@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("brief-forbidden");
     addMember(workspace, gildong.id(), "owner");
     UUID project = insertProject(workspace, gildong.id(), "brief-forbidden-project", null, 0, null);
@@ -508,7 +516,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/brief", project)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.error.code").value("AUTH_FORBIDDEN"));
@@ -517,7 +525,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("없는 프로젝트는 404 PROJECT_NOT_FOUND로 응답한다")
   void returnsNotFoundForUnknownProject() throws Exception {
-    UserProfile caller = userService.findOrCreate("brief-it-404@momens.works", "신진수", null);
+    UserProfile caller = userService.findOrCreate("brief-it-404@momens.works", "김철수", null);
 
     mockMvc
         .perform(
@@ -531,7 +539,7 @@ class MobileProjectBriefIntegrationTest extends AbstractPostgresIntegrationTest 
   @Test
   @DisplayName("시그널 요약 조회에서도 없는 프로젝트는 404 PROJECT_NOT_FOUND로 응답한다")
   void returnsNotFoundForUnknownProjectOnSignalSummaryPage() throws Exception {
-    UserProfile caller = userService.findOrCreate("brief-it-page-404@momens.works", "신진수", null);
+    UserProfile caller = userService.findOrCreate("brief-it-page-404@momens.works", "김철수", null);
 
     mockMvc
         .perform(
