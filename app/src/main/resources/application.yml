@@ -98,6 +98,8 @@ momens:
           max-attempts: ${MOMENS_MINSU_TASK_DRAFT_ASYNC_MAX_ATTEMPTS:4}
           backoffs: ${MOMENS_MINSU_TASK_DRAFT_ASYNC_BACKOFFS:10s,30s,2m}
           concurrency: ${MOMENS_MINSU_TASK_DRAFT_ASYNC_CONCURRENCY:4}
+    signal-digest:
+      enabled: ${MOMENS_MINSU_SIGNAL_DIGEST_ENABLED:false}
     llm:
       provider: ${MOMENS_MINSU_LLM_PROVIDER:google}
       model: ${MOMENS_MINSU_LLM_MODEL:gemini-3.5-flash-lite}

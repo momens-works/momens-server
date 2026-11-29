@@ -1,0 +1,66 @@
+package works.momens.server.minsu.digest;
+
+import jakarta.persistence.LockModeType;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+interface SignalDigestGenerationRepository extends JpaRepository<SignalDigestGeneration, UUID> {
+
+  @Query(value = "SELECT NOW()", nativeQuery = true)
+  Instant currentDatabaseTime();
+
+  @Modifying
+  @Query(
+      value =
+          """
+          INSERT INTO minsu_signal_digest_generations (
+              id, workspace_id, project_id, covered_from, covered_to, input_snapshot,
+              status, input_version, next_attempt_at)
+          VALUES (
+              :id, :workspaceId, :projectId, :coveredFrom, :coveredTo, CAST(:inputSnapshot AS jsonb),
+              'pending', 1, :enrolledAt)
+          ON CONFLICT (project_id, covered_from, covered_to) DO NOTHING
+          """,
+      nativeQuery = true)
+  int insertIfAbsent(
+      @Param("id") UUID id,
+      @Param("workspaceId") UUID workspaceId,
+      @Param("projectId") UUID projectId,
+      @Param("coveredFrom") Instant coveredFrom,
+      @Param("coveredTo") Instant coveredTo,
+      @Param("inputSnapshot") String inputSnapshot,
+      @Param("enrolledAt") Instant enrolledAt);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      """
+      select d from SignalDigestGeneration d
+      where d.projectId = :projectId
+        and d.coveredFrom = :coveredFrom
+        and d.coveredTo = :coveredTo
+      """)
+  Optional<SignalDigestGeneration> lockByProjectIdAndCoveredRange(
+      @Param("projectId") UUID projectId,
+      @Param("coveredFrom") Instant coveredFrom,
+      @Param("coveredTo") Instant coveredTo);
+
+  @Query(
+      """
+      select d.summary from SignalDigestGeneration d
+      where d.workspaceId = :workspaceId
+        and d.projectId = :projectId
+        and d.coveredFrom = :coveredFrom
+        and d.coveredTo = :coveredTo
+      """)
+  Optional<String> findSummary(
+      @Param("workspaceId") UUID workspaceId,
+      @Param("projectId") UUID projectId,
+      @Param("coveredFrom") Instant coveredFrom,
+      @Param("coveredTo") Instant coveredTo);
+}

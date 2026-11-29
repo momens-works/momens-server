@@ -25,7 +25,7 @@
 | `source` | 외부 연결·provider OAuth·자격 증명·source-ref |
 | `context` | 엔티티 연결의 읽기·쓰기. 본문 hydrate와 리소스 인가는 호출자가 수행 |
 | `onboarding` | workspace·project·memory를 조합하는 초기 데이터 생성 트랜잭션 |
-| `minsu` | draft 준비·비동기 생성 원장·LLM 경계 |
+| `minsu` | task draft 생성·시그널 요약 문단 생성·공통 LLM 호출 경계 |
 
 `retrieval`은 이 서버의 Gradle 모듈이 아니다. 서버는 도메인 변경과 outbox를 원자적으로 기록하고,
 worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 indexing을 담당한다
@@ -224,8 +224,7 @@ context의 `EntityRelationReader`·`EntityRelationWriter`는 연결을 조회·�
   소비 replay의 중복 방지 기록은 dispatch가 소유하고 SDK 타입은 fcm 밖으로 노출하지 않는다.
   설치 HTTP는 mobile이 `PushDeviceRegistrar`에 위임한다. 전달·복구 계약은
   [운영 준비 대장](../prod-readiness-ledger.md#signal-push-운영)에 모은다.
-- minsu의 draft는 생성 준비, 원장 관리, 생성 실행, 결과 반영 및 상태 조회를 담당하며, llm은 각
-  nested module에서 공통으로 사용하는 provider에 독립적인 LLM 호출 경계를 담당합니다. Google adapter는 llm 내부에 두고 다른 Gradle 모듈에는 root 공개 계약만 노출한다.
+- minsu의 draft는 시그널을 바탕으로 task draft를 생성하고 관리하는 책임을 담당하며, digest는 시그널 요약 문단의 생성과 조회를 담당합니다. llm은 각 nested module에서 공통으로 사용하는 provider에 독립적인 LLM 호출 경계를 담당합니다. Google adapter는 llm 내부에 두고 다른 Gradle 모듈에는 root 공개 계약만 노출한다.
   [아래 생성·반영 경계](#minsu-생성반영-경계)와 [ADR-0015](../adr/0015-minsu-async-task-draft-generation.md)를 따른다.
 
 ### Dev Signal 생성 경계

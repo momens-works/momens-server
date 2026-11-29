@@ -180,6 +180,16 @@ final class CheckConstraintEnumLinks {
               storedValues(TaskRole.values(), TaskRole::value),
               IntendedDifference.NONE),
           new EnumLink(
+              "minsu_signal_digest_generations",
+              "status",
+              internalEnumValues("works.momens.server.minsu.digest.GenerationStatus", "value"),
+              IntendedDifference.NONE),
+          new EnumLink(
+              "minsu_signal_digest_generations",
+              "completion_reason",
+              internalEnumValues("works.momens.server.minsu.digest.CompletionReason", "value"),
+              IntendedDifference.NONE),
+          new EnumLink(
               "mcp_grants",
               "scopes",
               storedValues(McpScope.values(), McpScope::value),
