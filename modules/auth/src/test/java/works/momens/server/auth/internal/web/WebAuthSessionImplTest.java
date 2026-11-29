@@ -184,7 +184,7 @@ class WebAuthSessionImplTest {
   }
 
   @Test
-  @DisplayName("이미 무효한 refresh여도 세 쿠키를 정리한다")
+  @DisplayName("이미 무효한 refresh로 로그아웃해도 예외 없이 세 쿠키를 정리한다")
   void logoutClearsCookiesEvenWhenRefreshAlreadyInactive() {
     doThrow(new BusinessException(AuthErrorCode.AUTH_REFRESH_TOKEN_INVALID))
         .when(webAuthService)

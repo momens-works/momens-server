@@ -56,10 +56,10 @@ class MobileSignalConvertAsyncEnrollmentIntegrationTest extends AbstractPostgres
   @Test
   @DisplayName("비동기 활성이면 LLM을 부르지 않고 고정 fallback task와 pending 원장을 함께 커밋한다")
   void enrollsPendingLedgerWithoutCallingProvider() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("convert-async-it@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("convert-async-it@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("convert-async");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "convert-async-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "convert-async-project");
     UUID signal = insertSignal(workspace, project, "risk", "결제 실패율이 올라감", "카드 결제 실패", "전환율 하락");
     // 같은 컨텍스트를 공유하므로 지표는 증분으로 본다. 절대값으로 보면 실행 순서에 묶인다.
     double deferredBefore = asyncDeferredCount();
@@ -67,7 +67,7 @@ class MobileSignalConvertAsyncEnrollmentIntegrationTest extends AbstractPostgres
     mockMvc
         .perform(
             post("/api/mobile/signals/{signalId}/actions/convert-to-task", signal)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isCreated())
         // 요청 경로는 고정 fallback만 돌려준다. 풍부한 draft는 scheduler가 나중에 반영한다.

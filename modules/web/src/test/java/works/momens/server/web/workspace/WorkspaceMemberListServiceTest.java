@@ -59,14 +59,14 @@ class WorkspaceMemberListServiceTest {
     when(workspaceMembershipReader.listMembershipDetails(WORKSPACE_ID))
         .thenReturn(List.of(membership(CALLER_ID, "admin")));
     when(userService.getProfiles(any()))
-        .thenReturn(List.of(profile(CALLER_ID, "jinsu@momens.works", "신진수")));
+        .thenReturn(List.of(profile(CALLER_ID, "cheolsu@momens.works", "김철수")));
 
     WorkspaceMemberView member =
         workspaceMemberListService.list(WORKSPACE_ID, CALLER_ID).getFirst();
 
     assertThat(member.userId()).isEqualTo(CALLER_ID);
-    assertThat(member.email()).isEqualTo("jinsu@momens.works");
-    assertThat(member.name()).isEqualTo("신진수");
+    assertThat(member.email()).isEqualTo("cheolsu@momens.works");
+    assertThat(member.name()).isEqualTo("김철수");
     assertThat(member.role()).isEqualTo("admin");
     assertThat(member.createdAt()).isEqualTo(NOW);
     assertThat(member.updatedAt()).isEqualTo(NOW);

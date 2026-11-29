@@ -69,17 +69,17 @@ class ProjectMemberServiceTest {
     // 같은 이름이 둘일 때 id 보조 정렬로 순서가 결정적인지까지 본다.
     UUID firstGildong = UUID.fromString("00000000-0000-0000-0000-000000000001");
     UUID secondGildong = UUID.fromString("00000000-0000-0000-0000-000000000002");
-    UUID jinsu = UUID.fromString("00000000-0000-0000-0000-000000000003");
+    UUID cheolsu = UUID.fromString("00000000-0000-0000-0000-000000000003");
     stubMembers(
-        profile(jinsu, "신진수", null),
+        profile(cheolsu, "김철수", null),
         profile(secondGildong, "홍길동", "https://a/2.png"),
         profile(firstGildong, "홍길동", "https://a/1.png"));
 
-    List<ProjectMember> members = projectMemberService.list(PROJECT_ID, jinsu, null);
+    List<ProjectMember> members = projectMemberService.list(PROJECT_ID, cheolsu, null);
 
     assertThat(members)
         .containsExactly(
-            new ProjectMember(jinsu, "신진수", null),
+            new ProjectMember(cheolsu, "김철수", null),
             new ProjectMember(firstGildong, "홍길동", "https://a/1.png"),
             new ProjectMember(secondGildong, "홍길동", "https://a/2.png"));
   }
@@ -87,26 +87,26 @@ class ProjectMemberServiceTest {
   @Test
   @DisplayName("검색어는 앞뒤 공백을 무시하고 대소문자 구분 없는 이름 부분 일치로 거른다")
   void listFiltersByNameContainingIgnoringCase() {
-    UUID jinsu = UUID.randomUUID();
+    UUID cheolsu = UUID.randomUUID();
     UUID gildong = UUID.randomUUID();
-    stubMembers(profile(jinsu, "신진수", null), profile(gildong, "Gildong Hong", null));
+    stubMembers(profile(cheolsu, "김철수", null), profile(gildong, "Gildong Hong", null));
 
     // 앞뒤 공백은 trim하고, 대소문자를 무시한 부분 일치로 거른다(2026-07-04 가결정).
-    assertThat(projectMemberService.list(PROJECT_ID, jinsu, " gIlDoNg "))
+    assertThat(projectMemberService.list(PROJECT_ID, cheolsu, " gIlDoNg "))
         .extracting(ProjectMember::id)
         .containsExactly(gildong);
-    assertThat(projectMemberService.list(PROJECT_ID, jinsu, "진수"))
+    assertThat(projectMemberService.list(PROJECT_ID, cheolsu, "철수"))
         .extracting(ProjectMember::id)
-        .containsExactly(jinsu);
+        .containsExactly(cheolsu);
   }
 
   @Test
   @DisplayName("공백 검색어면 전체 멤버를 반환한다")
   void listReturnsAllMembersForBlankQuery() {
-    UUID jinsu = UUID.randomUUID();
-    stubMembers(profile(jinsu, "신진수", null), profile(UUID.randomUUID(), "홍길동", null));
+    UUID cheolsu = UUID.randomUUID();
+    stubMembers(profile(cheolsu, "김철수", null), profile(UUID.randomUUID(), "홍길동", null));
 
-    assertThat(projectMemberService.list(PROJECT_ID, jinsu, "   ")).hasSize(2);
+    assertThat(projectMemberService.list(PROJECT_ID, cheolsu, "   ")).hasSize(2);
   }
 
   @Test
@@ -119,7 +119,7 @@ class ProjectMemberServiceTest {
         .thenReturn(List.of(existing, missing));
     // getProfiles는 없는 id를 에러 없이 결과에서 뺀다(user 모듈 계약). 응답은 프로필 기준이라 그대로 빠진다.
     when(userService.getProfiles(List.of(existing, missing)))
-        .thenReturn(List.of(profile(existing, "신진수", null)));
+        .thenReturn(List.of(profile(existing, "김철수", null)));
 
     assertThat(projectMemberService.list(PROJECT_ID, existing, null))
         .extracting(ProjectMember::id)

@@ -21,12 +21,12 @@ class ProviderIdentitiesTest {
                 "login",
                 "jsshin",
                 "name",
-                "신진수",
+                "김철수",
                 "html_url",
                 "https://github.com/jsshin"));
 
     assertThat(identity.externalId()).isEqualTo("jsshin");
-    assertThat(identity.externalName()).isEqualTo("신진수");
+    assertThat(identity.externalName()).isEqualTo("김철수");
     assertThat(identity.metadata())
         .containsEntry("github_user_id", 4711)
         .containsEntry("login", "jsshin");
