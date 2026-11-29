@@ -15,7 +15,7 @@ import works.momens.server.minsu.TaskDraft;
 import works.momens.server.minsu.draft.config.MinsuAsyncProperties;
 import works.momens.server.minsu.draft.config.MinsuAsyncProperties.Execution;
 import works.momens.server.minsu.draft.generation.AsyncGenerationResult;
-import works.momens.server.minsu.draft.json.MinsuJson;
+import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.outbox.OutboxAppender;
 import works.momens.server.project.task.ApplyTaskDraftCommand;
 import works.momens.server.project.task.TaskDraftApplier;

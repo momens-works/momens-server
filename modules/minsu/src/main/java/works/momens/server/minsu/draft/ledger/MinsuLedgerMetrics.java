@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
 @Component
 class MinsuLedgerMetrics {
 
-  private static final String GENERATIONS = "momens.minsu.ledger.generations";
+  private static final String GENERATIONS = "momens.minsu.task.draft.generations";
   private static final String SECONDS = "seconds";
 
   private final TaskDraftGenerationRepository repository;
@@ -51,23 +51,23 @@ class MinsuLedgerMetrics {
         .register(meterRegistry);
     registerSeconds(
         meterRegistry,
-        "momens.minsu.ledger.oldest.unfinished.age",
+        "momens.minsu.task.draft.oldest.unfinished.age",
         metrics -> metrics.snapshot.get().oldestUnfinishedAgeSeconds());
     Gauge.builder(
-            "momens.minsu.ledger.expired.leases",
+            "momens.minsu.task.draft.expired.leases",
             this,
             metrics -> metrics.snapshot.get().expiredLeases())
         .register(meterRegistry);
     registerSeconds(
         meterRegistry,
-        "momens.minsu.ledger.expired.lease.max.age",
+        "momens.minsu.task.draft.expired.lease.max.age",
         metrics -> metrics.snapshot.get().expiredLeaseMaxAgeSeconds());
     Gauge.builder(
-            "momens.minsu.ledger.deadline.exceeded.generations",
+            "momens.minsu.task.draft.deadline.exceeded.generations",
             this,
             metrics -> metrics.snapshot.get().readDeadlineExceeded())
         .register(meterRegistry);
-    registerSeconds(meterRegistry, "momens.minsu.ledger.snapshot.age", MinsuLedgerMetrics::age);
+    registerSeconds(meterRegistry, "momens.minsu.task.draft.snapshot.age", MinsuLedgerMetrics::age);
   }
 
   /**

@@ -29,9 +29,9 @@ import works.momens.server.minsu.draft.generation.GenerationOutcome;
 @Component
 class MinsuLedgerObservability {
 
-  private static final String COMPLETION_ATTEMPTS = "momens.minsu.ledger.completion.attempts";
-  private static final String CLAIM_WAIT = "momens.minsu.ledger.claim.wait.duration";
-  private static final String GENERATION_DURATION = "momens.minsu.ledger.generation.duration";
+  private static final String COMPLETION_ATTEMPTS = "momens.minsu.task.draft.completion.attempts";
+  private static final String CLAIM_WAIT = "momens.minsu.task.draft.claim.wait.duration";
+  private static final String GENERATION_DURATION = "momens.minsu.task.draft.generation.duration";
 
   /** 소진에 이를 수 있는 outcome만 선등록한다. 나머지는 재시도 없이 자기 사유로 닫히므로 이 지표에 도달하지 않는다. */
   private static final GenerationOutcome[] RETRYABLE_OUTCOMES = {
@@ -42,7 +42,7 @@ class MinsuLedgerObservability {
   };
 
   static final String NO_OUTCOME = "none";
-  private static final String ENROLLMENTS = "momens.minsu.ledger.enrollments";
+  private static final String ENROLLMENTS = "momens.minsu.task.draft.enrollments";
   private static final String COMPLETION_REASON = "completion.reason";
 
   private final MeterRegistry meterRegistry;
@@ -170,20 +170,20 @@ class MinsuLedgerObservability {
   }
 
   private Counter reclaims() {
-    return meterRegistry.counter("momens.minsu.ledger.reclaims");
+    return meterRegistry.counter("momens.minsu.task.draft.reclaims");
   }
 
   private Counter staleResults() {
-    return meterRegistry.counter("momens.minsu.ledger.stale.results");
+    return meterRegistry.counter("momens.minsu.task.draft.stale.results");
   }
 
   private Counter deadlineProjections() {
-    return meterRegistry.counter("momens.minsu.ledger.deadline.projections");
+    return meterRegistry.counter("momens.minsu.task.draft.deadline.projections");
   }
 
   private Counter retryExhaustions(String failureReason) {
     return meterRegistry.counter(
-        "momens.minsu.ledger.retry.exhaustions", "failure.reason", failureReason);
+        "momens.minsu.task.draft.retry.exhaustions", "failure.reason", failureReason);
   }
 
   private Timer timer(String name) {

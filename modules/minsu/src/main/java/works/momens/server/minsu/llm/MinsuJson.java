@@ -1,4 +1,4 @@
-package works.momens.server.minsu.draft.json;
+package works.momens.server.minsu.llm;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;

@@ -1,4 +1,4 @@
-package works.momens.server.minsu.draft.json;
+package works.momens.server.minsu.llm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
