@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import works.momens.server.mobile.brief.MobileBrief;
 import works.momens.server.project.core.ProjectSnapshot;
+import works.momens.server.signal.SignalType;
 
 @Schema(description = "프로젝트 브리프 응답")
 public record BriefResponse(
@@ -56,9 +57,7 @@ public record BriefResponse(
   @Schema(description = "시그널 요약 항목")
   public record SignalItemResponse(
       @Schema(description = "signal 식별자") UUID id,
-      @Schema(
-              description = "Signal 유형. risk, decision, change, question 중 하나입니다.",
-              example = "risk")
+      @Schema(description = "Signal 유형", implementation = SignalType.class, example = "risk")
           String type,
       @Schema(description = "제목") String title) {}
 

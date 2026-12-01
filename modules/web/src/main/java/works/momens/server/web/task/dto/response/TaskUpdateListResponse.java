@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import works.momens.server.project.taskupdate.TaskUpdateDetail;
+import works.momens.server.project.taskupdate.TaskUpdateKind;
 
 @Schema(description = "작업 업데이트 목록 응답")
 public record TaskUpdateListResponse(
@@ -24,7 +25,8 @@ public record TaskUpdateListResponse(
       @Schema(description = "작업 식별자") UUID taskId,
       @Schema(description = "작성자 식별자", nullable = true) UUID authorId,
       @Schema(description = "본문", example = "첫 업데이트") String body,
-      @Schema(description = "유형", example = "comment") String kind,
+      @Schema(description = "유형", implementation = TaskUpdateKind.class, example = "comment")
+          String kind,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, Object> metadata,
       Instant createdAt,
       Instant updatedAt) {

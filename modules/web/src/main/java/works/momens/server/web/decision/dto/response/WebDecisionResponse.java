@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
 import works.momens.server.project.decision.DecisionDetail;
+import works.momens.server.project.decision.DecisionReversibility;
 
 @Schema(description = "생성된 Decision")
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -15,7 +16,7 @@ public record WebDecisionResponse(
     String context,
     String alternatives,
     String rationale,
-    @Schema(allowableValues = {"reversible", "irreversible"}) String reversibility,
+    @Schema(implementation = DecisionReversibility.class) String reversibility,
     UUID decisionMaker,
     Instant createdAt,
     Instant updatedAt) {

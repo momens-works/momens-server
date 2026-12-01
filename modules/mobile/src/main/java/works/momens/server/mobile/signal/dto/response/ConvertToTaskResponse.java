@@ -3,6 +3,7 @@ package works.momens.server.mobile.signal.dto.response;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
 import works.momens.server.mobile.MobileDraftStatus;
+import works.momens.server.project.task.TaskStatus;
 import works.momens.server.signal.SignalActionResult;
 
 @Schema(description = "convert-to-task 처리 결과")
@@ -12,7 +13,8 @@ public record ConvertToTaskResponse(Task task, Signal signal) {
   public record Task(
       @Schema(description = "작업 식별자") UUID id,
       @Schema(description = "제목. generating 동안에도 항상 유효한 draft입니다") String title,
-      @Schema(description = "상태", example = "todo") String status,
+      @Schema(description = "상태", implementation = TaskStatus.class, example = "todo")
+          String status,
       @Schema(
               description = MobileDraftStatus.DESCRIPTION,
               allowableValues = {"generating", "ready"},
