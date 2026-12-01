@@ -13,13 +13,8 @@ import org.springframework.web.client.RestClient;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 
 /**
- * 외부 HTTP 호출의 observation 배선 검증.
- *
- * <p>외부 클라이언트 설정은 컨텍스트에 {@link RestClient.Builder}가 없으면 기본 builder로 폴백하므로, 자동 구성 의존성이 빠져도 기동은 된다. 이
- * 테스트는 운영과 같은 구성에 그 빈이 있고, 그 빈으로 만든 클라이언트의 호출이 observation으로 기록되는지 확인한다.
- *
- * <p>외부 서비스로 trace 헤더가 전파되는지는 확인하지 않는다. Boot는 {@code management.tracing.export.enabled}가 꺼져 있으면 전파
- * 구성도 등록하지 않는다.
+ * 운영과 같은 구성에 자동 구성된 {@link RestClient.Builder}가 있고, 그 Builder로 만든 클라이언트의 호출이 observation으로 기록되는지
+ * 확인한다.
  */
 @SpringBootTest
 class RestClientObservationTest extends AbstractPostgresIntegrationTest {

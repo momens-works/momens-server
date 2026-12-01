@@ -2,7 +2,6 @@ package works.momens.server.source.connection.oauth;
 
 import java.time.Clock;
 import java.time.Duration;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,38 +53,28 @@ class SourceOAuthConfig {
    * 묶입니다.
    */
   @Bean
-  ProviderOAuthClient providerOAuthClient(ObjectProvider<RestClient.Builder> builderProvider) {
+  ProviderOAuthClient providerOAuthClient(RestClient.Builder restClientBuilder) {
     SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
     requestFactory.setConnectTimeout(CONNECT_TIMEOUT);
     requestFactory.setReadTimeout(READ_TIMEOUT);
-    return new ProviderOAuthClient(
-        builderProvider.getIfAvailable(RestClient::builder).requestFactory(requestFactory).build());
+    return new ProviderOAuthClient(restClientBuilder.requestFactory(requestFactory).build());
   }
 
   @Bean
-  FigmaWebhookClient figmaWebhookClient(ObjectProvider<RestClient.Builder> builderProvider) {
+  FigmaWebhookClient figmaWebhookClient(RestClient.Builder restClientBuilder) {
     SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
     requestFactory.setConnectTimeout(CONNECT_TIMEOUT);
     requestFactory.setReadTimeout(READ_TIMEOUT);
     return new FigmaWebhookClient(
-        builderProvider
-            .getIfAvailable(RestClient::builder)
-            .baseUrl("https://api.figma.com")
-            .requestFactory(requestFactory)
-            .build());
+        restClientBuilder.baseUrl("https://api.figma.com").requestFactory(requestFactory).build());
   }
 
   @Bean
-  FigmaTokenRefreshClient figmaTokenRefreshClient(
-      ObjectProvider<RestClient.Builder> builderProvider) {
+  FigmaTokenRefreshClient figmaTokenRefreshClient(RestClient.Builder restClientBuilder) {
     SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
     requestFactory.setConnectTimeout(CONNECT_TIMEOUT);
     requestFactory.setReadTimeout(READ_TIMEOUT);
     return new FigmaTokenRefreshClient(
-        builderProvider
-            .getIfAvailable(RestClient::builder)
-            .baseUrl("https://api.figma.com")
-            .requestFactory(requestFactory)
-            .build());
+        restClientBuilder.baseUrl("https://api.figma.com").requestFactory(requestFactory).build());
   }
 }
