@@ -26,7 +26,9 @@ public record WebTaskResponse(
         String priority,
     @ArraySchema(
             arraySchema =
-                @Schema(description = "role 목록입니다. enum에 선언된 순서로 정렬되며, 지정된 role이 없으면 빈 배열을 반환합니다."),
+                @Schema(
+                    description =
+                        "role 목록입니다. `items.enum`에 나열된 순서로 정렬되며, 지정된 role이 없으면 빈 배열을 반환합니다."),
             schema = @Schema(implementation = TaskRole.class))
         List<String> roles,
     @Schema(description = "담당자 식별자", nullable = true) UUID assigneeId,

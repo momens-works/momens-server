@@ -20,7 +20,7 @@ public record TaskCreateResponse(@Schema(description = "생성된 작업") TaskR
       @Schema(description = "프로젝트 식별자") UUID projectId,
       @Schema(description = "제목") String title,
       @ArraySchema(
-              arraySchema = @Schema(description = "role 목록입니다. enum에 선언된 순서로 정렬합니다."),
+              arraySchema = @Schema(description = "role 목록입니다. `items.enum`에 나열된 순서로 정렬합니다."),
               schema = @Schema(implementation = TaskRole.class))
           List<String> roles,
       @Schema(

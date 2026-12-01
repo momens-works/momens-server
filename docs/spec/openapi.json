@@ -1497,6 +1497,14 @@
           "scopes" : {
             "description" : "승인한 scope 목록",
             "items" : {
+              "enum" : [
+                "mcp:projects:read",
+                "mcp:members:read",
+                "mcp:milestones:read",
+                "mcp:milestones:write",
+                "mcp:tasks:read",
+                "mcp:tasks:write"
+              ],
               "type" : "string"
             },
             "type" : "array"
@@ -2932,12 +2940,6 @@
           "role" : {
             "deprecated" : true,
             "description" : "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환하며, 지정된 role이 없으면 `null`을 반환합니다.",
-            "enum" : [
-              "pm",
-              "design",
-              "backend",
-              "frontend"
-            ],
             "example" : "pm",
             "type" : [
               "string",
@@ -2945,7 +2947,7 @@
             ]
           },
           "roles" : {
-            "description" : "role 목록입니다. enum에 선언된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다.",
+            "description" : "role 목록입니다. `items.enum`에 나열된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다.",
             "items" : {
               "enum" : [
                 "pm",
@@ -3091,12 +3093,6 @@
           "role" : {
             "deprecated" : true,
             "description" : "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환하며, 지정된 role이 없으면 `null`을 반환합니다.",
-            "enum" : [
-              "pm",
-              "design",
-              "backend",
-              "frontend"
-            ],
             "example" : "pm",
             "type" : [
               "string",
@@ -3104,7 +3100,7 @@
             ]
           },
           "roles" : {
-            "description" : "role 목록입니다. enum에 선언된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다.",
+            "description" : "role 목록입니다. `items.enum`에 나열된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다.",
             "items" : {
               "enum" : [
                 "pm",
@@ -3178,7 +3174,7 @@
             "type" : "string"
           },
           "roles" : {
-            "description" : "role 목록입니다. enum에 선언된 순서로 정렬합니다.",
+            "description" : "role 목록입니다. `items.enum`에 나열된 순서로 정렬합니다.",
             "items" : {
               "enum" : [
                 "pm",
@@ -4009,7 +4005,7 @@
             "type" : "string"
           },
           "roles" : {
-            "description" : "role 목록입니다. enum에 선언된 순서로 정렬되며, 지정된 role이 없으면 빈 배열을 반환합니다.",
+            "description" : "role 목록입니다. `items.enum`에 나열된 순서로 정렬되며, 지정된 role이 없으면 빈 배열을 반환합니다.",
             "items" : {
               "enum" : [
                 "pm",
