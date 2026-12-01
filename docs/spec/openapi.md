@@ -160,6 +160,23 @@ Request/response DTO는 `record`를 기본으로 하고 `@Schema`로 문서화�
 - 주요 필드에는 `example`과 `nullable`을 명시하고, `description`은 [설명 작성 위치](#설명-작성-위치)를 따릅니다.
 - `null`을 반환할 수 있는 객체 참조 필드에는 `@Nullable`(`org.jspecify.annotations`)을 지정합니다.
 
+### 값 집합이 정해진 필드
+
+요청 필드는 도메인 enum 타입으로 받으므로 스키마에 enum이 생성됩니다([값 집합](../rules/persistence.md#값-집합check-제약과-enum)).
+응답의 문자열 필드는 다음을 따릅니다.
+
+- CHECK 제약과 연결된 도메인 enum의 값을 그대로 반환하는 필드에는 `@Schema(implementation = <도메인 enum>.class)`를,
+  목록 필드에는 `@ArraySchema(schema = @Schema(implementation = ...))`를 지정해 스키마에 enum을 생성합니다.
+  참조하는 enum은 `@JsonValue`로 저장 값을 반환해야 합니다. 없으면 상수 이름이 생성됩니다.
+- `null`을 반환할 수 있는 필드에는 enum을 선언하지 않습니다. OpenAPI 3.1에서는 enum에 `null`이 없으면 `null`이 스키마
+  위반이 됩니다.
+- enum을 생성한 필드의 설명에는 값 목록을 쓰지 않습니다. 값마다 의미가 달라 설명이 필요한 경우에만 값을 언급합니다.
+- `allowableValues`로 값 목록을 직접 쓰지 않습니다.
+
+`OpenApiEnumSchemaTest`가 스냅샷과 DTO를 대조해 위 규칙을 검사합니다. 값마다 의미를 설명하는 경우와 `allowableValues`를
+써야 하는 경우는 테스트의 예외 목록에 사유와 함께 등록합니다. 어떤 문자열 필드가 CHECK 제약이 있는 컬럼의 값을
+반환하는지는 판정하지 않으므로, enum을 선언해야 할 필드가 누락되었는지는 리뷰에서 확인합니다.
+
 ### 스키마 이름 충돌
 
 서로 다른 DTO가 같은 스키마 이름을 사용하면 springdoc이 하나의 스키마로 합칠 수 있습니다.
