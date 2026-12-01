@@ -1,5 +1,6 @@
 package works.momens.server.mcp.grant;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -20,6 +21,7 @@ public enum McpScope {
     this.value = value;
   }
 
+  @JsonValue
   public String value() {
     return value;
   }

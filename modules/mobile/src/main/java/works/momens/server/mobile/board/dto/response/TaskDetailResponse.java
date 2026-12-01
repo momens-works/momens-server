@@ -23,12 +23,12 @@ public record TaskDetailResponse(
     @ArraySchema(
             arraySchema =
                 @Schema(
-                    description = "role 목록입니다. enum에 선언된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다."),
+                    description =
+                        "role 목록입니다. `items.enum`에 나열된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다."),
             schema = @Schema(implementation = TaskRole.class))
         List<String> roles,
     @Schema(
             description = "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환하며, 지정된 role이 없으면 `null`을 반환합니다.",
-            implementation = TaskRole.class,
             example = "pm",
             nullable = true,
             deprecated = true)
