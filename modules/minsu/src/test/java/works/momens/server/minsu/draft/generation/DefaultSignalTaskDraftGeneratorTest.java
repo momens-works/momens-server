@@ -39,7 +39,6 @@ import works.momens.server.minsu.llm.LlmClient;
 import works.momens.server.minsu.llm.LlmRequest;
 import works.momens.server.minsu.llm.LlmResponse;
 import works.momens.server.minsu.llm.LlmTimeoutException;
-import works.momens.server.minsu.llm.LlmTokenMetrics;
 import works.momens.server.minsu.llm.LlmUseCase;
 import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.minsu.llm.MinsuLlmProperties;
@@ -382,8 +381,8 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
-  @DisplayName("SAFETY 종료 응답은 invalid_response fallback으로 기록하고 token 사용량을 type별로 남긴다")
-  void recordsSafetyFinishReasonAsInvalidResponseWithTokenUsage() {
+  @DisplayName("SAFETY로 종료된 응답은 invalid_response fallback으로 기록한다")
+  void recordsSafetyFinishReasonAsInvalidResponse() {
     RecordingObservationHandler handler = new RecordingObservationHandler();
     ObservationRegistry registry = ObservationRegistry.create();
     registry.observationConfig().observationHandler(handler);
@@ -408,15 +407,6 @@ class DefaultSignalTaskDraftGeneratorTest {
                         .counter()
                         .count())
                 .isEqualTo(1),
-        // 허용된 세 type이 모두 기록되는지 값까지 본다. prompt만 보면 candidate·thoughts가 빠져도 통과한다.
-        () -> assertThat(tokenAmount(meterRegistry, "prompt")).isEqualTo(10),
-        () -> assertThat(tokenAmount(meterRegistry, "candidate")).isEqualTo(7),
-        () -> assertThat(tokenAmount(meterRegistry, "thoughts")).isEqualTo(3),
-        // total은 나머지를 포함하므로 시계열로 두면 type을 가로지른 합산이 이중 계상된다.
-        // 지표 규약(docs/rules/observability.md)이 금지하는 형태라 되살아나지 않게 고정한다.
-        () ->
-            assertThat(meterRegistry.find("momens.minsu.llm.tokens").tag("type", "total").summary())
-                .isNull(),
         () ->
             assertThat(
                     handler.stoppedContext.getLowCardinalityKeyValues().stream()
@@ -456,10 +446,6 @@ class DefaultSignalTaskDraftGeneratorTest {
                                 .counter()
                                 .count())
                         .isZero()));
-  }
-
-  private static double tokenAmount(SimpleMeterRegistry meterRegistry, String type) {
-    return meterRegistry.get("momens.minsu.llm.tokens").tag("type", type).summary().totalAmount();
   }
 
   @Test
@@ -560,13 +546,7 @@ class DefaultSignalTaskDraftGeneratorTest {
         new MinsuLlmProperties("google", "gemini-3.5-flash-lite", SYNC_TIMEOUT, null),
         enroller,
         new TaskDraftAttempt(
-            config,
-            selectionPolicy,
-            client,
-            new SignalTaskDraftPrompt(json),
-            json,
-            observability,
-            new LlmTokenMetrics(meterRegistry)),
+            config, selectionPolicy, client, new SignalTaskDraftPrompt(json), json, observability),
         observability);
   }
 

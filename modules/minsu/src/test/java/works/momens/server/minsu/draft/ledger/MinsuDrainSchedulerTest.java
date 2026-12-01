@@ -170,7 +170,7 @@ class MinsuDrainSchedulerTest {
   }
 
   private double heartbeatAge() {
-    return meterRegistry.get("momens.minsu.drain.heartbeat.age").gauge().value();
+    return meterRegistry.get("momens.minsu.task.draft.drain.heartbeat.age").gauge().value();
   }
 
   private void enabled() {

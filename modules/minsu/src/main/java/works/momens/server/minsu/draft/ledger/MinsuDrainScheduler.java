@@ -43,7 +43,8 @@ class MinsuDrainScheduler {
     this.configStatus = configStatus;
     this.ledger = ledger;
     this.executor = executor;
-    Gauge.builder("momens.minsu.drain.heartbeat.age", this, MinsuDrainScheduler::heartbeatAge)
+    Gauge.builder(
+            "momens.minsu.task.draft.drain.heartbeat.age", this, MinsuDrainScheduler::heartbeatAge)
         .baseUnit("seconds")
         .register(meterRegistry);
   }

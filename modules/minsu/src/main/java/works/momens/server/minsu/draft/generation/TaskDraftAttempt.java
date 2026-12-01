@@ -14,7 +14,6 @@ import works.momens.server.minsu.llm.LlmClient;
 import works.momens.server.minsu.llm.LlmRequest;
 import works.momens.server.minsu.llm.LlmResponse;
 import works.momens.server.minsu.llm.LlmTimeoutException;
-import works.momens.server.minsu.llm.LlmTokenMetrics;
 import works.momens.server.minsu.llm.LlmUseCase;
 import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.minsu.llm.ModelSelection;
@@ -42,7 +41,6 @@ class TaskDraftAttempt {
   private final SignalTaskDraftPrompt prompt;
   private final MinsuJson json;
   private final MinsuObservability observability;
-  private final LlmTokenMetrics tokenMetrics;
 
   TaskDraftAttempt(
       MinsuConfigStatus configStatus,
@@ -50,15 +48,13 @@ class TaskDraftAttempt {
       LlmClient llmClient,
       SignalTaskDraftPrompt prompt,
       MinsuJson json,
-      MinsuObservability observability,
-      LlmTokenMetrics tokenMetrics) {
+      MinsuObservability observability) {
     this.configStatus = configStatus;
     this.selectionPolicy = selectionPolicy;
     this.llmClient = llmClient;
     this.prompt = prompt;
     this.json = json;
     this.observability = observability;
-    this.tokenMetrics = tokenMetrics;
   }
 
   /**
@@ -87,7 +83,6 @@ class TaskDraftAttempt {
     long startedAt = System.nanoTime();
     try {
       LlmResponse response = llmClient.generate(selection, request, timeout);
-      tokenMetrics.record(selection, response.tokenUsage());
       Result result = validate(response, input, fallback);
       observability.completeProvider(observation, result.outcome(), response.finishReason(), null);
       logResult(selection, response, result.outcome(), startedAt);

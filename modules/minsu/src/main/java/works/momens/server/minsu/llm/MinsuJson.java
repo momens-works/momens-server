@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
-/** Prompt data와 structured output에만 사용하는 전용 JSON codec. */
 @Component
 public final class MinsuJson {
 
