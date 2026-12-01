@@ -196,9 +196,7 @@ MOM-0883의 검증은 컷오버 실행 창에서 승인된 검증용 workspace�
 G2 절차에 따라 차단하고 진행 중인 쓰기가 종료됐음을 확인한 뒤 신규 경로에 요청한다.
 검색 결과와 관측 신호에서 검증 데이터를 찾을 수 있도록 실행별 workspace·객체 ID를 기록한다.
 
-- 전환 전에 실행자와 반복 실행마다 다른 fixture를 배정한다. 로컬에서 먼저
-  [차등 비교 하네스](../../local-development.md#레거시-차등-비교)를 사용해 요청과
-  기대 상태를 확인한다. 하네스의 로컬 초기화 SQL은 격리된 하네스 DB에서만 실행한다.
+- 전환 전에 실행자와 반복 실행마다 다른 fixture를 배정한다.
 - 프로젝트·마일스톤 생성, Task 생성·수정·삭제, Task의 memory·source ref 연결·해제,
   memory confirm·edit-and-confirm·resolve를 신규 경로에서 확인한다. API 결과와 다시 읽은
   상태를 대조한다. Task·memory 검색 반영은 G1의 DB·retrieval 증거를 함께 남긴다.
