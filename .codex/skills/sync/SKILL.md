@@ -43,7 +43,6 @@ of truth.
 5. Classify the requested work:
    - project setup / docs / CI / convention
    - domain implementation
-   - legacy migration
    - review / diff check
 6. If the docs say a topic is unsettled or missing, do not decide silently. Ask the
    team or update the appropriate project doc.
