@@ -38,6 +38,8 @@ dependencies {
     // Tracing 브리지를 함께 제공합니다(bridge 단독 의존성으론 Tracer 빈이 배선되지 않음).
     // export 비활성화·collector 등 배경은 docs/rules/observability.md 참고.
     implementation 'org.springframework.boot:spring-boot-starter-opentelemetry'
+    // 외부 HTTP 호출을 observation으로 기록하는 RestClient.Builder를 자동 구성합니다.
+    implementation 'org.springframework.boot:spring-boot-starter-restclient'
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
     // Boot 4는 Flyway 자동구성을 spring-boot-flyway 모듈로 분리합니다. flyway-core 단독으로는
