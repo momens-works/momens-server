@@ -397,6 +397,32 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("snapshot은 task와 milestone의 저장된 version을 응답한다")
+  void snapshotReturnsStoredTaskAndMilestoneVersions() throws Exception {
+    UserProfile caller =
+        userService.findOrCreate("web-it-snapshot-version@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace("web-it-snapshot-version", null);
+    addMember(workspaceId, caller.id(), "owner");
+    UUID projectId = insertProject(workspaceId, caller.id());
+    UUID milestoneId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO milestones (id, project_id, name, version) VALUES (?, ?, '마일스톤', 3)",
+        milestoneId,
+        projectId);
+    UUID taskId = insertTask(workspaceId, projectId, "MOM-1224");
+    jdbcTemplate.update("UPDATE tasks SET version = 5 WHERE id = ?", taskId);
+
+    mockMvc
+        .perform(
+            authorized(get("/api/workspaces/{workspaceId}/snapshot", workspaceId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.milestones[0].id").value(milestoneId.toString()))
+        .andExpect(jsonPath("$.milestones[0].version").value(3))
+        .andExpect(jsonPath("$.tasks[0].id").value(taskId.toString()))
+        .andExpect(jsonPath("$.tasks[0].version").value(5));
+  }
+
+  @Test
   @DisplayName("없는 워크스페이스는 404 WORKSPACE_NOT_FOUND로 응답한다")
   void getReturnsNotFoundForUnknownWorkspace() throws Exception {
     UserProfile caller = userService.findOrCreate("web-it-404@momens.works", "홍길동", null);
