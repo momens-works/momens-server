@@ -2,8 +2,10 @@ package works.momens.server.support.persistence;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import works.momens.server.mcp.grant.McpScope;
@@ -44,7 +46,7 @@ import works.momens.server.workspace.membership.WorkspaceRole;
  * <p>두 enum 중 하나의 값 집합이 달라지면 테스트는 실패하지만, 실패 메시지가 가리키는 컬럼은 실제 소유 관계와 다를 수 있습니다. 연결된 enum이 해당 테이블을
  * 소유한 모듈에 속하는지까지 검증하려면 테이블과 모듈의 대응 관계를 별도로 선언해야 합니다. 해당 선언도 수동으로 관리해야 하는 또 다른 대응 목록이 되므로 추가하지 않습니다.
  */
-final class CheckConstraintEnumLinks {
+public final class CheckConstraintEnumLinks {
 
   /** CHECK 제약과 같은 값 집합을 나타내는 enum의 목록입니다. 하나의 컬럼에 여러 enum이 대응할 수 있으므로 항목 수가 컬럼 수보다 많을 수 있습니다. */
   static final List<EnumLink> ENUM_LINKS =
@@ -218,6 +220,19 @@ final class CheckConstraintEnumLinks {
   private CheckConstraintEnumLinks() {}
 
   /**
+   * CHECK 제약과 연결된 enum마다 저장 값 집합을 반환합니다. OpenAPI 스키마의 enum 값이 저장 값과 같은지 검증할 때 사용합니다.
+   *
+   * <p>같은 enum이 여러 컬럼에 연결되어 있어도 저장 값은 enum이 정하므로 하나로 합칩니다.
+   */
+  public static Map<Class<?>, Set<String>> storedValuesByEnum() {
+    Map<Class<?>, Set<String>> values = new LinkedHashMap<>();
+    for (EnumLink link : ENUM_LINKS) {
+      values.putIfAbsent(link.storedValues().enumType(), link.storedValues().values());
+    }
+    return values;
+  }
+
+  /**
    * app 모듈에서 타입 이름으로 참조할 수 있는 enum의 저장 값 집합을 수집합니다.
    *
    * <p>저장 값을 반환하는 메서드 이름이 통일되어 있지 않으므로 접근자를 인자로 받습니다. 대부분 {@code value()}를 사용하지만 모바일 enum은 {@code
@@ -227,7 +242,7 @@ final class CheckConstraintEnumLinks {
       E[] constants, Function<E, String> storedValue) {
     Set<String> values = new LinkedHashSet<>();
     Arrays.stream(constants).map(storedValue).forEach(values::add);
-    return new StoredValues(constants[0].getDeclaringClass().getSimpleName(), values);
+    return new StoredValues(constants[0].getDeclaringClass(), values);
   }
 
   /**
@@ -245,14 +260,19 @@ final class CheckConstraintEnumLinks {
       for (Object constant : type.getEnumConstants()) {
         values.add((String) accessor.invoke(constant));
       }
-      return new StoredValues(type.getSimpleName(), values);
+      return new StoredValues(type, values);
     } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(className + "." + accessorName, e);
     }
   }
 
   /** enum 하나가 DB에 저장하는 값의 집합입니다. */
-  record StoredValues(String enumName, Set<String> values) {}
+  record StoredValues(Class<?> enumType, Set<String> values) {
+
+    String enumName() {
+      return enumType.getSimpleName();
+    }
+  }
 
   /**
    * 두 값 집합 사이의 의도된 차이를 정확히 선언합니다.
