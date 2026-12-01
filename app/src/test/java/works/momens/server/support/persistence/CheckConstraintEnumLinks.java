@@ -2,10 +2,8 @@ package works.momens.server.support.persistence;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import works.momens.server.mcp.grant.McpScope;
@@ -219,17 +217,13 @@ public final class CheckConstraintEnumLinks {
 
   private CheckConstraintEnumLinks() {}
 
-  /**
-   * CHECK 제약과 연결된 enum마다 저장 값 집합을 반환합니다. OpenAPI 스키마의 enum 값이 저장 값과 같은지 검증할 때 사용합니다.
-   *
-   * <p>같은 enum이 여러 컬럼에 연결되어 있어도 저장 값은 enum이 정하므로 하나로 합칩니다.
-   */
-  public static Map<Class<?>, Set<String>> storedValuesByEnum() {
-    Map<Class<?>, Set<String>> values = new LinkedHashMap<>();
+  /** CHECK 제약과 연결된 enum의 저장 값 집합을 반환합니다. OpenAPI 스키마의 enum 값이 저장 값과 같은지 검증할 때 사용합니다. */
+  public static Set<Set<String>> storedValueSets() {
+    Set<Set<String>> sets = new LinkedHashSet<>();
     for (EnumLink link : ENUM_LINKS) {
-      values.putIfAbsent(link.storedValues().enumType(), link.storedValues().values());
+      sets.add(link.storedValues().values());
     }
-    return values;
+    return sets;
   }
 
   /**
@@ -242,7 +236,7 @@ public final class CheckConstraintEnumLinks {
       E[] constants, Function<E, String> storedValue) {
     Set<String> values = new LinkedHashSet<>();
     Arrays.stream(constants).map(storedValue).forEach(values::add);
-    return new StoredValues(constants[0].getDeclaringClass(), values);
+    return new StoredValues(constants[0].getDeclaringClass().getSimpleName(), values);
   }
 
   /**
@@ -260,19 +254,14 @@ public final class CheckConstraintEnumLinks {
       for (Object constant : type.getEnumConstants()) {
         values.add((String) accessor.invoke(constant));
       }
-      return new StoredValues(type, values);
+      return new StoredValues(type.getSimpleName(), values);
     } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(className + "." + accessorName, e);
     }
   }
 
   /** enum 하나가 DB에 저장하는 값의 집합입니다. */
-  record StoredValues(Class<?> enumType, Set<String> values) {
-
-    String enumName() {
-      return enumType.getSimpleName();
-    }
-  }
+  record StoredValues(String enumName, Set<String> values) {}
 
   /**
    * 두 값 집합 사이의 의도된 차이를 정확히 선언합니다.
