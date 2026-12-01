@@ -1,6 +1,7 @@
 package works.momens.server.workspace.email;
 
 import java.time.Duration;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -37,12 +38,15 @@ class InvitationEmailConfig {
 
     @Bean
     EmailClient resendEmailClient(
-        InvitationEmailProperties properties, ResendEmailProperties resendProperties) {
+        InvitationEmailProperties properties,
+        ResendEmailProperties resendProperties,
+        ObjectProvider<RestClient.Builder> builderProvider) {
       requireConfigured(properties.acceptUrl(), "momens.workspace.invitation.email.accept-url");
       requireConfigured(properties.from(), "momens.workspace.invitation.email.from");
       requireConfigured(properties.replyTo(), "momens.workspace.invitation.email.reply-to");
       RestClient restClient =
-          RestClient.builder()
+          builderProvider
+              .getIfAvailable(RestClient::builder)
               .baseUrl(RESEND_ENDPOINT)
               .defaultHeader("Authorization", "Bearer " + resendProperties.apiKey())
               .requestFactory(requestFactory())
