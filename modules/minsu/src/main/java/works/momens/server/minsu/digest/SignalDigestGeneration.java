@@ -78,6 +78,66 @@ class SignalDigestGeneration extends BaseEntity {
     }
   }
 
+  void claim(UUID claimToken, Instant leaseExpiresAt) {
+    this.attemptCount++;
+    this.status = GenerationStatus.PROCESSING.value();
+    this.claimToken = claimToken;
+    this.leaseExpiresAt = leaseExpiresAt;
+    this.claimedVersion = inputVersion;
+  }
+
+  boolean isClaimedBy(UUID claimToken) {
+    return isProcessing() && claimToken.equals(this.claimToken);
+  }
+
+  boolean isExhausted(int maxAttempts) {
+    return attemptCount >= maxAttempts;
+  }
+
+  boolean isPastDeadline(Instant now) {
+    return hasEnded(coveredTo, now);
+  }
+
+  void scheduleRetry(Instant nextAttemptAt) {
+    this.status = GenerationStatus.PENDING.value();
+    releaseClaim();
+    this.nextAttemptAt = nextAttemptAt;
+  }
+
+  void recordSummary(String summary, Instant now) {
+    this.summary = summary;
+    if (requeueIfNewerInput(now)) {
+      return;
+    }
+    complete(CompletionReason.GENERATED);
+  }
+
+  boolean requeueIfNewerInput(Instant now) {
+    if (claimedVersion == null || inputVersion <= claimedVersion) {
+      return false;
+    }
+    // 생성 도중 새로운 입력이 접수되면 해당 입력에 대한 별도의 생성 작업으로 간주하므로 시도 횟수를 초기화합니다.
+    this.attemptCount = 0;
+    scheduleRetry(now);
+    return true;
+  }
+
+  void complete(CompletionReason reason) {
+    this.status = GenerationStatus.COMPLETED.value();
+    this.completionReason = reason.value();
+    releaseClaim();
+  }
+
+  private void releaseClaim() {
+    this.claimToken = null;
+    this.leaseExpiresAt = null;
+    this.claimedVersion = null;
+  }
+
+  private boolean isProcessing() {
+    return GenerationStatus.PROCESSING.value().equals(status);
+  }
+
   private boolean isCompleted() {
     return GenerationStatus.COMPLETED.value().equals(status);
   }

@@ -24,6 +24,8 @@
 | `momens.minsu.task.draft.requests` | counter | `outcome`, `fallback.reason` | provider를 호출하지 않은 경로까지 포함해 task draft 요청이 어떤 결과로 끝났는지 판단한다. |
 | `momens.minsu.task.draft.generate` | timer | `provider`, `model`, `prompt.version`, `mode`, `outcome`, `fallback.reason`, `finish.reason`, `error` | provider 경계의 소요 시간과 경로·결과별 성공 및 실패 분포를 판단한다. |
 | `momens.minsu.task.draft.generate.active` | long-task timer | 없음 | 현재 진행 중인 provider 경계 호출의 수와 지속 시간을 판단한다. |
+| `momens.minsu.signal.digest.generate` | timer | `provider`, `model`, `prompt.version`, `outcome`, `error` | 요약 문단 생성 과정에서 provider 호출의 소요 시간과 호출 결과별 분포를 확인합니다. |
+| `momens.minsu.signal.digest.completion.attempts` | summary (`attempts`) | `completion.reason` (`generated`, `retry_exhausted`, `invalid_config`, `insufficient_context`, `deadline_exceeded`) | 요약 문단 생성 작업이 종료되기까지의 시도 횟수 분포를 종료 사유별로 확인합니다. |
 | `executor.completed` | counter (`tasks`) | `name=minsu-draft-drain` | 비동기 생성 실행기가 완료한 작업 누적 수를 판단한다. |
 | `executor.active` | gauge (`threads`) | `name=minsu-draft-drain` | 비동기 생성 실행기에서 현재 작업을 실행 중인 thread 수를 판단한다. |
 | `executor.queued` | gauge (`tasks`) | `name=minsu-draft-drain` | 비동기 생성 실행기에서 시작을 기다리는 작업 수를 판단한다. |

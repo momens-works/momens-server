@@ -74,7 +74,9 @@ class SignalDigestEnrollmentIntegrationTest extends AbstractPostgresIntegrationT
 
   private DefaultSignalDigestGenerator generator(boolean enabled) {
     return new DefaultSignalDigestGenerator(
-        repository, new MinsuSignalDigestProperties(enabled), new MinsuJson());
+        repository,
+        new MinsuSignalDigestProperties(enabled, SignalDigestTestSettings.EXECUTION),
+        new MinsuJson());
   }
 
   private List<SignalDigestGeneration> rowsOf(SignalDigestInput input) {

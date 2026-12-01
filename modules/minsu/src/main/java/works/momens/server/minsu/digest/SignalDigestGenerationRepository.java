@@ -2,6 +2,7 @@ package works.momens.server.minsu.digest;
 
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -63,4 +64,25 @@ interface SignalDigestGenerationRepository extends JpaRepository<SignalDigestGen
       @Param("projectId") UUID projectId,
       @Param("coveredFrom") Instant coveredFrom,
       @Param("coveredTo") Instant coveredTo);
+
+  @Query(
+      value =
+          "SELECT * FROM minsu_signal_digest_generations "
+              + "WHERE status = 'processing' AND lease_expires_at <= NOW() "
+              + "ORDER BY lease_expires_at ASC LIMIT :limit FOR UPDATE SKIP LOCKED",
+      nativeQuery = true)
+  List<SignalDigestGeneration> lockExpiredProcessing(@Param("limit") int limit);
+
+  @Query(
+      value =
+          "SELECT * FROM minsu_signal_digest_generations "
+              + "WHERE status = 'pending' AND next_attempt_at <= NOW() "
+              + "ORDER BY next_attempt_at ASC LIMIT :limit FOR UPDATE SKIP LOCKED",
+      nativeQuery = true)
+  List<SignalDigestGeneration> lockDuePending(@Param("limit") int limit);
+
+  @Query(
+      value = "SELECT * FROM minsu_signal_digest_generations WHERE id = :id FOR UPDATE",
+      nativeQuery = true)
+  Optional<SignalDigestGeneration> lockById(@Param("id") UUID id);
 }

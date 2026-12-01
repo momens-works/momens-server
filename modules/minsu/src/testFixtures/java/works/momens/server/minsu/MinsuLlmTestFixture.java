@@ -20,13 +20,17 @@ public final class MinsuLlmTestFixture {
   private volatile Response response;
 
   public void respondWith(TaskDraft draft) {
-    response = new Response(draft, null);
+    response = new Response(draftBody(draft), null);
+  }
+
+  public void respondWithSummary(String summary) {
+    response = new Response(write(new SummaryResponse(summary)), null);
   }
 
   /** 반환된 latch를 해제할 때까지 provider 응답을 보류한다. */
   public CountDownLatch respondAfterRelease(TaskDraft draft) {
     CountDownLatch release = new CountDownLatch(1);
-    response = new Response(draft, release);
+    response = new Response(draftBody(draft), release);
     return release;
   }
 
@@ -45,23 +49,27 @@ public final class MinsuLlmTestFixture {
         throw new IllegalStateException(e);
       }
     }
-    TaskDraft draft = current.draft();
     return new LlmResponse(
-        true, "STOP", responseBody(draft), "test-response-id", LlmResponse.TokenUsage.EMPTY);
+        true, "STOP", current.body(), "test-response-id", LlmResponse.TokenUsage.EMPTY);
   }
 
-  private String responseBody(TaskDraft draft) {
+  private String draftBody(TaskDraft draft) {
+    return write(new DraftResponse(draft.title(), draft.role().value(), draft.priority().value()));
+  }
+
+  private String write(Object value) {
     try {
-      return objectMapper.writeValueAsString(
-          new DraftResponse(draft.title(), draft.role().value(), draft.priority().value()));
+      return objectMapper.writeValueAsString(value);
     } catch (JsonProcessingException e) {
       throw new IllegalStateException("Minsu LLM 테스트 응답 직렬화에 실패했습니다", e);
     }
   }
 
-  private record Response(TaskDraft draft, CountDownLatch release) {}
+  private record Response(String body, CountDownLatch release) {}
 
   private record DraftResponse(String title, String role, String priority) {}
+
+  private record SummaryResponse(String summary) {}
 
   /** fixture를 사용하는 테스트에서만 명시적으로 import하는 구성. */
   @TestConfiguration(proxyBeanMethods = false)
