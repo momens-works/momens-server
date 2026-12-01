@@ -11,7 +11,7 @@ import works.momens.server.minsu.llm.ModelSelection;
 @Component
 final class MinsuObservability {
 
-  static final String OBSERVATION_NAME = "momens.minsu.llm.generate";
+  static final String OBSERVATION_NAME = "momens.minsu.task.draft.generate";
 
   private final MeterRegistry meterRegistry;
   private final ObservationRegistry observationRegistry;

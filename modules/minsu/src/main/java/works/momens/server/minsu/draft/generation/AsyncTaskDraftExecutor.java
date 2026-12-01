@@ -78,7 +78,7 @@ public class AsyncTaskDraftExecutor implements DisposableBean {
     // 감싼 ExecutorService를 돌려주기 때문이다. 이 클래스는 ThreadPoolExecutor의 activeCount로 빈
     // 슬롯을 세므로 래퍼로 바꾸면 availableSlots()가 성립하지 않는다.
     new ExecutorServiceMetrics(pool, "minsu-draft-drain", Tags.empty()).bindTo(meterRegistry);
-    Gauge.builder("momens.minsu.drain.hung.attempts", hungAttempts, AtomicInteger::get)
+    Gauge.builder("momens.minsu.task.draft.drain.hung.attempts", hungAttempts, AtomicInteger::get)
         .register(meterRegistry);
   }
 

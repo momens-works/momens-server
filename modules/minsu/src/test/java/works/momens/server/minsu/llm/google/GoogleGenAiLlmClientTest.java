@@ -2,8 +2,10 @@ package works.momens.server.minsu.llm.google;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 import com.google.genai.errors.GenAiIOException;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.InterruptedIOException;
 import java.net.SocketTimeoutException;
 import java.time.Duration;
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import works.momens.server.minsu.llm.LlmRequest;
 import works.momens.server.minsu.llm.LlmResponse;
 import works.momens.server.minsu.llm.LlmTimeoutException;
+import works.momens.server.minsu.llm.LlmTokenMetrics;
 import works.momens.server.minsu.llm.LlmUseCase;
 import works.momens.server.minsu.llm.ModelSelection;
 
@@ -34,10 +37,12 @@ class GoogleGenAiLlmClientTest {
     AtomicInteger creates = new AtomicInteger();
     FakeGoogleSdkClient sdkClient = new FakeGoogleSdkClient();
     GoogleGenAiLlmClient client =
-        new GoogleGenAiLlmClient(selection -> {
-          creates.incrementAndGet();
-          return sdkClient;
-        });
+        new GoogleGenAiLlmClient(
+            selection -> {
+              creates.incrementAndGet();
+              return sdkClient;
+            },
+            tokenMetrics());
     List<Callable<LlmResponse>> calls = new ArrayList<>();
     for (int index = 0; index < 30; index++) {
       calls.add(() -> client.generate(SELECTION, REQUEST, TIMEOUT));
@@ -61,12 +66,14 @@ class GoogleGenAiLlmClientTest {
     AtomicInteger creates = new AtomicInteger();
     FakeGoogleSdkClient sdkClient = new FakeGoogleSdkClient();
     GoogleGenAiLlmClient client =
-        new GoogleGenAiLlmClient(selection -> {
-          if (creates.incrementAndGet() == 1) {
-            throw new IllegalStateException("ADC unavailable");
-          }
-          return sdkClient;
-        });
+        new GoogleGenAiLlmClient(
+            selection -> {
+              if (creates.incrementAndGet() == 1) {
+                throw new IllegalStateException("ADC unavailable");
+              }
+              return sdkClient;
+            },
+            tokenMetrics());
 
     assertThatThrownBy(() -> client.generate(SELECTION, REQUEST, TIMEOUT))
         .isInstanceOf(IllegalStateException.class);
@@ -83,7 +90,8 @@ class GoogleGenAiLlmClientTest {
         new GenAiIOException(
             "Failed to execute HTTP request.", new InterruptedIOException("timeout"));
     GoogleGenAiLlmClient client =
-        new GoogleGenAiLlmClient(selection -> new FailingGoogleSdkClient(sdkTimeout));
+        new GoogleGenAiLlmClient(
+            selection -> new FailingGoogleSdkClient(sdkTimeout), tokenMetrics());
 
     assertThatThrownBy(() -> client.generate(SELECTION, REQUEST, TIMEOUT))
         .isInstanceOf(LlmTimeoutException.class)
@@ -97,11 +105,50 @@ class GoogleGenAiLlmClientTest {
         new GenAiIOException(
             "Failed to execute HTTP request.", new SocketTimeoutException("Read timed out"));
     GoogleGenAiLlmClient client =
-        new GoogleGenAiLlmClient(selection -> new FailingGoogleSdkClient(sdkTimeout));
+        new GoogleGenAiLlmClient(
+            selection -> new FailingGoogleSdkClient(sdkTimeout), tokenMetrics());
 
     assertThatThrownBy(() -> client.generate(SELECTION, REQUEST, TIMEOUT))
         .isInstanceOf(LlmTimeoutException.class)
         .hasCause(sdkTimeout);
+  }
+
+  @Test
+  @DisplayName("응답의 토큰 사용량을 호출 용도와 type별로 기록한다")
+  void recordsTokenUsageByUseCaseAndType() {
+    SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+    LlmResponse response =
+        new LlmResponse(true, "STOP", "{}", "", new LlmResponse.TokenUsage(10, 7, 3, 20));
+    GoogleGenAiLlmClient client =
+        new GoogleGenAiLlmClient(
+            selection -> new RespondingGoogleSdkClient(response),
+            new LlmTokenMetrics(meterRegistry));
+
+    client.generate(SELECTION, REQUEST, TIMEOUT);
+
+    assertAll(
+        // 허용된 세 type이 모두 기록되는지 값까지 본다. prompt만 보면 candidate·thoughts가 빠져도 통과한다.
+        () -> assertThat(tokenAmount(meterRegistry, "prompt")).isEqualTo(10),
+        () -> assertThat(tokenAmount(meterRegistry, "candidate")).isEqualTo(7),
+        () -> assertThat(tokenAmount(meterRegistry, "thoughts")).isEqualTo(3),
+        // total은 나머지를 포함하므로 시계열로 두면 type을 가로지른 합산이 이중 계상된다.
+        // 지표 규약(docs/rules/observability.md)이 금지하는 형태라 되살아나지 않게 고정한다.
+        () ->
+            assertThat(meterRegistry.find("momens.minsu.llm.tokens").tag("type", "total").summary())
+                .isNull());
+  }
+
+  private static LlmTokenMetrics tokenMetrics() {
+    return new LlmTokenMetrics(new SimpleMeterRegistry());
+  }
+
+  private static double tokenAmount(SimpleMeterRegistry meterRegistry, String type) {
+    return meterRegistry
+        .get("momens.minsu.llm.tokens")
+        .tag("use.case", "signal_task_draft")
+        .tag("type", type)
+        .summary()
+        .totalAmount();
   }
 
   private static final class FakeGoogleSdkClient implements GoogleSdkClient {
@@ -126,6 +173,17 @@ class GoogleGenAiLlmClientTest {
     @Override
     public LlmResponse generate(ModelSelection selection, LlmRequest request, Duration timeout) {
       throw error;
+    }
+
+    @Override
+    public void close() {}
+  }
+
+  private record RespondingGoogleSdkClient(LlmResponse response) implements GoogleSdkClient {
+
+    @Override
+    public LlmResponse generate(ModelSelection selection, LlmRequest request, Duration timeout) {
+      return response;
     }
 
     @Override

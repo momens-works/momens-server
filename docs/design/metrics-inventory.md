@@ -20,10 +20,10 @@
 | 지표 이름 | 계기 | 태그 | 무엇을 판단하는 값인가 |
 | --- | --- | --- | --- |
 | `momens.minsu.llm.config.valid` | gauge | `enabled`, `provider`, `model` | 기능 활성 상태를 고려한 LLM 배포 설정의 유효성을 판단한다. 비활성 상태는 유효한 설정으로 본다. |
-| `momens.minsu.llm.generate` | timer | `provider`, `model`, `prompt.version`, `mode`, `outcome`, `fallback.reason`, `finish.reason`, `error` | provider 경계의 소요 시간과 경로·결과별 성공 및 실패 분포를 판단한다. |
-| `momens.minsu.llm.generate.active` | long-task timer | 없음 | 현재 진행 중인 provider 경계 호출의 수와 지속 시간을 판단한다. |
 | `momens.minsu.llm.tokens` | summary (`tokens`) | `use.case` (`signal_task_draft`, `signal_digest`), `provider`, `model`, `type` (`prompt`, `candidate`, `thoughts`) | 호출 용도와 모델, token 종류별 사용량 분포를 판단합니다. |
 | `momens.minsu.task.draft.requests` | counter | `outcome`, `fallback.reason` | provider를 호출하지 않은 경로까지 포함해 task draft 요청이 어떤 결과로 끝났는지 판단한다. |
+| `momens.minsu.task.draft.generate` | timer | `provider`, `model`, `prompt.version`, `mode`, `outcome`, `fallback.reason`, `finish.reason`, `error` | provider 경계의 소요 시간과 경로·결과별 성공 및 실패 분포를 판단한다. |
+| `momens.minsu.task.draft.generate.active` | long-task timer | 없음 | 현재 진행 중인 provider 경계 호출의 수와 지속 시간을 판단한다. |
 | `executor.completed` | counter (`tasks`) | `name=minsu-draft-drain` | 비동기 생성 실행기가 완료한 작업 누적 수를 판단한다. |
 | `executor.active` | gauge (`threads`) | `name=minsu-draft-drain` | 비동기 생성 실행기에서 현재 작업을 실행 중인 thread 수를 판단한다. |
 | `executor.queued` | gauge (`tasks`) | `name=minsu-draft-drain` | 비동기 생성 실행기에서 시작을 기다리는 작업 수를 판단한다. |
@@ -31,8 +31,8 @@
 | `executor.pool.size` | gauge (`threads`) | `name=minsu-draft-drain` | 비동기 생성 실행기의 현재 thread 수를 판단한다. |
 | `executor.pool.core` | gauge (`threads`) | `name=minsu-draft-drain` | 비동기 생성 실행기의 core thread 설정을 판단한다. |
 | `executor.pool.max` | gauge (`threads`) | `name=minsu-draft-drain` | 비동기 생성 실행기의 최대 thread 설정을 판단한다. |
-| `momens.minsu.drain.hung.attempts` | gauge | 없음 | wall-clock 상한을 넘긴 뒤에도 반환하지 않아 실행 슬롯을 점유한 시도 수를 판단한다. |
-| `momens.minsu.drain.heartbeat.age` | gauge (`seconds`) | 없음 | drain scheduler의 마지막 성공 주기 이후 경과 시간으로 정지·지속 실패를 판단한다. |
+| `momens.minsu.task.draft.drain.hung.attempts` | gauge | 없음 | wall-clock 상한을 넘긴 뒤에도 반환하지 않아 실행 슬롯을 점유한 시도 수를 판단한다. |
+| `momens.minsu.task.draft.drain.heartbeat.age` | gauge (`seconds`) | 없음 | drain scheduler의 마지막 성공 주기 이후 경과 시간으로 정지·지속 실패를 판단한다. |
 | `momens.minsu.task.draft.generations` | gauge | `status` (`pending`, `processing`) | 미종료 원장의 대기·처리 중 적체를 판단한다. 인스턴스별 같은 전역 값이므로 합이 아니라 최댓값으로 본다. |
 | `momens.minsu.task.draft.oldest.unfinished.age` | gauge (`seconds`) | 없음 | 가장 오래된 미종료 원장의 나이로 drain 정지를 판단한다. |
 | `momens.minsu.task.draft.expired.leases` | gauge | 없음 | 현재 lease가 만료된 `processing` 원장의 수를 판단한다. |
@@ -48,7 +48,7 @@
 | `momens.minsu.task.draft.claim.wait.duration` | timer | 없음 | `next_attempt_at`부터 실제 claim까지의 지연으로 scheduler 적체를 판단한다. |
 | `momens.minsu.task.draft.generation.duration` | timer | 없음 | 원장 적재부터 task 반영까지의 end-to-end 지연을 판단한다. |
 
-`momens.minsu.llm.generate.active`는 Micrometer의 기본 Observation handler가 자동으로 만드는
+`momens.minsu.task.draft.generate.active`는 Micrometer의 기본 Observation handler가 자동으로 만드는
 companion 지표이며 첫 provider Observation이 시작될 때 등록됩니다. 현재 low-cardinality key가
 Observation 시작 뒤에 추가되므로 이 지표에는 커스텀 태그가 붙지 않습니다.
 

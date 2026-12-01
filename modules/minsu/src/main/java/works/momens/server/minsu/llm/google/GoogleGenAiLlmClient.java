@@ -9,29 +9,35 @@ import works.momens.server.minsu.llm.LlmClient;
 import works.momens.server.minsu.llm.LlmRequest;
 import works.momens.server.minsu.llm.LlmResponse;
 import works.momens.server.minsu.llm.LlmTimeoutException;
+import works.momens.server.minsu.llm.LlmTokenMetrics;
 import works.momens.server.minsu.llm.ModelSelection;
 
 @Component
 final class GoogleGenAiLlmClient implements LlmClient {
 
   private final GoogleClientFactory clientFactory;
+  private final LlmTokenMetrics tokenMetrics;
   private final Object monitor = new Object();
   private volatile GoogleSdkClient cachedClient;
 
-  GoogleGenAiLlmClient(GoogleClientFactory clientFactory) {
+  GoogleGenAiLlmClient(GoogleClientFactory clientFactory, LlmTokenMetrics tokenMetrics) {
     this.clientFactory = clientFactory;
+    this.tokenMetrics = tokenMetrics;
   }
 
   @Override
   public LlmResponse generate(ModelSelection selection, LlmRequest request, Duration timeout) {
+    LlmResponse response;
     try {
-      return client(selection).generate(selection, request, timeout);
+      response = client(selection).generate(selection, request, timeout);
     } catch (RuntimeException error) {
       if (isTimeout(error)) {
         throw new LlmTimeoutException(error);
       }
       throw error;
     }
+    tokenMetrics.record(selection, response.tokenUsage());
+    return response;
   }
 
   @PreDestroy

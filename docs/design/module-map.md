@@ -224,8 +224,8 @@ context의 `EntityRelationReader`·`EntityRelationWriter`는 연결을 조회·�
   소비 replay의 중복 방지 기록은 dispatch가 소유하고 SDK 타입은 fcm 밖으로 노출하지 않는다.
   설치 HTTP는 mobile이 `PushDeviceRegistrar`에 위임한다. 전달·복구 계약은
   [운영 준비 대장](../prod-readiness-ledger.md#signal-push-운영)에 모은다.
-- minsu의 draft는 준비·원장·실행·반영·상태 조회를, llm은 provider 중립 계약·설정·model 선택을
-  소유한다. Google adapter는 llm 내부에 두고 다른 Gradle 모듈에는 root 공개 계약만 노출한다.
+- minsu의 draft는 생성 준비, 원장 관리, 생성 실행, 결과 반영 및 상태 조회를 담당하며, llm은 각
+  nested module에서 공통으로 사용하는 provider에 독립적인 LLM 호출 경계를 담당합니다. Google adapter는 llm 내부에 두고 다른 Gradle 모듈에는 root 공개 계약만 노출한다.
   [아래 생성·반영 경계](#minsu-생성반영-경계)와 [ADR-0015](../adr/0015-minsu-async-task-draft-generation.md)를 따른다.
 
 ### Dev Signal 생성 경계

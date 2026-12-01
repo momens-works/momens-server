@@ -161,7 +161,7 @@ class AsyncTaskDraftExecutorTest {
 
   /** interrupt에 응답하지 않는 호출. 멈춘 SDK·ADC 호출이 스레드를 놓지 않는 상황을 그대로 흉내 낸다. */
   private static double hungAttempts(SimpleMeterRegistry meterRegistry) {
-    return meterRegistry.get("momens.minsu.drain.hung.attempts").gauge().value();
+    return meterRegistry.get("momens.minsu.task.draft.drain.hung.attempts").gauge().value();
   }
 
   /** 멈춘 호출이 풀려나는 것은 다른 스레드에서 일어나므로 값이 내려올 때까지 짧게 기다린다. */
