@@ -1,6 +1,8 @@
 package works.momens.server.web.workspace.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -8,10 +10,17 @@ import java.util.Map;
 import java.util.UUID;
 import works.momens.server.memory.ConfirmedMemoryDetail;
 import works.momens.server.memory.MemoryCandidateDetail;
+import works.momens.server.project.blocker.BlockedEntityType;
 import works.momens.server.project.blocker.BlockerDetail;
+import works.momens.server.project.blocker.BlockerStatus;
 import works.momens.server.project.core.ProjectDetail;
+import works.momens.server.project.core.ProjectHealthStatus;
 import works.momens.server.project.milestone.MilestoneDetail;
+import works.momens.server.project.milestone.MilestoneHealthStatus;
+import works.momens.server.project.task.TaskPriority;
+import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskSnapshot;
+import works.momens.server.project.task.TaskStatus;
 import works.momens.server.source.LegacySourceRefDetail;
 import works.momens.server.web.workspace.WorkspaceMemberView;
 import works.momens.server.workspace.core.WorkspaceDetail;
@@ -60,7 +69,7 @@ public record WorkspaceSnapshotResponse(
       UUID ownerId,
       List<UUID> ownerUserIds,
       LocalDate targetDate,
-      String healthStatus,
+      @Schema(implementation = ProjectHealthStatus.class) String healthStatus,
       String summary,
       int unresolvedCount,
       int vocSignalCount,
@@ -99,7 +108,7 @@ public record WorkspaceSnapshotResponse(
       LocalDate targetDate,
       String status,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> ownerUserIds,
-      String healthStatus,
+      @Schema(implementation = MilestoneHealthStatus.class) String healthStatus,
       int progress,
       String summary,
       Instant lastContextAt,
@@ -133,9 +142,9 @@ public record WorkspaceSnapshotResponse(
       String label,
       String title,
       String description,
-      String status,
-      String priority,
-      List<String> roles,
+      @Schema(implementation = TaskStatus.class) String status,
+      @Schema(implementation = TaskPriority.class) String priority,
+      @ArraySchema(schema = @Schema(implementation = TaskRole.class)) List<String> roles,
       UUID assigneeId,
       LocalDate dueDate,
       Instant createdAt,
@@ -165,8 +174,8 @@ public record WorkspaceSnapshotResponse(
       UUID id,
       UUID workspaceId,
       String description,
-      String status,
-      String blockedEntityType,
+      @Schema(implementation = BlockerStatus.class) String status,
+      @Schema(implementation = BlockedEntityType.class) String blockedEntityType,
       UUID blockedEntityId,
       Instant createdAt,
       Instant updatedAt,

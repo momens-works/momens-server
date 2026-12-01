@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import works.momens.server.project.core.ProjectDetail;
+import works.momens.server.project.core.ProjectHealthStatus;
 
 @Schema(description = "웹 프로젝트 응답")
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -21,7 +22,7 @@ public record WebProjectResponse(
     UUID ownerId,
     List<UUID> ownerUserIds,
     LocalDate targetDate,
-    String healthStatus,
+    @Schema(implementation = ProjectHealthStatus.class) String healthStatus,
     String summary,
     int unresolvedCount,
     int vocSignalCount,

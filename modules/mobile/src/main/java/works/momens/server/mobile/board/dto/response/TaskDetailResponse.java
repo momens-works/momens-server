@@ -1,5 +1,6 @@
 package works.momens.server.mobile.board.dto.response;
 
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -9,26 +10,32 @@ import org.jspecify.annotations.Nullable;
 import works.momens.server.mobile.MobileDraftStatus;
 import works.momens.server.mobile.board.MobileTaskDetail;
 import works.momens.server.mobile.board.MobileTaskDetailView;
+import works.momens.server.project.task.TaskPriority;
+import works.momens.server.project.task.TaskRole;
+import works.momens.server.project.task.TaskStatus;
 
 @Schema(description = "작업 상세 응답")
 public record TaskDetailResponse(
     @Schema(description = "작업 식별자") UUID id,
     @Schema(description = "소속 project 식별자") UUID projectId,
     @Schema(description = "제목") String title,
-    @Schema(description = "상태. backlog/todo/in_progress/done/cancelled", example = "todo")
-        String status,
-    @Schema(
-            description =
-                "role 목록입니다. `pm`, `design`, `backend`, `frontend` 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다.")
+    @Schema(description = "상태", implementation = TaskStatus.class, example = "todo") String status,
+    @ArraySchema(
+            arraySchema =
+                @Schema(
+                    description = "role 목록입니다. enum에 선언된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다."),
+            schema = @Schema(implementation = TaskRole.class))
         List<String> roles,
     @Schema(
             description = "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환하며, 지정된 role이 없으면 `null`을 반환합니다.",
+            implementation = TaskRole.class,
             example = "pm",
             nullable = true,
             deprecated = true)
         String role,
     @Schema(description = "담당자. 미지정이면 null") @Nullable AssigneeResponse assignee,
-    @Schema(description = "우선순위 (urgent/high/medium/low)", example = "medium") String priority,
+    @Schema(description = "우선순위", implementation = TaskPriority.class, example = "medium")
+        String priority,
     @Schema(description = "마감일. 미설정 시 null", example = "2026-09-25", nullable = true)
         LocalDate dueDate,
     @Schema(description = "설명. 작성 전이면 null", nullable = true) @Nullable String purpose,

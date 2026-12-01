@@ -40,7 +40,12 @@
             "type" : "string"
           },
           "role" : {
-            "description" : "소속 workspace 멤버십 role(owner, admin, member)",
+            "description" : "소속 workspace 멤버십 role",
+            "enum" : [
+              "member",
+              "admin",
+              "owner"
+            ],
             "example" : "member",
             "type" : "string"
           }
@@ -121,6 +126,10 @@
             "type" : "string"
           },
           "blocked_entity_type" : {
+            "enum" : [
+              "task",
+              "milestone"
+            ],
             "type" : "string"
           },
           "created_at" : {
@@ -140,6 +149,10 @@
             "type" : "string"
           },
           "status" : {
+            "enum" : [
+              "active",
+              "resolved"
+            ],
             "type" : "string"
           },
           "updated_at" : {
@@ -1240,6 +1253,13 @@
           },
           "group_key" : {
             "description" : "그룹 키",
+            "enum" : [
+              "backlog",
+              "todo",
+              "in_progress",
+              "done",
+              "cancelled"
+            ],
             "example" : "todo",
             "type" : "string"
           },
@@ -1313,11 +1333,21 @@
             ]
           },
           "role" : {
-            "description" : "초대 수락 시 부여할 권한입니다. admin 또는 member입니다.",
+            "description" : "초대 수락 시 부여할 권한입니다.",
+            "enum" : [
+              "admin",
+              "member"
+            ],
             "type" : "string"
           },
           "status" : {
-            "description" : "초대 상태입니다. pending, accepted, revoked, expired 중 하나입니다.",
+            "description" : "초대 상태입니다.",
+            "enum" : [
+              "pending",
+              "accepted",
+              "revoked",
+              "expired"
+            ],
             "type" : "string"
           },
           "updated_at" : {
@@ -1873,7 +1903,13 @@
             "type" : "string"
           },
           "type" : {
-            "description" : "Signal 유형. risk, decision, change, question 중 하나입니다.",
+            "description" : "Signal 유형",
+            "enum" : [
+              "decision",
+              "risk",
+              "question",
+              "change"
+            ],
             "example" : "risk",
             "type" : "string"
           }
@@ -1934,7 +1970,13 @@
             "type" : "string"
           },
           "type" : {
-            "description" : "Signal 유형. risk, decision, change, question 중 하나입니다.",
+            "description" : "Signal 유형",
+            "enum" : [
+              "decision",
+              "risk",
+              "question",
+              "change"
+            ],
             "example" : "risk",
             "type" : "string"
           }
@@ -1954,7 +1996,13 @@
             "type" : "string"
           },
           "type" : {
-            "description" : "Signal 유형. risk, decision, change, question 중 하나입니다.",
+            "description" : "Signal 유형",
+            "enum" : [
+              "decision",
+              "risk",
+              "question",
+              "change"
+            ],
             "example" : "risk",
             "type" : "string"
           }
@@ -2031,6 +2079,10 @@
             "type" : "string"
           },
           "blocked_entity_type" : {
+            "enum" : [
+              "task",
+              "milestone"
+            ],
             "type" : "string"
           },
           "created_at" : {
@@ -2049,6 +2101,10 @@
             "type" : "string"
           },
           "status" : {
+            "enum" : [
+              "active",
+              "resolved"
+            ],
             "type" : "string"
           },
           "updated_at" : {
@@ -2243,6 +2299,13 @@
             "type" : "string"
           },
           "health_status" : {
+            "enum" : [
+              "on_track",
+              "at_risk",
+              "blocked",
+              "planned",
+              "open"
+            ],
             "type" : "string"
           },
           "id" : {
@@ -2302,6 +2365,13 @@
             "type" : "string"
           },
           "health_status" : {
+            "enum" : [
+              "on_track",
+              "at_risk",
+              "blocked",
+              "planned",
+              "open"
+            ],
             "type" : "string"
           },
           "id" : {
@@ -2475,6 +2545,12 @@
             "type" : "string"
           },
           "priority" : {
+            "enum" : [
+              "low",
+              "medium",
+              "high",
+              "urgent"
+            ],
             "type" : "string"
           },
           "project_id" : {
@@ -2483,11 +2559,24 @@
           },
           "roles" : {
             "items" : {
+              "enum" : [
+                "pm",
+                "design",
+                "backend",
+                "frontend"
+              ],
               "type" : "string"
             },
             "type" : "array"
           },
           "status" : {
+            "enum" : [
+              "backlog",
+              "todo",
+              "in_progress",
+              "done",
+              "cancelled"
+            ],
             "type" : "string"
           },
           "title" : {
@@ -2742,6 +2831,13 @@
           },
           "status" : {
             "description" : "상태",
+            "enum" : [
+              "backlog",
+              "todo",
+              "in_progress",
+              "done",
+              "cancelled"
+            ],
             "example" : "todo",
             "type" : "string"
           },
@@ -2823,13 +2919,25 @@
             "type" : "integer"
           },
           "priority" : {
-            "description" : "우선순위 (urgent/high/medium/low)",
+            "description" : "우선순위",
+            "enum" : [
+              "low",
+              "medium",
+              "high",
+              "urgent"
+            ],
             "example" : "low",
             "type" : "string"
           },
           "role" : {
             "deprecated" : true,
             "description" : "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환하며, 지정된 role이 없으면 `null`을 반환합니다.",
+            "enum" : [
+              "pm",
+              "design",
+              "backend",
+              "frontend"
+            ],
             "example" : "pm",
             "type" : [
               "string",
@@ -2837,8 +2945,14 @@
             ]
           },
           "roles" : {
-            "description" : "role 목록입니다. `pm`, `design`, `backend`, `frontend` 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다.",
+            "description" : "role 목록입니다. enum에 선언된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다.",
             "items" : {
+              "enum" : [
+                "pm",
+                "design",
+                "backend",
+                "frontend"
+              ],
               "type" : "string"
             },
             "type" : "array"
@@ -2952,7 +3066,13 @@
             "type" : "array"
           },
           "priority" : {
-            "description" : "우선순위 (urgent/high/medium/low)",
+            "description" : "우선순위",
+            "enum" : [
+              "low",
+              "medium",
+              "high",
+              "urgent"
+            ],
             "example" : "medium",
             "type" : "string"
           },
@@ -2971,6 +3091,12 @@
           "role" : {
             "deprecated" : true,
             "description" : "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환하며, 지정된 role이 없으면 `null`을 반환합니다.",
+            "enum" : [
+              "pm",
+              "design",
+              "backend",
+              "frontend"
+            ],
             "example" : "pm",
             "type" : [
               "string",
@@ -2978,14 +3104,27 @@
             ]
           },
           "roles" : {
-            "description" : "role 목록입니다. `pm`, `design`, `backend`, `frontend` 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다.",
+            "description" : "role 목록입니다. enum에 선언된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다.",
             "items" : {
+              "enum" : [
+                "pm",
+                "design",
+                "backend",
+                "frontend"
+              ],
               "type" : "string"
             },
             "type" : "array"
           },
           "status" : {
-            "description" : "상태. backlog/todo/in_progress/done/cancelled",
+            "description" : "상태",
+            "enum" : [
+              "backlog",
+              "todo",
+              "in_progress",
+              "done",
+              "cancelled"
+            ],
             "example" : "todo",
             "type" : "string"
           },
@@ -3011,7 +3150,13 @@
             "type" : "string"
           },
           "priority" : {
-            "description" : "우선순위 (urgent/high/medium/low)",
+            "description" : "우선순위",
+            "enum" : [
+              "low",
+              "medium",
+              "high",
+              "urgent"
+            ],
             "example" : "medium",
             "type" : "string"
           },
@@ -3023,18 +3168,37 @@
           "role" : {
             "deprecated" : true,
             "description" : "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환합니다.",
+            "enum" : [
+              "pm",
+              "design",
+              "backend",
+              "frontend"
+            ],
             "example" : "pm",
             "type" : "string"
           },
           "roles" : {
-            "description" : "role 목록입니다. `pm`, `design`, `backend`, `frontend` 순서로 정렬합니다.",
+            "description" : "role 목록입니다. enum에 선언된 순서로 정렬합니다.",
             "items" : {
+              "enum" : [
+                "pm",
+                "design",
+                "backend",
+                "frontend"
+              ],
               "type" : "string"
             },
             "type" : "array"
           },
           "status" : {
             "description" : "상태",
+            "enum" : [
+              "backlog",
+              "todo",
+              "in_progress",
+              "done",
+              "cancelled"
+            ],
             "example" : "todo",
             "type" : "string"
           },
@@ -3160,6 +3324,10 @@
           },
           "kind" : {
             "description" : "유형",
+            "enum" : [
+              "comment",
+              "update"
+            ],
             "example" : "comment",
             "type" : "string"
           },
@@ -3542,6 +3710,13 @@
             "type" : "string"
           },
           "health_status" : {
+            "enum" : [
+              "on_track",
+              "at_risk",
+              "blocked",
+              "planned",
+              "open"
+            ],
             "type" : "string"
           },
           "id" : {
@@ -3604,6 +3779,13 @@
             "type" : "string"
           },
           "health_status" : {
+            "enum" : [
+              "on_track",
+              "at_risk",
+              "blocked",
+              "planned",
+              "open"
+            ],
             "type" : "string"
           },
           "id" : {
@@ -3812,6 +3994,12 @@
           },
           "priority" : {
             "description" : "우선순위",
+            "enum" : [
+              "low",
+              "medium",
+              "high",
+              "urgent"
+            ],
             "example" : "medium",
             "type" : "string"
           },
@@ -3821,14 +4009,27 @@
             "type" : "string"
           },
           "roles" : {
-            "description" : "role 목록입니다. `pm`, `design`, `backend`, `frontend` 순서로 정렬되며, 지정된 role이 없으면 빈 배열을 반환합니다.",
+            "description" : "role 목록입니다. enum에 선언된 순서로 정렬되며, 지정된 role이 없으면 빈 배열을 반환합니다.",
             "items" : {
+              "enum" : [
+                "pm",
+                "design",
+                "backend",
+                "frontend"
+              ],
               "type" : "string"
             },
             "type" : "array"
           },
           "status" : {
             "description" : "상태",
+            "enum" : [
+              "backlog",
+              "todo",
+              "in_progress",
+              "done",
+              "cancelled"
+            ],
             "example" : "todo",
             "type" : "string"
           },
@@ -3910,7 +4111,12 @@
             "type" : "string"
           },
           "role" : {
-            "description" : "워크스페이스 권한. owner, admin, member 중 하나입니다.",
+            "description" : "워크스페이스 권한",
+            "enum" : [
+              "member",
+              "admin",
+              "owner"
+            ],
             "type" : "string"
           },
           "updated_at" : {
