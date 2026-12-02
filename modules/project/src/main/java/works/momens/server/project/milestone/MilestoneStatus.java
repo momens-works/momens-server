@@ -1,8 +1,9 @@
-package works.momens.server.project.milestone.internal;
+package works.momens.server.project.milestone;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Optional;
 
-enum MilestoneStatus {
+public enum MilestoneStatus {
   PLANNED("planned"),
   ACTIVE("active"),
   COMPLETED("completed"),
@@ -14,7 +15,7 @@ enum MilestoneStatus {
     this.value = value;
   }
 
-  static Optional<MilestoneStatus> from(String value) {
+  public static Optional<MilestoneStatus> from(String value) {
     for (MilestoneStatus status : values()) {
       if (status.value.equals(value)) {
         return Optional.of(status);
@@ -23,7 +24,8 @@ enum MilestoneStatus {
     return Optional.empty();
   }
 
-  String value() {
+  @JsonValue
+  public String value() {
     return value;
   }
 }

@@ -14,11 +14,11 @@ import works.momens.server.source.BeginInstallCommand;
 import works.momens.server.source.CompleteInstallCommand;
 import works.momens.server.source.CompletedInstall;
 import works.momens.server.source.SourceConnectionDetail;
+import works.momens.server.source.SourceConnectionStatus;
 import works.momens.server.source.SourceErrorCode;
 import works.momens.server.source.SourceInstaller;
 import works.momens.server.source.connection.SourceConnection;
 import works.momens.server.source.connection.SourceConnectionRepository;
-import works.momens.server.source.connection.SourceConnectionStatus;
 import works.momens.server.source.connection.SourceCredential;
 import works.momens.server.source.connection.SourceCredentialRepository;
 
