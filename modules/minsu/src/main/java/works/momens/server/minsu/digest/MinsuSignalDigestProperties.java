@@ -44,6 +44,10 @@ record MinsuSignalDigestProperties(
       backoffs.forEach(backoff -> requirePositive(backoff, "backoffs"));
     }
 
+    Duration lastBackoff() {
+      return backoffs.isEmpty() ? Duration.ZERO : backoffs.get(backoffs.size() - 1);
+    }
+
     Duration backoffFor(int attemptCount) {
       int index = Math.min(Math.max(attemptCount - 1, 0), backoffs.size() - 1);
       return backoffs.get(index);

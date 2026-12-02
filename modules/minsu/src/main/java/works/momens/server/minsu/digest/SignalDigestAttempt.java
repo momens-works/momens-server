@@ -1,7 +1,9 @@
 package works.momens.server.minsu.digest;
 
 import io.micrometer.observation.Observation;
+import java.time.Duration;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import works.momens.server.minsu.SignalDigestInput;
 import works.momens.server.minsu.llm.LlmClient;
@@ -14,6 +16,7 @@ import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.minsu.llm.ModelSelection;
 import works.momens.server.minsu.llm.ModelSelectionPolicy;
 
+@Slf4j
 @Component
 class SignalDigestAttempt {
 
@@ -52,11 +55,19 @@ class SignalDigestAttempt {
     ModelSelection selection = selectionPolicy.select(LlmUseCase.SIGNAL_DIGEST);
     LlmRequest request = prompt.render(signals);
     Observation observation = observability.startProvider(selection, request.promptVersion());
+    long startedAt = System.nanoTime();
     try {
       LlmResponse response =
           llmClient.generate(selection, request, properties.execution().providerTimeout());
       Result result = validate(response);
       observability.completeProvider(observation, result.outcome(), null);
+      if (result.outcome() == GenerationOutcome.INVALID_OUTPUT) {
+        log.warn(
+            "요약 문단 생성 결과가 유효하지 않습니다 provider={} model={} durationMs={}",
+            selection.provider(),
+            selection.model(),
+            elapsedMillis(startedAt));
+      }
       return result;
     } catch (RuntimeException e) {
       GenerationOutcome outcome =
@@ -64,6 +75,12 @@ class SignalDigestAttempt {
               ? GenerationOutcome.TIMEOUT
               : GenerationOutcome.PROVIDER_ERROR;
       observability.completeProvider(observation, outcome, e);
+      log.warn(
+          "요약 문단 생성을 위한 LLM 호출에 실패했습니다 provider={} model={} durationMs={} outcome={}",
+          selection.provider(),
+          selection.model(),
+          elapsedMillis(startedAt),
+          outcome.value());
       return Result.failed(outcome);
     }
   }
@@ -82,6 +99,10 @@ class SignalDigestAttempt {
       return Result.failed(GenerationOutcome.INVALID_OUTPUT);
     }
     return new Result(summary, GenerationOutcome.GENERATED);
+  }
+
+  private static long elapsedMillis(long startedAt) {
+    return Duration.ofNanos(System.nanoTime() - startedAt).toMillis();
   }
 
   record Result(String summary, GenerationOutcome outcome) {

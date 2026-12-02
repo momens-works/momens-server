@@ -54,6 +54,6 @@ class DefaultSignalDigestGenerator implements SignalDigestGenerator {
     repository
         .lockByProjectIdAndCoveredRange(input.projectId(), input.coveredFrom(), input.coveredTo())
         .orElseThrow()
-        .enroll(snapshot, enrolledAt);
+        .enroll(snapshot, enrolledAt, properties.execution().lastBackoff());
   }
 }
