@@ -95,8 +95,7 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
     SignalDigestGenerationLedger.ClaimedGeneration claim = ledger.claimDue(1).get(0);
 
     generator.enroll(sameRange(first, "second"));
-    ledger.record(
-        claim, new SignalDigestAttempt.Result("summary-1", SignalDigestOutcome.GENERATED));
+    ledger.record(claim, new SignalDigestAttempt.Result("summary-1", GenerationOutcome.GENERATED));
     llm.respondWithSummary("summary-2");
     scheduler.runPass();
 
@@ -112,8 +111,8 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
     expireLease(expired.id());
     SignalDigestGenerationLedger.ClaimedGeneration current = ledger.claimDue(1).get(0);
 
-    ledger.record(expired, new SignalDigestAttempt.Result("stale", SignalDigestOutcome.GENERATED));
-    ledger.record(current, new SignalDigestAttempt.Result("fresh", SignalDigestOutcome.GENERATED));
+    ledger.record(expired, new SignalDigestAttempt.Result("stale", GenerationOutcome.GENERATED));
+    ledger.record(current, new SignalDigestAttempt.Result("fresh", GenerationOutcome.GENERATED));
 
     assertThat(summaryOf(input)).contains("fresh");
   }
@@ -266,15 +265,10 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
         ModelSelectionPolicy selectionPolicy,
         LlmClient llmClient,
         SignalDigestPrompt prompt,
-        MinsuJson json) {
+        MinsuJson json,
+        SignalDigestObservability observability) {
       return new SignalDigestAttempt(
-          properties,
-          llmStatus,
-          selectionPolicy,
-          llmClient,
-          prompt,
-          json,
-          ObservationRegistry.NOOP);
+          properties, llmStatus, selectionPolicy, llmClient, prompt, json, observability);
     }
 
     @Bean
@@ -288,7 +282,8 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
         MeterRegistry meterRegistry,
         MinsuSignalDigestProperties properties,
         LlmConfigStatus llmStatus) {
-      return new SignalDigestObservability(meterRegistry, properties, llmStatus);
+      return new SignalDigestObservability(
+          meterRegistry, ObservationRegistry.NOOP, properties, llmStatus);
     }
 
     @Bean

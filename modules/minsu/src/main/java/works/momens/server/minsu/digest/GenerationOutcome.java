@@ -1,6 +1,6 @@
 package works.momens.server.minsu.digest;
 
-enum SignalDigestOutcome {
+enum GenerationOutcome {
   GENERATED("generated"),
   INVALID_CONFIG("invalid_config"),
   INSUFFICIENT_CONTEXT("insufficient_context"),
@@ -10,7 +10,7 @@ enum SignalDigestOutcome {
 
   private final String value;
 
-  SignalDigestOutcome(String value) {
+  GenerationOutcome(String value) {
     this.value = value;
   }
 
