@@ -1,29 +1,20 @@
 package works.momens.server.minsu.draft.config;
 
-import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import works.momens.server.minsu.llm.LlmConfigStatus;
+import works.momens.server.minsu.llm.LlmConfigValidity;
+import works.momens.server.minsu.llm.LlmUseCase;
 
 public final class MinsuConfigStatus {
 
   private final boolean enabled;
-  private final boolean valid;
+  private final LlmConfigValidity validity;
 
   public MinsuConfigStatus(
       MinsuTaskDraftProperties taskDraft, LlmConfigStatus llmStatus, MeterRegistry meterRegistry) {
     enabled = taskDraft.enabled();
-    valid = !enabled || llmStatus.valid();
-
-    Gauge.builder("momens.minsu.llm.config.valid", this, status -> status.valid ? 1 : 0)
-        .description("Minsu LLM deployment configuration validity")
-        .tag("enabled", Boolean.toString(enabled))
-        .tag("provider", llmStatus.providerTag())
-        .tag("model", llmStatus.modelTag())
-        .register(meterRegistry);
-
-    if (!valid) {
-      llmStatus.logInvalid();
-    }
+    validity =
+        new LlmConfigValidity(LlmUseCase.SIGNAL_TASK_DRAFT, enabled, llmStatus, meterRegistry);
   }
 
   public boolean enabled() {
@@ -31,6 +22,6 @@ public final class MinsuConfigStatus {
   }
 
   public boolean valid() {
-    return valid;
+    return validity.valid();
   }
 }

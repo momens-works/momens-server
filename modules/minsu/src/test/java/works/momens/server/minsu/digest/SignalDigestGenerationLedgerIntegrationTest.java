@@ -244,6 +244,8 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
     LlmConfigStatus llmConfigStatus() {
       LlmConfigStatus status = mock(LlmConfigStatus.class);
       when(status.valid()).thenReturn(true);
+      when(status.providerTag()).thenReturn("google");
+      when(status.modelTag()).thenReturn("model");
       return status;
     }
 
@@ -282,8 +284,11 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
     }
 
     @Bean
-    SignalDigestObservability signalDigestObservability(MeterRegistry meterRegistry) {
-      return new SignalDigestObservability(meterRegistry);
+    SignalDigestObservability signalDigestObservability(
+        MeterRegistry meterRegistry,
+        MinsuSignalDigestProperties properties,
+        LlmConfigStatus llmStatus) {
+      return new SignalDigestObservability(meterRegistry, properties, llmStatus);
     }
 
     @Bean

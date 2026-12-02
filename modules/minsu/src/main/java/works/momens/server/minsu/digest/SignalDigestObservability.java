@@ -5,6 +5,9 @@ import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import works.momens.server.minsu.llm.LlmConfigStatus;
+import works.momens.server.minsu.llm.LlmConfigValidity;
+import works.momens.server.minsu.llm.LlmUseCase;
 
 @Component
 class SignalDigestObservability {
@@ -13,9 +16,16 @@ class SignalDigestObservability {
       "momens.minsu.signal.digest.completion.attempts";
 
   private final MeterRegistry meterRegistry;
+  private final LlmConfigValidity llmConfigValidity;
 
-  SignalDigestObservability(MeterRegistry meterRegistry) {
+  SignalDigestObservability(
+      MeterRegistry meterRegistry,
+      MinsuSignalDigestProperties properties,
+      LlmConfigStatus llmStatus) {
     this.meterRegistry = meterRegistry;
+    this.llmConfigValidity =
+        new LlmConfigValidity(
+            LlmUseCase.SIGNAL_DIGEST, properties.enabled(), llmStatus, meterRegistry);
     for (CompletionReason reason : CompletionReason.values()) {
       completionAttempts(reason);
     }
