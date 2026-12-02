@@ -35,9 +35,10 @@ public final class LlmConfigStatus {
     return safeTag(properties.model());
   }
 
-  public void logInvalid() {
+  public void logInvalid(LlmUseCase useCase) {
     log.error(
-        "Minsu LLM 설정이 유효하지 않습니다 fields={} provider={} model={} project={} location={}",
+        "Minsu LLM 설정이 유효하지 않습니다 useCase={} fields={} provider={} model={} project={} location={}",
+        useCase.tag(),
         invalidFields,
         safeLogValue(properties.provider()),
         safeLogValue(properties.model()),

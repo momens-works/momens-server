@@ -109,12 +109,8 @@ class SignalDigestGeneration extends BaseEntity {
     this.nextAttemptAt = nextAttemptAt;
   }
 
-  void recordSummary(String summary, Instant now) {
+  void storeSummary(String summary) {
     this.summary = summary;
-    if (requeueIfNewerInput(now)) {
-      return;
-    }
-    complete(CompletionReason.GENERATED);
   }
 
   boolean requeueIfNewerInput(Instant now) {

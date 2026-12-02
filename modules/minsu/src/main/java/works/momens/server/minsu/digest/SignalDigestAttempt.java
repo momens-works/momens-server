@@ -86,7 +86,9 @@ class SignalDigestAttempt {
   }
 
   private Result validate(LlmResponse response) {
-    if (!response.candidatePresent() || response.text() == null) {
+    if (!response.candidatePresent()
+        || !"STOP".equalsIgnoreCase(response.finishReason())
+        || response.text() == null) {
       return Result.failed(GenerationOutcome.INVALID_OUTPUT);
     }
     String summary =

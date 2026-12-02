@@ -79,11 +79,8 @@ class SignalDigestGenerationLedger {
     }
     switch (result.outcome()) {
       case GENERATED -> {
-        int attemptCount = digest.getAttemptCount();
-        digest.recordSummary(result.summary(), now);
-        if (digest.getCompletionReason() != null) {
-          observability.recordCompletion(CompletionReason.GENERATED, attemptCount);
-        }
+        digest.storeSummary(result.summary());
+        completeUnlessNewerInput(digest, now, CompletionReason.GENERATED);
       }
       case INSUFFICIENT_CONTEXT ->
           completeUnlessNewerInput(digest, now, CompletionReason.INSUFFICIENT_CONTEXT);

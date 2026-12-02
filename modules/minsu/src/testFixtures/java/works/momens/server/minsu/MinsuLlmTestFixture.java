@@ -20,17 +20,21 @@ public final class MinsuLlmTestFixture {
   private volatile Response response;
 
   public void respondWith(TaskDraft draft) {
-    response = new Response(draftBody(draft), null);
+    response = new Response(draftBody(draft), null, "STOP");
   }
 
   public void respondWithSummary(String summary) {
-    response = new Response(write(new SummaryResponse(summary)), null);
+    respondWithSummary(summary, "STOP");
+  }
+
+  public void respondWithSummary(String summary, String finishReason) {
+    response = new Response(write(new SummaryResponse(summary)), null, finishReason);
   }
 
   /** 반환된 latch를 해제할 때까지 provider 응답을 보류한다. */
   public CountDownLatch respondAfterRelease(TaskDraft draft) {
     CountDownLatch release = new CountDownLatch(1);
-    response = new Response(draftBody(draft), release);
+    response = new Response(draftBody(draft), release, "STOP");
     return release;
   }
 
@@ -50,7 +54,11 @@ public final class MinsuLlmTestFixture {
       }
     }
     return new LlmResponse(
-        true, "STOP", current.body(), "test-response-id", LlmResponse.TokenUsage.EMPTY);
+        true,
+        current.finishReason(),
+        current.body(),
+        "test-response-id",
+        LlmResponse.TokenUsage.EMPTY);
   }
 
   private String draftBody(TaskDraft draft) {
@@ -65,7 +73,7 @@ public final class MinsuLlmTestFixture {
     }
   }
 
-  private record Response(String body, CountDownLatch release) {}
+  private record Response(String body, CountDownLatch release, String finishReason) {}
 
   private record DraftResponse(String title, String role, String priority) {}
 
