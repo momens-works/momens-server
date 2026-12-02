@@ -3,6 +3,7 @@ package works.momens.server.minsu.digest;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -65,16 +66,20 @@ class SignalDigestGeneration extends BaseEntity {
     return !now.isBefore(coveredTo);
   }
 
-  void enroll(String inputSnapshot, Instant enrolledAt) {
+  void enroll(String inputSnapshot, Instant enrolledAt, Duration exhaustedRetryDelay) {
     this.inputSnapshot = inputSnapshot;
     this.inputVersion++;
     // 진행 중인 생성 작업은 새로운 입력이 접수되더라도 기존 재시도 정책을 유지합니다. provider 장애 상황에서 입력이 추가될 때마다 재시도 제한이 무력화되는 것을
     // 방지하기 위해서입니다.
     if (isCompleted()) {
+      // provider 장애가 지속되는 동안 새로운 입력이 접수될 때마다 LLM 호출이 반복되지 않도록 재시도 기회를 다시 부여하더라도 일정한 대기 시간을 보장합니다.
+      this.nextAttemptAt =
+          CompletionReason.RETRY_EXHAUSTED.value().equals(completionReason)
+              ? enrolledAt.plus(exhaustedRetryDelay)
+              : enrolledAt;
       this.status = GenerationStatus.PENDING.value();
       this.completionReason = null;
       this.attemptCount = 0;
-      this.nextAttemptAt = enrolledAt;
     }
   }
 

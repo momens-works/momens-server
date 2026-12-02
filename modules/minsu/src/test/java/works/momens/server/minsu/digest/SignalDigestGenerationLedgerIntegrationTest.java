@@ -52,6 +52,7 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
   @Autowired private DefaultSignalDigestReader reader;
   @Autowired private SignalDigestGenerationLedger ledger;
   @Autowired private SignalDigestScheduler scheduler;
+  @Autowired private SignalDigestExecutor executor;
   @Autowired private SignalDigestGenerationRepository repository;
   @Autowired private MinsuLlmTestFixture llm;
   @Autowired private EntityManager entityManager;
@@ -156,6 +157,40 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
         Arguments.of("a".repeat(SignalDigestPrompt.SUMMARY_MAX_LENGTH + 1), false));
   }
 
+  @Test
+  @DisplayName("재시도를 모두 소진한 이후 새로운 입력이 접수되더라도 정해진 대기 시간이 지나기 전에는 생성을 재개하지 않는다")
+  void delaysRegenerationAfterRetryExhausted() {
+    SignalDigestInput first = input(TODAY_FROM, TODAY_TO, "first");
+    generator.enroll(first);
+    failUntilExhausted();
+    llm.respondWithSummary("summary-after-outage");
+
+    generator.enroll(sameRange(first, "second"));
+    scheduler.runPass();
+
+    assertThat(summaryOf(first)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("LLM 설정이 유효하지 않으면 생성 작업을 실행하지 않고 기존 생성 요청을 유지한다")
+  void keepsPendingWithoutClaimWhenLlmConfigIsInvalid() {
+    SignalDigestInput input = input(TODAY_FROM, TODAY_TO, "first");
+    generator.enroll(input);
+    llm.respondWithSummary("summary-1");
+    LlmConfigStatus invalid = mock(LlmConfigStatus.class);
+    when(invalid.valid()).thenReturn(false);
+
+    new SignalDigestScheduler(ledger, executor, invalid).runPass();
+
+    assertThat(repository.findAll())
+        .filteredOn(digest -> digest.getProjectId().equals(input.projectId()))
+        .singleElement()
+        .satisfies(digest -> {
+          assertThat(digest.getStatus()).isEqualTo("pending");
+          assertThat(digest.getCompletionReason()).isNull();
+        });
+  }
+
   @ParameterizedTest
   @MethodSource("claimQueries")
   @DisplayName("생성 대상 조회 시 부분 인덱스를 사용할 수 있다")
@@ -182,6 +217,25 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
   private Optional<String> summaryOf(SignalDigestInput input) {
     return reader.findByCoveredRange(
         input.workspaceId(), input.projectId(), input.coveredFrom(), input.coveredTo());
+  }
+
+  private void failUntilExhausted() {
+    for (int attempt = 0; attempt < SignalDigestTestSettings.EXECUTION.maxAttempts(); attempt++) {
+      SignalDigestGenerationLedger.ClaimedGeneration claim = ledger.claimDue(1).get(0);
+      ledger.record(claim, SignalDigestAttempt.Result.failed(GenerationOutcome.PROVIDER_ERROR));
+      makeDue(claim.id());
+    }
+  }
+
+  private void makeDue(UUID id) {
+    entityManager.flush();
+    entityManager
+        .createNativeQuery(
+            "UPDATE minsu_signal_digest_generations SET next_attempt_at = NOW() - INTERVAL '1 minute'"
+                + " WHERE id = :id AND status = 'pending'")
+        .setParameter("id", id)
+        .executeUpdate();
+    entityManager.clear();
   }
 
   private void expireLease(UUID id) {
@@ -313,8 +367,10 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
 
     @Bean
     SignalDigestScheduler signalDigestScheduler(
-        SignalDigestGenerationLedger ledger, SignalDigestExecutor executor) {
-      return new SignalDigestScheduler(ledger, executor);
+        SignalDigestGenerationLedger ledger,
+        SignalDigestExecutor executor,
+        LlmConfigStatus llmStatus) {
+      return new SignalDigestScheduler(ledger, executor, llmStatus);
     }
   }
 }

@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import works.momens.server.minsu.llm.LlmConfigStatus;
 
 @Slf4j
 @Component
@@ -13,10 +14,15 @@ class SignalDigestScheduler {
 
   private final SignalDigestGenerationLedger ledger;
   private final SignalDigestExecutor executor;
+  private final LlmConfigStatus llmStatus;
 
-  SignalDigestScheduler(SignalDigestGenerationLedger ledger, SignalDigestExecutor executor) {
+  SignalDigestScheduler(
+      SignalDigestGenerationLedger ledger,
+      SignalDigestExecutor executor,
+      LlmConfigStatus llmStatus) {
     this.ledger = ledger;
     this.executor = executor;
+    this.llmStatus = llmStatus;
   }
 
   @Scheduled(fixedDelayString = "1s")
@@ -29,6 +35,10 @@ class SignalDigestScheduler {
   }
 
   void runPass() {
+    if (!llmStatus.valid()) {
+      // LLM 설정 오류로 인해 기존에 접수된 생성 요청이 유실되지 않도록 설정이 복구될 때까지 생성 요청을 유지합니다.
+      return;
+    }
     int slots = executor.availableSlots();
     if (slots == 0) {
       return;
