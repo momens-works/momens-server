@@ -150,6 +150,18 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
     assertThat(summaryOf(input).isPresent()).isEqualTo(stored);
   }
 
+  @Test
+  @DisplayName("정상적으로 생성이 완료되지 않은 LLM 응답은 요약 문단으로 저장하지 않는다")
+  void doesNotStoreSummaryWhenFinishReasonIsNotStop() {
+    SignalDigestInput input = input(TODAY_FROM, TODAY_TO, "first");
+    llm.respondWithSummary("summary-1", "SAFETY");
+
+    generator.enroll(input);
+    scheduler.runPass();
+
+    assertThat(summaryOf(input)).isEmpty();
+  }
+
   static Stream<Arguments> summaryLengths() {
     return Stream.of(
         Arguments.of(" ", false),

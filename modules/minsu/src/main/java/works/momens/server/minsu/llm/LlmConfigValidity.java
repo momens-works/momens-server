@@ -20,7 +20,7 @@ public final class LlmConfigValidity {
         .register(meterRegistry);
 
     if (!valid) {
-      llmStatus.logInvalid();
+      llmStatus.logInvalid(useCase);
     }
   }
 
