@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 import works.momens.server.project.milestone.MilestoneDetail;
 import works.momens.server.project.milestone.MilestoneHealthStatus;
+import works.momens.server.project.milestone.MilestoneStatus;
 
 @Schema(description = "웹 마일스톤 응답")
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -17,7 +18,7 @@ public record WebMilestoneResponse(
     String name,
     String description,
     LocalDate targetDate,
-    String status,
+    @Schema(implementation = MilestoneStatus.class) String status,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> ownerUserIds,
     @Schema(implementation = MilestoneHealthStatus.class) String healthStatus,
     int progress,

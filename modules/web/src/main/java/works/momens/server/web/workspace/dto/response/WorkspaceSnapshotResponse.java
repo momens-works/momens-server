@@ -17,6 +17,7 @@ import works.momens.server.project.core.ProjectDetail;
 import works.momens.server.project.core.ProjectHealthStatus;
 import works.momens.server.project.milestone.MilestoneDetail;
 import works.momens.server.project.milestone.MilestoneHealthStatus;
+import works.momens.server.project.milestone.MilestoneStatus;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskSnapshot;
@@ -106,7 +107,7 @@ public record WorkspaceSnapshotResponse(
       String name,
       String description,
       LocalDate targetDate,
-      String status,
+      @Schema(implementation = MilestoneStatus.class) String status,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> ownerUserIds,
       @Schema(implementation = MilestoneHealthStatus.class) String healthStatus,
       int progress,

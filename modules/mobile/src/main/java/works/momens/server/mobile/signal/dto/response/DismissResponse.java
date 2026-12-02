@@ -9,7 +9,8 @@ public record DismissResponse(Signal signal) {
 
   @Schema(name = "DismissSignal")
   public record Signal(
-      UUID id, @Schema(description = "처리한 action", example = "dismiss") String action) {}
+      UUID id,
+      @Schema(description = "처리한 action", _const = "dismiss", example = "dismiss") String action) {}
 
   public static DismissResponse from(SignalActionResult result) {
     return new DismissResponse(new Signal(result.signalId(), result.actionType()));

@@ -500,6 +500,7 @@
       "ConvertToTaskSignal" : {
         "properties" : {
           "action" : {
+            "const" : "convert_to_task",
             "description" : "처리한 action. path의 하이픈 표기와 달리 underscore 표기입니다.",
             "example" : "convert_to_task",
             "type" : "string"
@@ -1097,6 +1098,7 @@
       "DismissSignal" : {
         "properties" : {
           "action" : {
+            "const" : "dismiss",
             "description" : "처리한 action",
             "example" : "dismiss",
             "type" : "string"
@@ -2343,6 +2345,12 @@
             "type" : "string"
           },
           "status" : {
+            "enum" : [
+              "planned",
+              "active",
+              "completed",
+              "missed"
+            ],
             "type" : "string"
           },
           "summary" : {
@@ -2653,6 +2661,13 @@
             "type" : "string"
           },
           "status" : {
+            "enum" : [
+              "PENDING",
+              "ACTIVE",
+              "DISABLED",
+              "ERROR",
+              "REVOKED"
+            ],
             "type" : "string"
           },
           "updated_at" : {
@@ -2725,6 +2740,13 @@
             "type" : "string"
           },
           "status" : {
+            "enum" : [
+              "PENDING",
+              "ACTIVE",
+              "DISABLED",
+              "ERROR",
+              "REVOKED"
+            ],
             "type" : "string"
           },
           "updated_at" : {
@@ -3742,6 +3764,12 @@
             "type" : "string"
           },
           "status" : {
+            "enum" : [
+              "planned",
+              "active",
+              "completed",
+              "missed"
+            ],
             "type" : "string"
           },
           "summary" : {
