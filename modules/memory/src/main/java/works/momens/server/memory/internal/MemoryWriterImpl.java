@@ -17,6 +17,8 @@ import works.momens.server.context.EntityRelationWriter;
 import works.momens.server.context.EntityType;
 import works.momens.server.context.RelationType;
 import works.momens.server.memory.ConfirmedMemoryDetail;
+import works.momens.server.memory.ConfirmedMemoryStatus;
+import works.momens.server.memory.MemoryCandidateStatus;
 import works.momens.server.memory.MemoryErrorCode;
 import works.momens.server.memory.MemoryWriter;
 import works.momens.server.outbox.OutboxAppender;
@@ -35,9 +37,6 @@ import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 @RequiredArgsConstructor
 class MemoryWriterImpl implements MemoryWriter {
 
-  private static final String STATUS_PROPOSED = "PROPOSED";
-  private static final String STATUS_ACTIVE = "ACTIVE";
-  private static final String STATUS_ARCHIVED = "ARCHIVED";
   private static final String ACTION_CONFIRM = "CONFIRM";
   private static final String ACTION_EDIT_AND_CONFIRM = "EDIT_AND_CONFIRM";
   private static final String ACTION_REJECT = "REJECT";
@@ -81,7 +80,7 @@ class MemoryWriterImpl implements MemoryWriter {
     String editedSummary = edits == null ? null : emptyToNull(edits.summary());
     String editedBody = edits == null ? null : emptyToNull(edits.body());
 
-    markCandidateReviewed(candidateId, "CONFIRMED", userId, null, now);
+    markCandidateReviewed(candidateId, MemoryCandidateStatus.CONFIRMED, userId, null, now);
     // metadata는 담지 않습니다. 후보 metadata는 워커가 남긴 추출 정보라 확정 메모리로 새어 나가면 안 됩니다.
     entityManager
         .createNativeQuery(
@@ -94,7 +93,7 @@ class MemoryWriterImpl implements MemoryWriter {
                    COALESCE(CAST(:title AS TEXT), title),
                    COALESCE(CAST(:summary AS TEXT), summary),
                    COALESCE(CAST(:body AS TEXT), body),
-                   'ACTIVE', source_ref_ids, related_entity_ids, id,
+                   :status, source_ref_ids, related_entity_ids, id,
                    :userId, :now, :now, :now
             FROM memory_candidates WHERE id = :candidateId
             """)
@@ -103,6 +102,7 @@ class MemoryWriterImpl implements MemoryWriter {
         .setParameter("title", editedTitle)
         .setParameter("summary", editedSummary)
         .setParameter("body", editedBody)
+        .setParameter("status", ConfirmedMemoryStatus.ACTIVE.name())
         .setParameter("userId", userId)
         .setParameter("now", now)
         .setParameter("candidateId", candidateId)
@@ -136,7 +136,8 @@ class MemoryWriterImpl implements MemoryWriter {
     lockProposedCandidate(candidateId);
 
     String rejectionReason = emptyToNull(reason);
-    markCandidateReviewed(candidateId, "REJECTED", userId, rejectionReason, Instant.now());
+    markCandidateReviewed(
+        candidateId, MemoryCandidateStatus.REJECTED, userId, rejectionReason, Instant.now());
     insertReviewAction(
         workspaceId, candidateId, ACTION_REJECT, userId, null, null, null, rejectionReason, null);
   }
@@ -153,7 +154,7 @@ class MemoryWriterImpl implements MemoryWriter {
     lockProposedCandidate(candidateId);
     lockMemory(targetMemoryId);
 
-    markCandidateReviewed(candidateId, "MERGED", userId, null, Instant.now());
+    markCandidateReviewed(candidateId, MemoryCandidateStatus.MERGED, userId, null, Instant.now());
     insertReviewAction(
         candidateWorkspaceId,
         candidateId,
@@ -172,7 +173,7 @@ class MemoryWriterImpl implements MemoryWriter {
     UUID workspaceId = requireCandidateMembership(candidateId, userId);
     lockProposedCandidate(candidateId);
 
-    markCandidateReviewed(candidateId, "EXPIRED", userId, null, Instant.now());
+    markCandidateReviewed(candidateId, MemoryCandidateStatus.EXPIRED, userId, null, Instant.now());
     insertReviewAction(
         workspaceId, candidateId, ACTION_EXPIRE, userId, null, null, null, null, null);
   }
@@ -199,22 +200,23 @@ class MemoryWriterImpl implements MemoryWriter {
             RelationType.RESOLVES,
             EntityType.MEMORY,
             resolvedMemoryId);
-    if (!STATUS_ACTIVE.equals(statuses.get(resolvedMemoryId))) {
+    if (!ConfirmedMemoryStatus.ACTIVE.name().equals(statuses.get(resolvedMemoryId))) {
       // 같은 요청의 재시도는 이미 반영된 결과이므로 성공으로 응답하고 이벤트를 다시 발행하지 않습니다.
-      if (STATUS_ARCHIVED.equals(statuses.get(resolvedMemoryId))
+      if (ConfirmedMemoryStatus.ARCHIVED.name().equals(statuses.get(resolvedMemoryId))
           && relationReader.isLinked(relation)) {
         return;
       }
       throw new BusinessException(MemoryErrorCode.MEMORY_INVALID_STATE);
     }
-    if (!STATUS_ACTIVE.equals(statuses.get(resolvingMemoryId))) {
+    if (!ConfirmedMemoryStatus.ACTIVE.name().equals(statuses.get(resolvingMemoryId))) {
       throw new BusinessException(MemoryErrorCode.MEMORY_INVALID_STATE);
     }
 
     relationWriter.link(relation);
     entityManager
         .createNativeQuery(
-            "UPDATE confirmed_memories SET status = 'ARCHIVED', updated_at = :now WHERE id = :id")
+            "UPDATE confirmed_memories SET status = :status, updated_at = :now WHERE id = :id")
+        .setParameter("status", ConfirmedMemoryStatus.ARCHIVED.name())
         .setParameter("now", Instant.now())
         .setParameter("id", resolvedMemoryId)
         .executeUpdate();
@@ -267,7 +269,7 @@ class MemoryWriterImpl implements MemoryWriter {
     if (rows.isEmpty()) {
       throw new BusinessException(MemoryErrorCode.MEMORY_CANDIDATE_NOT_FOUND);
     }
-    if (!STATUS_PROPOSED.equals(rows.getFirst())) {
+    if (!MemoryCandidateStatus.PROPOSED.name().equals(rows.getFirst())) {
       throw new BusinessException(MemoryErrorCode.MEMORY_INVALID_STATE);
     }
   }
@@ -310,7 +312,11 @@ class MemoryWriterImpl implements MemoryWriter {
 
   /** {@code rejection_reason}은 reject가 아닌 액션에서도 함께 갱신되며 그때는 {@code NULL}입니다. */
   private void markCandidateReviewed(
-      UUID candidateId, String status, UUID reviewerId, String rejectionReason, Instant now) {
+      UUID candidateId,
+      MemoryCandidateStatus status,
+      UUID reviewerId,
+      String rejectionReason,
+      Instant now) {
     entityManager
         .createNativeQuery(
             """
@@ -319,7 +325,7 @@ class MemoryWriterImpl implements MemoryWriter {
                 rejection_reason = :reason, updated_at = :now
             WHERE id = :id
             """)
-        .setParameter("status", status)
+        .setParameter("status", status.name())
         .setParameter("now", now)
         .setParameter("reviewerId", reviewerId)
         .setParameter("reason", rejectionReason)
