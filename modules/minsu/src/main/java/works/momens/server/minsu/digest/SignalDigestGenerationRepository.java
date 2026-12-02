@@ -13,6 +13,16 @@ import org.springframework.data.repository.query.Param;
 
 interface SignalDigestGenerationRepository extends JpaRepository<SignalDigestGeneration, UUID> {
 
+  String LOCK_EXPIRED_PROCESSING_SQL =
+      "SELECT * FROM minsu_signal_digest_generations "
+          + "WHERE status = 'processing' AND lease_expires_at <= NOW() "
+          + "ORDER BY lease_expires_at ASC LIMIT :limit FOR UPDATE SKIP LOCKED";
+
+  String LOCK_DUE_PENDING_SQL =
+      "SELECT * FROM minsu_signal_digest_generations "
+          + "WHERE status = 'pending' AND next_attempt_at <= NOW() "
+          + "ORDER BY next_attempt_at ASC LIMIT :limit FOR UPDATE SKIP LOCKED";
+
   @Query(value = "SELECT NOW()", nativeQuery = true)
   Instant currentDatabaseTime();
 
@@ -65,20 +75,10 @@ interface SignalDigestGenerationRepository extends JpaRepository<SignalDigestGen
       @Param("coveredFrom") Instant coveredFrom,
       @Param("coveredTo") Instant coveredTo);
 
-  @Query(
-      value =
-          "SELECT * FROM minsu_signal_digest_generations "
-              + "WHERE status = 'processing' AND lease_expires_at <= NOW() "
-              + "ORDER BY lease_expires_at ASC LIMIT :limit FOR UPDATE SKIP LOCKED",
-      nativeQuery = true)
+  @Query(value = LOCK_EXPIRED_PROCESSING_SQL, nativeQuery = true)
   List<SignalDigestGeneration> lockExpiredProcessing(@Param("limit") int limit);
 
-  @Query(
-      value =
-          "SELECT * FROM minsu_signal_digest_generations "
-              + "WHERE status = 'pending' AND next_attempt_at <= NOW() "
-              + "ORDER BY next_attempt_at ASC LIMIT :limit FOR UPDATE SKIP LOCKED",
-      nativeQuery = true)
+  @Query(value = LOCK_DUE_PENDING_SQL, nativeQuery = true)
   List<SignalDigestGeneration> lockDuePending(@Param("limit") int limit);
 
   @Query(

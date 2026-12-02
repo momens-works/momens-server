@@ -11,10 +11,10 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "momens.minsu.signal-digest.enabled", havingValue = "true")
 class SignalDigestScheduler {
 
-  private final SignalDigestLedger ledger;
+  private final SignalDigestGenerationLedger ledger;
   private final SignalDigestExecutor executor;
 
-  SignalDigestScheduler(SignalDigestLedger ledger, SignalDigestExecutor executor) {
+  SignalDigestScheduler(SignalDigestGenerationLedger ledger, SignalDigestExecutor executor) {
     this.ledger = ledger;
     this.executor = executor;
   }
@@ -33,13 +33,13 @@ class SignalDigestScheduler {
     if (slots == 0) {
       return;
     }
-    List<SignalDigestLedger.ClaimedDigest> claims = ledger.claimDue(slots);
+    List<SignalDigestGenerationLedger.ClaimedGeneration> claims = ledger.claimDue(slots);
     if (claims.isEmpty()) {
       return;
     }
     List<SignalDigestAttempt.Result> results =
         executor.executeAll(
-            claims.stream().map(SignalDigestLedger.ClaimedDigest::signals).toList());
+            claims.stream().map(SignalDigestGenerationLedger.ClaimedGeneration::signals).toList());
     for (int i = 0; i < claims.size(); i++) {
       ledger.record(claims.get(i), results.get(i));
     }

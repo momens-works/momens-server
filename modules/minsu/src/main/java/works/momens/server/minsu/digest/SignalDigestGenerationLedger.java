@@ -13,14 +13,14 @@ import works.momens.server.minsu.llm.MinsuJson;
 
 @Slf4j
 @Component
-class SignalDigestLedger {
+class SignalDigestGenerationLedger {
 
   private final SignalDigestGenerationRepository repository;
   private final MinsuSignalDigestProperties properties;
   private final MinsuJson json;
   private final SignalDigestObservability observability;
 
-  SignalDigestLedger(
+  SignalDigestGenerationLedger(
       SignalDigestGenerationRepository repository,
       MinsuSignalDigestProperties properties,
       MinsuJson json,
@@ -32,7 +32,7 @@ class SignalDigestLedger {
   }
 
   @Transactional
-  List<ClaimedDigest> claimDue(int limit) {
+  List<ClaimedGeneration> claimDue(int limit) {
     List<SignalDigestGeneration> due = new ArrayList<>(repository.lockExpiredProcessing(limit));
     if (due.size() < limit) {
       due.addAll(repository.lockDuePending(limit - due.size()));
@@ -43,7 +43,7 @@ class SignalDigestLedger {
     MinsuSignalDigestProperties.Execution execution = properties.execution();
     Instant now = repository.currentDatabaseTime();
     Instant leaseExpiresAt = now.plus(execution.lease());
-    List<ClaimedDigest> claimed = new ArrayList<>();
+    List<ClaimedGeneration> claimed = new ArrayList<>();
     for (SignalDigestGeneration digest : due) {
       // 브리프에서는 당일의 요약 문단만 조회하므로, 요약 대상 시간 범위가 종료된 행은 LLM을 호출하지 않고 종료 처리합니다.
       if (digest.isPastDeadline(now)) {
@@ -60,13 +60,13 @@ class SignalDigestLedger {
       }
       UUID claimToken = UUID.randomUUID();
       digest.claim(claimToken, leaseExpiresAt);
-      claimed.add(new ClaimedDigest(digest.getId(), claimToken, signalsOf(digest)));
+      claimed.add(new ClaimedGeneration(digest.getId(), claimToken, signalsOf(digest)));
     }
     return claimed;
   }
 
   @Transactional
-  void record(ClaimedDigest claim, SignalDigestAttempt.Result result) {
+  void record(ClaimedGeneration claim, SignalDigestAttempt.Result result) {
     SignalDigestGeneration digest = repository.lockById(claim.id()).orElseThrow();
     if (!digest.isClaimedBy(claim.claimToken())) {
       log.warn("만료된 claim의 요약 문단 생성 결과를 무시합니다. id={}", claim.id());
@@ -120,5 +120,5 @@ class SignalDigestLedger {
         .orElseGet(List::of);
   }
 
-  record ClaimedDigest(UUID id, UUID claimToken, List<SignalDigestInput.Signal> signals) {}
+  record ClaimedGeneration(UUID id, UUID claimToken, List<SignalDigestInput.Signal> signals) {}
 }

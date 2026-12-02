@@ -39,9 +39,9 @@ import works.momens.server.minsu.llm.ModelSelectionPolicy;
 @Import({
   JpaAuditingConfig.class,
   MinsuLlmTestFixture.Config.class,
-  SignalDigestLedgerIntegrationTest.Config.class
+  SignalDigestGenerationLedgerIntegrationTest.Config.class
 })
-class SignalDigestLedgerIntegrationTest extends AbstractPostgresIntegrationTest {
+class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegrationTest {
 
   private static final Instant TODAY_FROM = Instant.parse("2999-11-28T21:00:00Z");
   private static final Instant TODAY_TO = Instant.parse("2999-11-29T21:00:00Z");
@@ -50,14 +50,14 @@ class SignalDigestLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
 
   @Autowired private DefaultSignalDigestGenerator generator;
   @Autowired private DefaultSignalDigestReader reader;
-  @Autowired private SignalDigestLedger ledger;
+  @Autowired private SignalDigestGenerationLedger ledger;
   @Autowired private SignalDigestScheduler scheduler;
   @Autowired private SignalDigestGenerationRepository repository;
   @Autowired private MinsuLlmTestFixture llm;
   @Autowired private EntityManager entityManager;
 
   @Test
-  @DisplayName("생성한 요약 문단을 요약 대상 시간 범위로 조회할 수 있다")
+  @DisplayName("요약 대상 시간 범위와 워크스페이스가 모두 일치하는 경우에만 요약 문단을 조회할 수 있다")
   void storesGeneratedSummaryForTheCoveredRange() {
     SignalDigestInput input = input(TODAY_FROM, TODAY_TO, "first");
     llm.respondWithSummary("summary-1");
@@ -66,6 +66,10 @@ class SignalDigestLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
     scheduler.runPass();
 
     assertThat(summaryOf(input)).contains("summary-1");
+    assertThat(
+            reader.findByCoveredRange(
+                UUID.randomUUID(), input.projectId(), input.coveredFrom(), input.coveredTo()))
+        .isEmpty();
   }
 
   @Test
@@ -88,7 +92,7 @@ class SignalDigestLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
   void regeneratesWhenSignalArrivesDuringGeneration() {
     SignalDigestInput first = input(TODAY_FROM, TODAY_TO, "first");
     generator.enroll(first);
-    SignalDigestLedger.ClaimedDigest claim = ledger.claimDue(1).get(0);
+    SignalDigestGenerationLedger.ClaimedGeneration claim = ledger.claimDue(1).get(0);
 
     generator.enroll(sameRange(first, "second"));
     ledger.record(
@@ -104,9 +108,9 @@ class SignalDigestLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
   void discardsResultOfReclaimedAttempt() {
     SignalDigestInput input = input(TODAY_FROM, TODAY_TO, "first");
     generator.enroll(input);
-    SignalDigestLedger.ClaimedDigest expired = ledger.claimDue(1).get(0);
+    SignalDigestGenerationLedger.ClaimedGeneration expired = ledger.claimDue(1).get(0);
     expireLease(expired.id());
-    SignalDigestLedger.ClaimedDigest current = ledger.claimDue(1).get(0);
+    SignalDigestGenerationLedger.ClaimedGeneration current = ledger.claimDue(1).get(0);
 
     ledger.record(expired, new SignalDigestAttempt.Result("stale", SignalDigestOutcome.GENERATED));
     ledger.record(current, new SignalDigestAttempt.Result("fresh", SignalDigestOutcome.GENERATED));
@@ -149,6 +153,29 @@ class SignalDigestLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
         Arguments.of(" ", false),
         Arguments.of("a".repeat(SignalDigestPrompt.SUMMARY_MAX_LENGTH), true),
         Arguments.of("a".repeat(SignalDigestPrompt.SUMMARY_MAX_LENGTH + 1), false));
+  }
+
+  @ParameterizedTest
+  @MethodSource("claimQueries")
+  @DisplayName("생성 대상 조회 시 부분 인덱스를 사용할 수 있다")
+  void claimIndexIsUsableForClaimPredicate(String sql, String index) {
+    entityManager.createNativeQuery("SET LOCAL enable_seqscan = off").executeUpdate();
+
+    @SuppressWarnings("unchecked")
+    List<String> plan =
+        entityManager.createNativeQuery("EXPLAIN " + sql).setParameter("limit", 10).getResultList();
+
+    assertThat(String.join("\n", plan)).contains(index);
+  }
+
+  private static Stream<Arguments> claimQueries() {
+    return Stream.of(
+        Arguments.of(
+            SignalDigestGenerationRepository.LOCK_DUE_PENDING_SQL,
+            "idx_minsu_signal_digest_generations_pending_next_attempt"),
+        Arguments.of(
+            SignalDigestGenerationRepository.LOCK_EXPIRED_PROCESSING_SQL,
+            "idx_minsu_signal_digest_generations_expired_lease"));
   }
 
   private Optional<String> summaryOf(SignalDigestInput input) {
@@ -260,12 +287,12 @@ class SignalDigestLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
     }
 
     @Bean
-    SignalDigestLedger signalDigestLedger(
+    SignalDigestGenerationLedger signalDigestGenerationLedger(
         SignalDigestGenerationRepository repository,
         MinsuSignalDigestProperties properties,
         MinsuJson json,
         SignalDigestObservability observability) {
-      return new SignalDigestLedger(repository, properties, json, observability);
+      return new SignalDigestGenerationLedger(repository, properties, json, observability);
     }
 
     @Bean
@@ -284,7 +311,7 @@ class SignalDigestLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
 
     @Bean
     SignalDigestScheduler signalDigestScheduler(
-        SignalDigestLedger ledger, SignalDigestExecutor executor) {
+        SignalDigestGenerationLedger ledger, SignalDigestExecutor executor) {
       return new SignalDigestScheduler(ledger, executor);
     }
   }
