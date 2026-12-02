@@ -26,6 +26,7 @@ public record ConvertToTaskResponse(Task task, Signal signal) {
       UUID id,
       @Schema(
               description = "처리한 action. path의 하이픈 표기와 달리 underscore 표기입니다.",
+              _const = "convert_to_task",
               example = "convert_to_task")
           String action) {}
 

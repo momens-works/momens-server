@@ -1,10 +1,12 @@
 package works.momens.server.source.presentation.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import works.momens.server.source.SourceConnectionDetail;
+import works.momens.server.source.SourceConnectionStatus;
 
 /**
  * 승인 완료 후 이동할 URL이 설정되지 않은 경우 반환하는 source 연결 정보입니다.
@@ -17,7 +19,7 @@ public record SourceOAuthCallbackResponse(
     UUID id,
     UUID workspaceId,
     String sourceType,
-    String status,
+    @Schema(implementation = SourceConnectionStatus.class) String status,
     String externalWorkspaceId,
     String externalWorkspaceName,
     UUID connectedByUserId,
