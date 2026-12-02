@@ -88,7 +88,7 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
   }
 
   @Test
-  @DisplayName("요약 문단 생성 중 새로운 시그널이 접수되면 최신 입력으로 한 번 더 생성한다")
+  @DisplayName("요약 문단 생성 중 새로운 시그널이 접수되면 진행 중인 생성 작업의 결과를 저장한 뒤 최신 입력으로 다시 생성한다")
   void regeneratesWhenSignalArrivesDuringGeneration() {
     SignalDigestInput first = input(TODAY_FROM, TODAY_TO, "first");
     generator.enroll(first);
@@ -96,6 +96,7 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
 
     generator.enroll(sameRange(first, "second"));
     ledger.record(claim, new SignalDigestAttempt.Result("summary-1", GenerationOutcome.GENERATED));
+    assertThat(summaryOf(first)).contains("summary-1");
     llm.respondWithSummary("summary-2");
     scheduler.runPass();
 
@@ -112,6 +113,7 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
     SignalDigestGenerationLedger.ClaimedGeneration current = ledger.claimDue(1).get(0);
 
     ledger.record(expired, new SignalDigestAttempt.Result("stale", GenerationOutcome.GENERATED));
+    assertThat(summaryOf(input)).isEmpty();
     ledger.record(current, new SignalDigestAttempt.Result("fresh", GenerationOutcome.GENERATED));
 
     assertThat(summaryOf(input)).contains("fresh");
