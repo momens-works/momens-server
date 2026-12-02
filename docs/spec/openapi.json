@@ -458,6 +458,12 @@
             "type" : "array"
           },
           "status" : {
+            "enum" : [
+              "ACTIVE",
+              "INVALIDATED",
+              "ARCHIVED",
+              "DELETED"
+            ],
             "type" : "string"
           },
           "summary" : {
@@ -1663,6 +1669,12 @@
           },
           "status" : {
             "description" : "상태",
+            "enum" : [
+              "ACTIVE",
+              "INVALIDATED",
+              "ARCHIVED",
+              "DELETED"
+            ],
             "type" : "string"
           },
           "summary" : {
@@ -2190,6 +2202,13 @@
             "type" : "array"
           },
           "status" : {
+            "enum" : [
+              "PROPOSED",
+              "CONFIRMED",
+              "REJECTED",
+              "MERGED",
+              "EXPIRED"
+            ],
             "type" : "string"
           },
           "summary" : {
@@ -2270,6 +2289,12 @@
             "type" : "array"
           },
           "status" : {
+            "enum" : [
+              "ACTIVE",
+              "INVALIDATED",
+              "ARCHIVED",
+              "DELETED"
+            ],
             "type" : "string"
           },
           "summary" : {
@@ -2412,6 +2437,10 @@
             "type" : "array"
           },
           "status" : {
+            "enum" : [
+              "active",
+              "archived"
+            ],
             "type" : "string"
           },
           "summary" : {
@@ -3814,6 +3843,10 @@
             "type" : "array"
           },
           "status" : {
+            "enum" : [
+              "active",
+              "archived"
+            ],
             "type" : "string"
           },
           "summary" : {

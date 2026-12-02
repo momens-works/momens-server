@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import works.momens.server.memory.ConfirmedMemoryDetail;
+import works.momens.server.memory.ConfirmedMemoryStatus;
 
 /**
  * 확정 메모리 한 건의 웹 응답입니다.
@@ -27,7 +28,7 @@ public record ConfirmedMemoryResponse(
     String title,
     String summary,
     String body,
-    String status,
+    @Schema(implementation = ConfirmedMemoryStatus.class) String status,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> sourceRefIds,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> relatedEntityIds,
     UUID createdFromCandidateId,

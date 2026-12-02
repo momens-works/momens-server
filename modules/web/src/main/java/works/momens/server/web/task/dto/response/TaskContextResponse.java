@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import works.momens.server.memory.ConfirmedMemoryDetail;
+import works.momens.server.memory.ConfirmedMemoryStatus;
 import works.momens.server.source.LegacySourceRefDetail;
 
 @Schema(description = "작업에 연결된 메모리와 소스(source ref)")
@@ -31,7 +32,7 @@ public record TaskContextResponse(
       @Schema(description = "제목", example = "결정") String title,
       @Schema(description = "요약", nullable = true) String summary,
       @Schema(description = "본문", nullable = true) String body,
-      @Schema(description = "상태") String status,
+      @Schema(description = "상태", implementation = ConfirmedMemoryStatus.class) String status,
       Instant createdAt,
       Instant updatedAt) {
     static MemoryResponse from(ConfirmedMemoryDetail memory) {
