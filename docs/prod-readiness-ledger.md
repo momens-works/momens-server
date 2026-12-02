@@ -291,5 +291,6 @@ producer를 활성화하면 건너뛴 이벤트가 나중에 자동 재소비되
 ### 시그널 요약 문단 생성
 
 - `momens.minsu.signal-digest.enabled` 설정으로 생성 요청 접수와 생성 실행을 함께 제어합니다. 기능이 비활성화된 기간에 생성된 시그널도 활성화 이후 같은 일자의 새로운 시그널이 접수되면 요약 문단에 반영됩니다.
-- LLM 배포 설정이 유효하지 않으면 생성 작업은 `invalid_config`로 종료됩니다. 설정의 유효성은 `momens.minsu.llm.config.valid` 지표의 `use.case=signal_digest` 시계열을 통해 확인할 수 있습니다.
-- 실행 설정의 유효성 조건을 충족하지 않으면 애플리케이션 기동에 실패합니다. 세부 설정은 [MinsuSignalDigestProperties](../modules/minsu/src/main/java/works/momens/server/minsu/digest/MinsuSignalDigestProperties.java)와 [application.yml](../app/src/main/resources/application.yml)을 참고합니다. 현재 설정값은 task draft 비동기 생성과 동일한 잠정값이며, 운영 환경의 생성 지표를 바탕으로 적정성을 검토합니다.
+- LLM 배포 설정 오류로 인해 기존에 접수된 생성 요청이 유실되지 않도록 설정이 복구될 때까지 생성 요청을 유지합니다. 설정의 유효성은 `momens.minsu.llm.config.valid` 지표의 `use.case=signal_digest` 시계열을 통해 확인할 수 있습니다.
+- 실행 설정의 유효성 조건을 충족하지 않으면 애플리케이션 기동에 실패합니다. 실행 설정의 기본값은 [MinsuSignalDigestProperties](../modules/minsu/src/main/java/works/momens/server/minsu/digest/MinsuSignalDigestProperties.java)에 정의되어 있습니다. 현재는 task draft 비동기 생성과 동일한 잠정값을 사용하며, 운영 환경의 생성 지표를 바탕으로 적정성을 검토합니다.
+- prod 환경에서 요약 문단 생성 기능을 활성화하기 전에 [활성화와 rollback](#활성화와-rollback)에 명시된 모델 lifecycle 확인과 데이터 레지던시 정책 결정을 완료해야 합니다. 현재는 task draft와 동일한 모델 및 location을 사용하므로 동일한 활성화 전제 조건을 적용합니다.
