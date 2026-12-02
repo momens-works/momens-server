@@ -9,12 +9,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import works.momens.server.memory.ConfirmedMemoryDetail;
+import works.momens.server.memory.ConfirmedMemoryStatus;
 import works.momens.server.memory.MemoryCandidateDetail;
+import works.momens.server.memory.MemoryCandidateStatus;
 import works.momens.server.project.blocker.BlockedEntityType;
 import works.momens.server.project.blocker.BlockerDetail;
 import works.momens.server.project.blocker.BlockerStatus;
 import works.momens.server.project.core.ProjectDetail;
 import works.momens.server.project.core.ProjectHealthStatus;
+import works.momens.server.project.core.ProjectStatus;
 import works.momens.server.project.milestone.MilestoneDetail;
 import works.momens.server.project.milestone.MilestoneHealthStatus;
 import works.momens.server.project.task.TaskPriority;
@@ -65,7 +68,7 @@ public record WorkspaceSnapshotResponse(
       String label,
       String name,
       String description,
-      String status,
+      @Schema(implementation = ProjectStatus.class) String status,
       UUID ownerId,
       List<UUID> ownerUserIds,
       LocalDate targetDate,
@@ -205,7 +208,7 @@ public record WorkspaceSnapshotResponse(
       String body,
       Double confidence,
       Double importance,
-      String status,
+      @Schema(implementation = MemoryCandidateStatus.class) String status,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> sourceRefIds,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> relatedEntityIds,
       String proposedBy,
@@ -250,7 +253,7 @@ public record WorkspaceSnapshotResponse(
       String title,
       String summary,
       String body,
-      String status,
+      @Schema(implementation = ConfirmedMemoryStatus.class) String status,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> sourceRefIds,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> relatedEntityIds,
       UUID createdFromCandidateId,
