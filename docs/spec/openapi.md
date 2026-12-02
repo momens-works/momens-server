@@ -166,6 +166,8 @@ Request/response DTO는 `record`를 기본으로 하고 `@Schema`로 문서화�
 응답의 문자열 필드가 CHECK 제약과 연결된 도메인 enum의 값을 그대로 반환하면 `@Schema(implementation = <도메인 enum>.class)`를,
 목록 필드에는 `@ArraySchema(schema = @Schema(implementation = ...))`를 지정해 스키마에 enum을 생성합니다.
 `allowableValues`로 값 목록을 직접 쓰지 않습니다.
+엔드포인트마다 응답 값이 하나로 고정된 필드는 도메인 enum 전체 대신 `@Schema(_const = "...")`로 그 값을 선언합니다.
+const 값은 CHECK 제약과 연결된 저장 값 중 하나여야 합니다.
 
 요청과 응답의 모든 스키마 속성은 다음을 따릅니다.
 
