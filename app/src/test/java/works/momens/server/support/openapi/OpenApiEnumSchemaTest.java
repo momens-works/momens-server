@@ -127,7 +127,8 @@ class OpenApiEnumSchemaTest {
     }
 
     private boolean mentions(String value) {
-      return Pattern.compile("(?<![A-Za-z0-9_:-])" + Pattern.quote(value) + "(?![A-Za-z0-9_:-])")
+      return Pattern.compile(
+              "(?<![A-Za-z0-9_:-])" + Pattern.quote(value) + "(?![A-Za-z0-9_-]|:\\S)")
           .matcher(description)
           .find();
     }
