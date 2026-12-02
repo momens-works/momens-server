@@ -7,10 +7,13 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import works.momens.server.mcp.grant.McpScope;
+import works.momens.server.memory.ConfirmedMemoryStatus;
+import works.momens.server.memory.MemoryCandidateStatus;
 import works.momens.server.notification.PushInstallationPlatform;
 import works.momens.server.project.blocker.BlockedEntityType;
 import works.momens.server.project.blocker.BlockerStatus;
 import works.momens.server.project.core.ProjectHealthStatus;
+import works.momens.server.project.core.ProjectStatus;
 import works.momens.server.project.decision.DecisionReversibility;
 import works.momens.server.project.milestone.MilestoneHealthStatus;
 import works.momens.server.project.task.TaskOrigin;
@@ -147,6 +150,21 @@ public final class CheckConstraintEnumLinks {
               storedValues(ProjectHealthStatus.values(), ProjectHealthStatus::value),
               IntendedDifference.NONE),
           new EnumLink(
+              "projects",
+              "status",
+              storedValues(ProjectStatus.values(), ProjectStatus::value),
+              IntendedDifference.NONE),
+          new EnumLink(
+              "confirmed_memories",
+              "status",
+              storedValues(ConfirmedMemoryStatus.values(), ConfirmedMemoryStatus::name),
+              IntendedDifference.NONE),
+          new EnumLink(
+              "memory_candidates",
+              "status",
+              storedValues(MemoryCandidateStatus.values(), MemoryCandidateStatus::name),
+              IntendedDifference.NONE),
+          new EnumLink(
               "signal_actions",
               "action_type",
               internalEnumValues("works.momens.server.signal.action.SignalActionType", "value"),
@@ -201,17 +219,7 @@ public final class CheckConstraintEnumLinks {
   static final List<ColumnWithoutEnum> COLUMNS_WITHOUT_ENUM =
       List.of(
           new ColumnWithoutEnum(
-              "confirmed_memories",
-              "status",
-              "MemoryWriterImpl이 저장하는 값만 상수로 선언하며 값 집합 전체를 나타내는 enum은 없습니다"),
-          new ColumnWithoutEnum(
-              "memory_candidates",
-              "status",
-              "MemoryWriterImpl이 저장하는 값만 상수로 선언하며 값 집합 전체를 나타내는 enum은 없습니다"),
-          new ColumnWithoutEnum(
               "outbox_events", "issued_by", "이 서버는 api-server만 저장하며 worker는 momens-worker가 저장합니다"),
-          new ColumnWithoutEnum(
-              "projects", "status", "마이그레이션 기본값인 active만 사용하며 코드에는 값 집합을 나타내는 enum이 없습니다"),
           new ColumnWithoutEnum(
               "user_identities", "provider", "허용 값이 하나이므로 UserService.PROVIDER_GOOGLE 상수로만 관리합니다"));
 
