@@ -15,6 +15,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import works.momens.server.common.persistence.BaseEntity;
+import works.momens.server.source.SourceConnectionStatus;
 
 /**
  * {@code captures_read_count}와 {@code candidates_extracted_count}는 worker가 갱신하므로 이 엔티티에서는 조회만 합니다.

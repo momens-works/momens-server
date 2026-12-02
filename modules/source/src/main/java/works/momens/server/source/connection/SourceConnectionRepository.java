@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import works.momens.server.source.SourceConnectionStatus;
 
 /**
  * {@code source_connections} 테이블의 조회와 저장을 담당합니다.

@@ -13,13 +13,14 @@ import works.momens.server.project.blocker.BlockerStatus;
 import works.momens.server.project.core.ProjectHealthStatus;
 import works.momens.server.project.decision.DecisionReversibility;
 import works.momens.server.project.milestone.MilestoneHealthStatus;
+import works.momens.server.project.milestone.MilestoneStatus;
 import works.momens.server.project.task.TaskOrigin;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.taskupdate.TaskUpdateKind;
 import works.momens.server.signal.SignalType;
-import works.momens.server.source.connection.SourceConnectionStatus;
+import works.momens.server.source.SourceConnectionStatus;
 import works.momens.server.workspace.invitation.InvitationStatus;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.WorkspaceRole;
@@ -138,8 +139,7 @@ public final class CheckConstraintEnumLinks {
           new EnumLink(
               "milestones",
               "status",
-              internalEnumValues(
-                  "works.momens.server.project.milestone.internal.MilestoneStatus", "value"),
+              storedValues(MilestoneStatus.values(), MilestoneStatus::value),
               IntendedDifference.NONE),
           new EnumLink(
               "projects",

@@ -20,10 +20,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.source.ConfigureFigmaCommand;
 import works.momens.server.source.SourceConnectionDetail;
+import works.momens.server.source.SourceConnectionStatus;
 import works.momens.server.source.SourceErrorCode;
 import works.momens.server.source.connection.SourceConnection;
 import works.momens.server.source.connection.SourceConnectionRepository;
-import works.momens.server.source.connection.SourceConnectionStatus;
 import works.momens.server.source.connection.SourceCredential;
 import works.momens.server.source.connection.SourceCredentialRepository;
 

@@ -1,4 +1,4 @@
-package works.momens.server.source.connection;
+package works.momens.server.source;
 
 public enum SourceConnectionStatus {
   PENDING,

@@ -13,6 +13,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import works.momens.server.common.persistence.BaseEntity;
 import works.momens.server.project.milestone.MilestoneHealthStatus;
+import works.momens.server.project.milestone.MilestoneStatus;
 
 /** 워크스페이스는 소속 프로젝트에서 확인합니다. 프로젝트와 달리 진행률은 저장값을 사용합니다(ADR-0013). */
 @Getter
