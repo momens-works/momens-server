@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import works.momens.server.common.persistence.BaseEntity;
+import works.momens.server.memory.ConfirmedMemoryStatus;
 
 /**
  * 조회는 DTO projection, 후보 검토·해결은 네이티브 SQL, 새 행 생성은 엔티티를 사용합니다.
@@ -25,8 +26,6 @@ import works.momens.server.common.persistence.BaseEntity;
 @Table(name = "confirmed_memories")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 class ConfirmedMemory extends BaseEntity {
-
-  private static final String STATUS_ACTIVE = "ACTIVE";
 
   @Column(name = "workspace_id", nullable = false, columnDefinition = "uuid")
   private UUID workspaceId;
@@ -102,7 +101,7 @@ class ConfirmedMemory extends BaseEntity {
     this.memoryType = memoryType;
     this.title = title;
     this.body = body;
-    this.status = STATUS_ACTIVE;
+    this.status = ConfirmedMemoryStatus.ACTIVE.name();
     this.relatedEntityIds = relatedEntityIds;
     this.confirmedByUserId = confirmedByUserId;
     this.confirmedAt = confirmedAt;
