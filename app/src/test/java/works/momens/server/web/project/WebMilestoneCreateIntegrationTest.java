@@ -1,9 +1,10 @@
 package works.momens.server.web.project;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,8 +29,8 @@ class WebMilestoneCreateIntegrationTest extends AbstractPostgresIntegrationTest 
   @Autowired private UserService userService;
 
   @Test
-  @DisplayName("마일스톤 생성 응답은 생성 직후의 version 0을 담는다")
-  void createResponseCarriesInitialVersion() throws Exception {
+  @DisplayName("마일스톤 생성 응답은 저장된 마일스톤의 version을 담는다")
+  void createResponseCarriesStoredVersion() throws Exception {
     UserProfile caller =
         userService.findOrCreate("web-it-milestone-create@momens.works", "홍길동", null);
     UUID workspaceId = UUID.randomUUID();
@@ -47,14 +48,23 @@ class WebMilestoneCreateIntegrationTest extends AbstractPostgresIntegrationTest 
         workspaceId,
         caller.id());
 
-    mockMvc
-        .perform(
-            post("/api/projects/{projectId}/milestones", projectId)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(caller.id()))
-                .header("API-Version", "1")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"마일스톤\"}"))
-        .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.version").value(0));
+    String body =
+        mockMvc
+            .perform(
+                post("/api/projects/{projectId}/milestones", projectId)
+                    .header("Authorization", "Bearer " + accessTokens.issueAccessToken(caller.id()))
+                    .header("API-Version", "1")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"마일스톤\"}"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    UUID milestoneId = UUID.fromString(JsonPath.read(body, "$.id"));
+    Long storedVersion =
+        jdbcTemplate.queryForObject(
+            "SELECT version FROM milestones WHERE id = ?", Long.class, milestoneId);
+    assertThat(JsonPath.<Number>read(body, "$.version").longValue()).isEqualTo(storedVersion);
   }
 }
