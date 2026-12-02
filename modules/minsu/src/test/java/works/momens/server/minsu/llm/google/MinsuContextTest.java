@@ -108,7 +108,7 @@ class MinsuContextTest {
   // 제외한다.
   // 부트스트랩이 package-private이라 타입 대신 이름으로 지정한다.
   // 앱 통합 테스트가 명시적으로 import하는 root test fixture도 이 독립 컨텍스트에서는 제외한다.
-  // 이 테스트에서는 DataSource를 구성하지 않으므로 영속성 계층에 의존하는 패키지는 제외합니다. 이 테스트가 보는 것은 설정 축과 provider 배선이므로 적재기는
+  // 이 테스트에서는 DataSource를 구성하지 않으므로 영속성 계층에 의존하는 패키지는 제외한다. 이 테스트가 보는 것은 설정 축과 provider 배선이므로 적재기는
   // mock으로 대체한다.
   @Configuration(proxyBeanMethods = false)
   @ComponentScan(
