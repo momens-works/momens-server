@@ -23,9 +23,7 @@
 | `momens.minsu.llm.tokens` | summary (`tokens`) | `use.case` (`signal_task_draft`, `signal_digest`), `provider`, `model`, `type` (`prompt`, `candidate`, `thoughts`) | 호출 용도와 모델, token 종류별 사용량 분포를 판단한다. |
 | `momens.minsu.task.draft.requests` | counter | `outcome`, `fallback.reason` | provider를 호출하지 않은 경로까지 포함해 task draft 요청이 어떤 결과로 끝났는지 판단한다. |
 | `momens.minsu.task.draft.generate` | timer | `provider`, `model`, `prompt.version`, `mode`, `outcome`, `fallback.reason`, `finish.reason`, `error` | provider 경계의 소요 시간과 경로·결과별 성공 및 실패 분포를 판단한다. |
-| `momens.minsu.task.draft.generate.active` | long-task timer | 없음 | 현재 진행 중인 provider 경계 호출의 수와 지속 시간을 판단한다. |
 | `momens.minsu.signal.digest.generate` | timer | `provider`, `model`, `prompt.version`, `outcome`, `error` | 요약 문단 생성 과정에서 provider 호출의 소요 시간과 호출 결과별 분포를 확인한다. |
-| `momens.minsu.signal.digest.generate.active` | long-task timer | 없음 | 진행 중인 요약 문단 생성 provider 호출의 수와 경과 시간을 확인한다. |
 | `momens.minsu.signal.digest.completion.attempts` | summary (`attempts`) | `completion.reason` (`generated`, `retry_exhausted`, `invalid_config`, `insufficient_context`, `deadline_exceeded`) | 요약 문단 생성 작업이 종료되기까지의 시도 횟수 분포를 종료 사유별로 확인한다. |
 | `executor.completed` | counter (`tasks`) | `name=minsu-draft-drain` | 비동기 생성 실행기가 완료한 작업 누적 수를 판단한다. |
 | `executor.active` | gauge (`threads`) | `name=minsu-draft-drain` | 비동기 생성 실행기에서 현재 작업을 실행 중인 thread 수를 판단한다. |
@@ -50,8 +48,6 @@
 | `momens.minsu.task.draft.deadline.projections` | counter | 없음 | 읽기 투영이 deadline 초과로 `ready`를 반환한 횟수를 판단한다. 0이 정상이다. |
 | `momens.minsu.task.draft.claim.wait.duration` | timer | 없음 | `next_attempt_at`부터 실제 claim까지의 지연으로 scheduler 적체를 판단한다. |
 | `momens.minsu.task.draft.generation.duration` | timer | 없음 | 원장 적재부터 task 반영까지의 end-to-end 지연을 판단한다. |
-
-`momens.minsu.task.draft.generate.active`와 `momens.minsu.signal.digest.generate.active`는 Micrometer에서 자동으로 제공하는 companion 지표입니다. 각 생성 기능의 provider 호출이 시작된 이후 수집되며, 커스텀 태그는 포함하지 않습니다.
 
 ### Minsu 관측 시 해석
 

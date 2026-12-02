@@ -64,14 +64,14 @@ class SignalDigestExecutor implements DisposableBean {
       // 제한 시간을 초과한 호출은 취소를 요청하더라도 실행이 종료되지 않을 수 있습니다. 따라서 호출 결과를 기다리지 않고
       // TIMEOUT으로 처리하여 재시도할 수 있도록 합니다.
       future.cancel(true);
-      return SignalDigestAttempt.Result.failed(SignalDigestOutcome.TIMEOUT);
+      return SignalDigestAttempt.Result.failed(GenerationOutcome.TIMEOUT);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       future.cancel(true);
-      return SignalDigestAttempt.Result.failed(SignalDigestOutcome.TIMEOUT);
+      return SignalDigestAttempt.Result.failed(GenerationOutcome.TIMEOUT);
     } catch (ExecutionException e) {
       log.error("요약 문단 생성 중 예상하지 못한 예외가 발생했습니다", e.getCause());
-      return SignalDigestAttempt.Result.failed(SignalDigestOutcome.PROVIDER_ERROR);
+      return SignalDigestAttempt.Result.failed(GenerationOutcome.PROVIDER_ERROR);
     }
   }
 
