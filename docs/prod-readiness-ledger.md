@@ -60,7 +60,7 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
 | 모바일 client ID와 audiences 일치 | `확인 필요` | `MOMENS_AUTH_GOOGLE_AUDIENCES`는 모바일 로그인(`POST /api/auth/google/token`)에서 앱이 보낸 Google ID 토큰의 `aud`를 검증할 때만 쓰입니다(`GoogleIdTokenVerifier`). 앱 client ID가 목록에 있는지 모바일 prod 로그인으로 따로 확인합니다 |
 | worker Signal 생산 전 스키마 검토 (`MOM-0916`) | `required` | 작업은 backlog입니다. 생산 시작 전에 UUID 생성 방식과 FK·삭제 정책을 [worker Signal 생산 전 확인](#worker-signal-생산-전-확인)에 따라 검토하고 작업을 닫습니다. |
 | FCM 프로젝트·ADC 자격증명 | `비활성` | push 기본값은 꺼져 있습니다. 활성화할 때 [FCM 활성화 전 확인](#fcm-활성화-전-확인)의 프로젝트·권한·인증 연결을 검증합니다 |
-| Minsu GCP 프로젝트·리전·ADC | `비활성` | task draft와 비동기 enroll/drain 기본값은 꺼져 있습니다. 활성화 조건은 [Minsu 활성화와 복구](#minsu-활성화와-복구)를 따릅니다 |
+| Minsu GCP 프로젝트·리전·ADC | `비활성` | task draft, 비동기 enroll/drain, 시그널 요약 문단 생성은 기본적으로 비활성화되어 있습니다. 활성화 조건은 [Minsu 활성화와 복구](#minsu-활성화와-복구)를 따릅니다. |
 | source provider redirect URI 등록 | `확인 필요` | GitHub, Slack, Notion, Figma의 관리 화면에 `https://api.momens.works/api/source-connections/oauth/callback`을 등록해야 합니다. 신규 경로에는 레거시 경로에 없는 `/api` 접두사가 포함되어 있어 서로 다른 주소입니다. 기존 주소를 삭제하지 않고 신규 주소를 추가하면 redirect URI 설정만 변경해 레거시 경로로 되돌릴 수 있습니다. 등록 여부는 레포지토리에서 확인할 수 없습니다. |
 | 초대 이메일 발송 설정 | `비활성` | 이메일 발송은 기본적으로 비활성화되어 있어 초대를 생성해도 이메일이 발송되지 않습니다. 활성화하려면 `EMAIL_PROVIDER=resend`와 함께 `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `APP_INVITE_URL`을 모두 주입해야 합니다. 필수 설정 중 하나라도 비어 있으면 서버 기동에 실패합니다 |
 | source provider 자격 증명과 토큰 키 주입 | `비활성` | 관련 설정의 기본값이 비어 있어 현재는 어떤 provider도 설정되지 않은 상태입니다. 이 상태에서는 source 연결을 시작할 수 없지만 서버 기동에는 영향을 주지 않습니다. 활성화하려면 provider 네 곳의 Client ID와 secret, `MOMENS_SOURCE_OAUTH_REDIRECT_URI`, `MOMENS_SOURCE_OAUTH_SUCCESS_REDIRECT_URI`, `MOMENS_SOURCE_OAUTH_TOKEN_KEY`를 주입해야 합니다. success redirect URI가 비어 있으면 연결 완료 뒤 FE로 돌아가지 않고 callback JSON을 응답합니다. 토큰 키는 base64로 디코딩했을 때 32바이트여야 하며, `momens-worker`에서 사용하는 값과 같아야 합니다. |
@@ -287,3 +287,9 @@ producer를 활성화하면 건너뛴 이벤트가 나중에 자동 재소비되
 적용된 SQL 주석의 옛 설계 파일명·절 번호는 checksum 보존을 위해 수정하지 않습니다.
 판단 배경과 삭제 전 원문 링크는 [MOM-1057 PR #322 본문](https://github.com/momens-works/momens-server/pull/322)에
 보존했습니다. 과거 절차를 현재 운영 지침으로 재실행하지 않습니다.
+
+### 시그널 요약 문단 생성
+
+- `momens.minsu.signal-digest.enabled` 설정으로 생성 요청 접수와 생성 실행을 함께 제어합니다. 기능이 비활성화된 기간에 생성된 시그널도 활성화 이후 같은 일자의 새로운 시그널이 접수되면 요약 문단에 반영됩니다.
+- LLM 배포 설정이 유효하지 않으면 생성 작업은 `invalid_config`로 종료됩니다. 설정의 유효성은 `momens.minsu.llm.config.valid` 지표의 `use.case=signal_digest` 시계열을 통해 확인할 수 있습니다.
+- 실행 설정의 유효성 조건을 충족하지 않으면 애플리케이션 기동에 실패합니다. 세부 설정은 [MinsuSignalDigestProperties](../modules/minsu/src/main/java/works/momens/server/minsu/digest/MinsuSignalDigestProperties.java)와 [application.yml](../app/src/main/resources/application.yml)을 참고합니다. 현재 설정값은 task draft 비동기 생성과 동일한 잠정값이며, 운영 환경의 생성 지표를 바탕으로 적정성을 검토합니다.
