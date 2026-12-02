@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +74,38 @@ class OpenApiEnumSchemaTest {
                 .map(EnumProperty::path))
         .as("허용 값은 스키마의 enum에서 생성하므로 설명에 다시 적지 않습니다. 값마다 의미를 설명해야 하면 사유와 함께 예외로 등록합니다")
         .containsExactlyInAnyOrderElementsOf(DESCRIPTION_EXCEPTIONS.keySet());
+  }
+
+  @Test
+  @DisplayName("응답 본문의 const 값은 CHECK 제약과 연결된 저장 값 중 하나이다")
+  void bodyConstIsStoredValue() throws IOException {
+    Set<String> storedValues = new LinkedHashSet<>();
+    CheckConstraintEnumLinks.storedValueSets().forEach(storedValues::addAll);
+    Map<String, String> constValues = new LinkedHashMap<>();
+    collectConst(
+        OpenApiSnapshot.document().path("components").path("schemas"),
+        "/components/schemas",
+        constValues);
+
+    assertThat(constValues).as("스냅샷에 const 선언이 없으면 이 검사가 아무것도 확인하지 않습니다").isNotEmpty();
+    assertThat(constValues)
+        .as("const 값은 CheckConstraintEnumLinks에 연결된 enum의 저장 값이어야 합니다")
+        .allSatisfy((path, value) -> assertThat(storedValues).as(path).contains(value));
+  }
+
+  private static void collectConst(JsonNode node, String path, Map<String, String> found) {
+    if (node.isObject()) {
+      if (node.path("const").isString()) {
+        found.put(path, node.path("const").asString());
+      }
+      for (Map.Entry<String, JsonNode> entry : node.properties()) {
+        collectConst(entry.getValue(), path + "/" + entry.getKey(), found);
+      }
+    } else if (node.isArray()) {
+      for (int i = 0; i < node.size(); i++) {
+        collectConst(node.get(i), path + "/" + i, found);
+      }
+    }
   }
 
   /** enum을 선언한 속성을 모읍니다. 목록 속성은 {@code items}의 enum을 속성 자신의 값으로 봅니다. */
