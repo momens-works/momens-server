@@ -10,8 +10,11 @@ import java.time.ZoneId;
 /** 브리프의 하루 시간 범위를 정의합니다. 시그널 목록과 요약 문단의 기준일이 일치하도록 공통 시간 범위를 제공합니다(ADR-0026). */
 public final class BriefDay {
 
-  private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
-  private static final LocalTime START_TIME = LocalTime.of(6, 0);
+  public static final String ZONE_ID = "Asia/Seoul";
+  public static final int START_HOUR = 6;
+
+  private static final ZoneId ZONE = ZoneId.of(ZONE_ID);
+  private static final LocalTime START_TIME = LocalTime.of(START_HOUR, 0);
 
   private BriefDay() {}
 
