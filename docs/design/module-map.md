@@ -125,6 +125,10 @@ capability의 물리 경계로 유지하고, 배포 단위도 나누지 않는�
   둔다. task와 taskupdate가 서로를 참조하지 않고 같은 코드를 쓰기 위한 예외이고, task와 taskupdate 외의
   하위 도메인은 참조하지 않는다(`ProjectSubDomainBoundaryTests`). 관계 테이블은 원천별로
   task(`task_mentions`)와 taskupdate(`task_update_mentions`)가 소유한다.
+  - 관계의 `created_at`은 현재 멘션 관계가 시작된 시각이다. task 본문에서 멘션을 지웠다가 다시 넣으면 새
+    관계로 저장해 시각이 바뀌고, 댓글은 댓글 생성 시각을 쓴다.
+  - 멘션된 사용자가 워크스페이스를 떠나도 관계 행은 남는다. 사용자별 역방향 조회
+    (`findActive*IdsByMentionedUser`)를 소비하는 기능은 현재 멤버십으로 결과를 걸러야 한다.
 - decision은 `DecisionWriter`로 생성을 제공한다(`MOM-1017`). `:web`이 프로젝트와 권한을 확인한 뒤
   workspace를 전달하며, writer는 `ProjectReader`의 공유 잠금 조회로 프로젝트 활성 상태와 workspace를
   다시 확인한다. 허용하는 의존 방향은 `decision → core`이며, Decision 저장과 `decision.created`
