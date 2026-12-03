@@ -1,6 +1,7 @@
 package works.momens.server.project.mention;
 
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -34,13 +35,15 @@ public final class MentionParser {
   // 자동 링크를 원문 첫 글자로 구분하려고 인라인 노드의 원문 위치를 함께 파싱합니다.
   private static final Parser PARSER =
       Parser.builder()
+          // 블록 파서는 이 집합의 순회 순서대로 시도되므로 CommonMark 기본 순서에서 두 유형만 뺀 순서를 유지합니다.
           .enabledBlockTypes(
-              Set.of(
-                  Heading.class,
-                  ThematicBreak.class,
-                  FencedCodeBlock.class,
-                  BlockQuote.class,
-                  ListBlock.class))
+              new LinkedHashSet<>(
+                  List.of(
+                      BlockQuote.class,
+                      Heading.class,
+                      FencedCodeBlock.class,
+                      ThematicBreak.class,
+                      ListBlock.class)))
           .includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES)
           .build();
 
