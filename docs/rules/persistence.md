@@ -215,8 +215,8 @@ GRANT USAGE, SELECT ON SEQUENCE some_shared_table_id_seq TO postgres;
 - 예외: 태스크의 role 목록을 저장하는 `task_roles` 테이블은 행을 수정하지 않고 추가하거나 삭제하는 방식으로
   관리하므로 `updated_at` 없이 `created_at`만 사용합니다. `created_at` 값은 스키마에 정의된 `DEFAULT NOW()`로
   설정합니다.
-- 예외: 멘션 관계를 저장하는 `task_mentions`와 `task_update_mentions` 테이블도 같은 이유로 `created_at`만
-  사용합니다. `task_mentions`는 `DEFAULT NOW()`로, `task_update_mentions`는 댓글 생성 시각으로 채웁니다.
+- 예외: 멘션 관계를 저장하는 `task_mentions`와 `task_update_mentions` 테이블도 행을 추가하거나 삭제만 하므로
+  `created_at`만 사용합니다. 값의 의미는 [태스크 멘션](../spec/task-mentions.md#관계)을 따릅니다.
 
 ### 소프트 삭제
 
