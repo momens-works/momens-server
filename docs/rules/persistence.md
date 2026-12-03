@@ -216,7 +216,7 @@ GRANT USAGE, SELECT ON SEQUENCE some_shared_table_id_seq TO postgres;
   관리하므로 `updated_at` 없이 `created_at`만 사용합니다. `created_at` 값은 스키마에 정의된 `DEFAULT NOW()`로
   설정합니다.
 - 예외: 멘션 관계를 저장하는 `task_mentions`와 `task_update_mentions` 테이블도 행을 추가하거나 삭제만 하므로
-  `created_at`만 사용합니다. 값의 의미는 [태스크 멘션](../spec/task-mentions.md#관계)을 따릅니다.
+  `created_at`만 사용합니다. 값의 의미는 [모듈 맵](../design/module-map.md#project-하위-경계)을 따릅니다.
 
 ### 소프트 삭제
 
