@@ -21,7 +21,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: 7
+        size: 8
   datasource:
     url: ${DATABASE_URL}
     username: ${DATABASE_USERNAME}

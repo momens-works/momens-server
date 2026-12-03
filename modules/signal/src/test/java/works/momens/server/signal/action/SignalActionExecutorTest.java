@@ -49,7 +49,7 @@ class SignalActionExecutorTest {
     String title = "쿠폰 실패 안내 개선";
     SignalReader.Snapshot signal =
         new SignalReader.Snapshot(
-            SIGNAL_ID, WORKSPACE_ID, PROJECT_ID, "decision", "제목", "설명", "전체 영향");
+            SIGNAL_ID, WORKSPACE_ID, PROJECT_ID, "decision", "제목", "설명", "전체 영향", Instant.EPOCH);
     UUID taskId = UUID.randomUUID();
     when(taskWriter.create(any())).thenReturn(snapshot(taskId, title, "design", "high"));
 
@@ -83,7 +83,7 @@ class SignalActionExecutorTest {
   void convertEnrollsGenerationLedgerWithCreatedTask() {
     SignalReader.Snapshot signal =
         new SignalReader.Snapshot(
-            SIGNAL_ID, WORKSPACE_ID, PROJECT_ID, "decision", "제목", "설명", "전체 영향");
+            SIGNAL_ID, WORKSPACE_ID, PROJECT_ID, "decision", "제목", "설명", "전체 영향", Instant.EPOCH);
     UUID taskId = UUID.randomUUID();
     when(taskWriter.create(any())).thenReturn(snapshot(taskId, "제목", "pm", "medium"));
     PreparedTaskDraft prepared = prepared("제목", TaskRole.PM, TaskPriority.MEDIUM);
@@ -99,7 +99,7 @@ class SignalActionExecutorTest {
   void dismissAppendsDismissedEventWithEmptyPayload() {
     SignalReader.Snapshot signal =
         new SignalReader.Snapshot(
-            SIGNAL_ID, WORKSPACE_ID, PROJECT_ID, "decision", "제목", "설명", "전체 영향");
+            SIGNAL_ID, WORKSPACE_ID, PROJECT_ID, "decision", "제목", "설명", "전체 영향", Instant.EPOCH);
 
     SignalActionResult result = executor.dismiss(signal, USER_ID);
 

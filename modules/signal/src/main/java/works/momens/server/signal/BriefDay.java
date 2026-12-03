@@ -20,10 +20,15 @@ public final class BriefDay {
 
   /** 현재 시각이 속한 브리프의 기준일입니다. */
   public static LocalDate today(Clock clock) {
-    LocalDateTime now = LocalDateTime.now(clock.withZone(ZONE));
-    return now.toLocalTime().isBefore(START_TIME)
-        ? now.toLocalDate().minusDays(1)
-        : now.toLocalDate();
+    return dateOf(clock.instant());
+  }
+
+  /** 주어진 시각이 속한 브리프의 기준일입니다. */
+  public static LocalDate dateOf(Instant instant) {
+    LocalDateTime local = LocalDateTime.ofInstant(instant, ZONE);
+    return local.toLocalTime().isBefore(START_TIME)
+        ? local.toLocalDate().minusDays(1)
+        : local.toLocalDate();
   }
 
   public static Range rangeOf(LocalDate date) {
