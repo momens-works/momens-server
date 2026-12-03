@@ -60,8 +60,8 @@ ADR 본문 상태·인덱스·현행 규칙·후속 ADR의 대체 표시를 함�
 | [0014](0014-minsu-task-draft-module-and-llm-boundary.md) | Minsu task draft 모듈과 LLM 경계 | Accepted (생성 시점·저장·모듈 의존 부분은 [0015](0015-minsu-async-task-draft-generation.md)로 대체) |
 | [0015](0015-minsu-async-task-draft-generation.md) | Minsu task draft 비동기 생성과 `minsu` 영속성 소유 | Accepted |
 | [0016](0016-user-identity-key-google-sub.md) | 사용자 신원 식별 키를 이메일에서 Google `sub`으로 전환 | Accepted (prod 스키마 소유권에 관한 결정은 [0019](0019-prod-schema-ownership-transfer.md)로 대체) |
-| [0017](0017-transitional-legacy-session-token-acceptance.md) | 전환기 레거시 `session_token` 한시 수용 | Accepted ([0003](0003-auth-session-transport-model.md)의 한시적 예외) |
-| [0018](0018-transitional-legacy-acceptance-of-new-access-token.md) | 전환기 레거시의 신규 access token 수용 | Accepted ([0003](0003-auth-session-transport-model.md)의 한시적 예외, [0017](0017-transitional-legacy-session-token-acceptance.md)의 반대 방향) |
+| [0017](0017-transitional-legacy-session-token-acceptance.md) | 전환기 레거시 `session_token` 한시 수용 | Accepted ([0003](0003-auth-session-transport-model.md)의 한시적 예외, 레거시 종료 후 `MOM-0875`에서 fallback 제거) |
+| [0018](0018-transitional-legacy-acceptance-of-new-access-token.md) | 전환기 레거시의 신규 access token 수용 | Accepted ([0003](0003-auth-session-transport-model.md)의 한시적 예외, [0017](0017-transitional-legacy-session-token-acceptance.md)의 반대 방향, 결정 4의 로그아웃 `session_token` 만료는 `MOM-0875`에서 제거) |
 | [0019](0019-prod-schema-ownership-transfer.md) | prod 스키마 주도권을 서버로 이전 | Accepted |
 | [0020](0020-mobile-workspace-scope.md) | 모바일 워크스페이스 범위: bootstrap의 워크스페이스 표현과 선택 소유권 | Proposed |
 | [0021](0021-operation-id-naming-convention.md) | 엔드포인트 operationId 명명 규칙 | Accepted |
