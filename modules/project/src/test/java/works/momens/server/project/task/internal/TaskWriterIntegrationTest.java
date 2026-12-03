@@ -366,7 +366,7 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   void updateKeepsMinsuFields() {
     Fixture fixture = newTask();
     // 민수 산출물은 수정 요청에 없고 이 서버가 쓰지 않는 값이라, 수정 화면이 저장해도 그대로 남아야 한다
-    // (docs/spec/mobile-api.md 수정 API가 보존하는 필드).
+    // (모바일 작업 수정 API의 OpenAPI 설명).
     UUID questionId = UUID.randomUUID();
     ProjectSeedSql.insertOpenQuestion(
         entityManager, questionId, fixture.taskId(), "권한 거부 시 대체 흐름을 둘지 검토 필요", 0);

@@ -34,7 +34,7 @@ public record BriefResponse(
   public record SignalSummaryResponse(
       @Schema(
               description =
-                  "시그널 요약 문단. 다시 생성하는 동안이나 다시 생성하지 못한 경우에는 마지막으로 생성에 성공한 문단을 반환합니다."
+                  "시그널 요약 문단. 마지막으로 생성에 성공한 문단을 반환합니다."
                       + " 당일 시그널이 없거나 요약 문단이 아직 생성되지 않은 경우에는 null로 포함됩니다.",
               nullable = true)
           String summary,

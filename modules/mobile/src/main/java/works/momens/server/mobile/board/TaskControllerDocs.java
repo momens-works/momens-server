@@ -42,7 +42,8 @@ interface TaskControllerDocs {
       operationId = "mobileUpdateTask",
       summary = "작업 수정",
       description =
-          "수정 화면의 편집 상태 전체로 작업을 갱신합니다. 생략한 선택 필드는 삭제하며, 필드별 예외는 각 필드 설명을 따릅니다. 본문은 반환하지"
+          "수정 화면의 편집 상태 전체로 작업을 갱신합니다. 생략한 선택 필드는 삭제하며, 필드별 예외는 각 필드 설명을 따릅니다."
+              + " 요청에 없는 materials, open_questions, next_action은 유지합니다. 본문은 반환하지"
               + " 않으므로 저장 후 최신 상태는 작업 상세 조회로 다시 읽습니다.")
   @ApiResponse(responseCode = "204", description = "수정 성공")
   @ApiException(
@@ -58,7 +59,7 @@ interface TaskControllerDocs {
       operationId = "mobileDeleteTask",
       summary = "작업 삭제",
       description =
-          "태스크 작성자가 태스크를 소프트 삭제합니다. 작성자가 아니거나 작성자 정보가 없는 태스크는 AUTH_FORBIDDEN으로 거부합니다. 삭제된 태스크는 보드 조회, 상세 조회, 진행률 계산에서 제외되며 복구 API를 통해 복구할 수 있습니다. 이미 삭제된 태스크를 다시 삭제하면 TASK_NOT_FOUND입니다.")
+          "태스크 작성자가 태스크를 소프트 삭제합니다. 작성자가 아니거나 작성자 정보가 없는 태스크는 AUTH_FORBIDDEN으로 거부합니다. 삭제된 태스크는 보드 조회, 상세 조회, 진행률 계산에서 제외되며 복구 API를 통해 복구할 수 있습니다. 이미 삭제된 태스크를 다시 삭제하면 작성자 여부와 관계없이 TASK_NOT_FOUND입니다.")
   @ApiResponse(responseCode = "204", description = "삭제 성공")
   @ApiException(
       value = TaskErrorCode.class,
