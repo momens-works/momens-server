@@ -1,4 +1,4 @@
-package works.momens.server.mobile.brief;
+package works.momens.server.signal;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -7,7 +7,8 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 
-final class BriefDay {
+/** 브리프의 하루 시간 범위를 정의합니다. 시그널 목록과 요약 문단의 기준일이 일치하도록 공통 시간 범위를 제공합니다(ADR-0026). */
+public final class BriefDay {
 
   private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
   private static final LocalTime START_TIME = LocalTime.of(6, 0);
@@ -15,17 +16,17 @@ final class BriefDay {
   private BriefDay() {}
 
   /** 시그널 created_at을 거를 조회 범위. */
-  record Range(Instant from, Instant toExclusive) {}
+  public record Range(Instant from, Instant toExclusive) {}
 
   /** 현재 시각이 속한 브리프의 기준일입니다. */
-  static LocalDate today(Clock clock) {
+  public static LocalDate today(Clock clock) {
     LocalDateTime now = LocalDateTime.now(clock.withZone(ZONE));
     return now.toLocalTime().isBefore(START_TIME)
         ? now.toLocalDate().minusDays(1)
         : now.toLocalDate();
   }
 
-  static Range rangeOf(LocalDate date) {
+  public static Range rangeOf(LocalDate date) {
     Instant from = date.atTime(START_TIME).atZone(ZONE).toInstant();
     Instant toExclusive = date.plusDays(1).atTime(START_TIME).atZone(ZONE).toInstant();
     return new Range(from, toExclusive);

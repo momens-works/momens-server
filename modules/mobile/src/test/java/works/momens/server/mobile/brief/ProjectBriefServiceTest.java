@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -25,6 +24,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
+import works.momens.server.minsu.SignalDigestReader;
 import works.momens.server.mobile.MobileClock;
 import works.momens.server.project.core.ProjectErrorCode;
 import works.momens.server.project.core.ProjectReader;
@@ -32,7 +32,6 @@ import works.momens.server.project.core.ProjectSnapshot;
 import works.momens.server.project.task.BoardTask;
 import works.momens.server.project.task.TaskProgressReader;
 import works.momens.server.project.task.TaskReader;
-import works.momens.server.signal.SignalDigestReader;
 import works.momens.server.signal.SignalListService;
 import works.momens.server.signal.SignalSummary;
 import works.momens.server.signal.SignalSummaryPage;
@@ -157,7 +156,9 @@ class ProjectBriefServiceTest {
   @DisplayName("브리프는 signal과 같은 하루 범위로 signal 요약 문단을 조회한다")
   void getBriefReadsDigestWithTheSameDayRangeAsSignals() {
     stubBriefBase();
-    when(signalDigestReader.findByCreatedRange(PROJECT_ID, CALLER_ID, TODAY_FROM, TODAY_TO))
+    when(signalListService.countByCreatedRange(PROJECT_ID, CALLER_ID, TODAY_FROM, TODAY_TO))
+        .thenReturn(Map.of("risk", 1L));
+    when(signalDigestReader.findByCoveredRange(WORKSPACE_ID, PROJECT_ID, TODAY_FROM, TODAY_TO))
         .thenReturn(Optional.of("오늘은 회원가입 권한 요청 이탈이 주요 신호로 올라왔습니다."));
 
     MobileBrief brief = projectBriefService.getBrief(PROJECT_ID, CALLER_ID);
@@ -165,15 +166,29 @@ class ProjectBriefServiceTest {
     assertThat(brief.signalDigest()).isEqualTo("오늘은 회원가입 권한 요청 이탈이 주요 신호로 올라왔습니다.");
     // 문단을 시그널과 같은 범위(TODAY_FROM, TODAY_TO)로 조회해야 어제 문단이 오늘 목록 위에 붙지 않는다.
     // 위 stub이 그 범위로 걸려 있어, 다른 범위로 조회하면 문단이 null이 되어 이 단언이 깨진다.
-    verify(signalDigestReader).findByCreatedRange(PROJECT_ID, CALLER_ID, TODAY_FROM, TODAY_TO);
   }
 
   @Test
   @DisplayName("민수가 요약 문단을 만들지 않았으면 브리프의 signal 요약 문단은 null이다")
   void getBriefReturnsNullDigestWhenMinsuHasNotProducedOne() {
     stubBriefBase();
-    when(signalDigestReader.findByCreatedRange(PROJECT_ID, CALLER_ID, TODAY_FROM, TODAY_TO))
+    when(signalListService.countByCreatedRange(PROJECT_ID, CALLER_ID, TODAY_FROM, TODAY_TO))
+        .thenReturn(Map.of("risk", 1L));
+    when(signalDigestReader.findByCoveredRange(WORKSPACE_ID, PROJECT_ID, TODAY_FROM, TODAY_TO))
         .thenReturn(Optional.empty());
+
+    MobileBrief brief = projectBriefService.getBrief(PROJECT_ID, CALLER_ID);
+
+    assertThat(brief.signalDigest()).isNull();
+  }
+
+  @Test
+  @DisplayName("당일 시그널이 없으면 기존에 생성된 요약 문단이 있더라도 브리프의 시그널 요약 문단은 null로 반환한다")
+  void getBriefReturnsNullDigestWhenNoSignalsToday() {
+    stubBriefBase();
+    lenient()
+        .when(signalDigestReader.findByCoveredRange(WORKSPACE_ID, PROJECT_ID, TODAY_FROM, TODAY_TO))
+        .thenReturn(Optional.of("오늘은 회원가입 권한 요청 이탈이 주요 신호로 올라왔습니다."));
 
     MobileBrief brief = projectBriefService.getBrief(PROJECT_ID, CALLER_ID);
 
