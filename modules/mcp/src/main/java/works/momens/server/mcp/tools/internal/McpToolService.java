@@ -17,6 +17,7 @@ import works.momens.server.mcp.transport.McpToolCatalog;
 import works.momens.server.mcp.transport.McpToolDefinition;
 import works.momens.server.mcp.transport.McpToolExecutor;
 import works.momens.server.project.task.TaskErrorCode;
+import works.momens.server.workspace.membership.MembershipErrorCode;
 
 @Service
 @RequiredArgsConstructor
@@ -61,6 +62,10 @@ class McpToolService implements McpToolCatalog, McpToolExecutor {
       }
       if (exception.getErrorCode() == CommonErrorCode.AUTH_FORBIDDEN) {
         return Optional.of(error("You don't have access to that resource."));
+      }
+      // 작업 본문이나 댓글에서 새로 멘션한 사용자가 워크스페이스 멤버가 아닐 때 발생합니다(docs/spec/task-mentions.md).
+      if (exception.getErrorCode() == MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND) {
+        return Optional.of(error("A mentioned user is not a member of this workspace."));
       }
       throw exception;
     }
