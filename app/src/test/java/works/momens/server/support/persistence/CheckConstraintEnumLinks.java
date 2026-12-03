@@ -226,6 +226,20 @@ public final class CheckConstraintEnumLinks {
     return sets;
   }
 
+  /** 컬럼에 연결된 enum의 저장 값을 반환합니다. OpenAPI 스키마의 const 값이 그 필드를 저장하는 컬럼의 값인지 검증할 때 사용합니다. */
+  public static Set<String> storedValuesOf(String table, String column) {
+    Set<String> values = new LinkedHashSet<>();
+    for (EnumLink link : ENUM_LINKS) {
+      if (link.table().equals(table) && link.column().equals(column)) {
+        values.addAll(link.storedValues().values());
+      }
+    }
+    if (values.isEmpty()) {
+      throw new IllegalArgumentException(table + "." + column + "에 연결된 enum이 없습니다.");
+    }
+    return values;
+  }
+
   /**
    * app 모듈에서 타입 이름으로 참조할 수 있는 enum의 저장 값 집합을 수집합니다.
    *

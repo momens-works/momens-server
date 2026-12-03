@@ -34,6 +34,14 @@ class OpenApiEnumSchemaTest {
           "/components/schemas/TaskDetailResponse/properties/draft_status", DRAFT_STATUS_REASON,
           "/components/schemas/Task/properties/draft_status", DRAFT_STATUS_REASON);
 
+  /** const를 선언한 속성과 그 값을 저장하는 컬럼입니다. 키는 스냅샷의 JSON 경로입니다. */
+  private static final Map<String, StoredColumn> CONST_COLUMNS =
+      Map.of(
+          "/components/schemas/ConvertToTaskSignal/properties/action",
+          new StoredColumn("signal_actions", "action_type"),
+          "/components/schemas/DismissSignal/properties/action",
+          new StoredColumn("signal_actions", "action_type"));
+
   private static List<EnumProperty> properties;
 
   @BeforeAll
@@ -77,20 +85,24 @@ class OpenApiEnumSchemaTest {
   }
 
   @Test
-  @DisplayName("응답 본문의 const 값은 CHECK 제약과 연결된 저장 값 중 하나이다")
-  void bodyConstIsStoredValue() throws IOException {
-    Set<String> storedValues = new LinkedHashSet<>();
-    CheckConstraintEnumLinks.storedValueSets().forEach(storedValues::addAll);
+  @DisplayName("const를 선언한 속성의 값은 그 속성을 저장하는 컬럼의 저장 값 중 하나이다")
+  void constIsStoredValueOfColumn() throws IOException {
     Map<String, String> constValues = new LinkedHashMap<>();
     collectConst(
         OpenApiSnapshot.document().path("components").path("schemas"),
         "/components/schemas",
         constValues);
 
-    assertThat(constValues).as("스냅샷에 const 선언이 없으면 이 검사가 아무것도 확인하지 않습니다").isNotEmpty();
+    assertThat(constValues.keySet())
+        .as("const를 선언한 속성은 그 값을 저장하는 컬럼과 함께 CONST_COLUMNS에 등록합니다")
+        .containsExactlyInAnyOrderElementsOf(CONST_COLUMNS.keySet());
     assertThat(constValues)
-        .as("const 값은 CheckConstraintEnumLinks에 연결된 enum의 저장 값이어야 합니다")
-        .allSatisfy((path, value) -> assertThat(storedValues).as(path).contains(value));
+        .allSatisfy((path, value) -> {
+          StoredColumn column = CONST_COLUMNS.get(path);
+          assertThat(CheckConstraintEnumLinks.storedValuesOf(column.table(), column.column()))
+              .as(path)
+              .contains(value);
+        });
   }
 
   private static void collectConst(JsonNode node, String path, Map<String, String> found) {
@@ -127,6 +139,8 @@ class OpenApiEnumSchemaTest {
       }
     }
   }
+
+  private record StoredColumn(String table, String column) {}
 
   private record EnumProperty(
       String path, Set<String> values, boolean nullable, boolean enumHasNull, String description) {
