@@ -6,14 +6,7 @@
 
 지표의 의미와 설계 배경은 표에 복제하지 않고 다음 문서를 따릅니다.
 
-- 인증 전환 지표: [ADR-0017](../adr/0017-transitional-legacy-session-token-acceptance.md)
 - Minsu 생성·원장 운영: [운영 준비 대장](../prod-readiness-ledger.md#minsu-활성화와-복구)
-
-## Auth
-
-| 지표 이름 | 계기 | 태그 | 무엇을 판단하는 값인가 |
-| --- | --- | --- | --- |
-| `momens.auth.bearer.token.resolutions` | counter | `mode` (`header`, `access_cookie`, `legacy_session_cookie`, `none`) | 보호 체인에서 레거시 쿠키 해석 경로에 도달한 요청의 관찰 기간 증가량이 0인지로 fallback 제거 시점을 판단한다. |
 
 ## Minsu
 

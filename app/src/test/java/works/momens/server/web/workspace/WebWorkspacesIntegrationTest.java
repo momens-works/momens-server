@@ -38,8 +38,7 @@ import works.momens.server.user.UserService;
  * {@code GET /api/workspaces}, {@code GET /api/workspaces/{workspaceId}} 실배선 통합 테스트(MOM-0851).
  *
  * <p>실토큰(auth public testFixtures)과 실제 PostgreSQL로 보안 체인부터 응답 shape·정렬·에러 매핑까지 끝까지 확인합니다. 사용자는 user
- * public API로 만들고, workspace/멤버십은 아직 생성 public API가 없어 소유 스키마에 SQL로 시드합니다. 레거시 {@code
- * session_token} 쿠키만 가진 요청도 인증을 통과하는지 확인합니다(ADR-0017).
+ * public API로 만들고, workspace/멤버십은 아직 생성 public API가 없어 소유 스키마에 SQL로 시드합니다.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -476,20 +475,6 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
         .perform(
             get("/api/workspaces")
                 .cookie(new Cookie("access_token", accessTokens.issueAccessToken(caller.id())))
-                .header("API-Version", "1"))
-        .andExpect(status().isOk());
-  }
-
-  @Test
-  @DisplayName("레거시 session_token 쿠키만으로 인증을 통과한다")
-  void authenticatesViaLegacySessionTokenCookieWhenNoHeaderOrAccessCookie() throws Exception {
-    UserProfile caller =
-        userService.findOrCreate("web-it-session-cookie@momens.works", "홍길동", null);
-
-    mockMvc
-        .perform(
-            get("/api/workspaces")
-                .cookie(new Cookie("session_token", accessTokens.issueAccessToken(caller.id())))
                 .header("API-Version", "1"))
         .andExpect(status().isOk());
   }
