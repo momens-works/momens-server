@@ -5,7 +5,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.commonmark.node.AbstractVisitor;
+import org.commonmark.node.BlockQuote;
+import org.commonmark.node.FencedCodeBlock;
+import org.commonmark.node.Heading;
+import org.commonmark.node.Image;
 import org.commonmark.node.Link;
+import org.commonmark.node.ListBlock;
+import org.commonmark.node.ThematicBreak;
 import org.commonmark.parser.IncludeSourceSpans;
 import org.commonmark.parser.Parser;
 import works.momens.server.common.api.FieldValidationException;
@@ -13,8 +19,9 @@ import works.momens.server.common.api.FieldValidationException;
 /**
  * Markdown 본문에서 멘션된 사용자 식별자를 추출합니다.
  *
- * <p>판정 규칙과 테스트 벡터는 {@code docs/spec/task-mentions.md}에 있습니다. 코드 블록과 인라인 코드 안의 표기는 링크로 파싱되지 않으므로 따로
- * 제외하지 않습니다.
+ * <p>판정 규칙과 테스트 벡터는 {@code docs/spec/task-mentions.md}에 있습니다. 서버의 판정은 사용자가 웹 에디터에서 멘션으로 보는 것과 같아야
+ * 하므로, 웹 에디터가 해석하지 않는 들여쓰기 코드 블록과 HTML 블록은 파싱하지 않아 일반 문단으로 읽습니다. 펜스 코드 블록과 인라인 코드 안의 표기는 링크로 파싱되지
+ * 않으므로 따로 제외하지 않습니다.
  */
 public final class MentionParser {
 
@@ -26,7 +33,16 @@ public final class MentionParser {
 
   // 자동 링크를 원문 첫 글자로 구분하려고 인라인 노드의 원문 위치를 함께 파싱합니다.
   private static final Parser PARSER =
-      Parser.builder().includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES).build();
+      Parser.builder()
+          .enabledBlockTypes(
+              Set.of(
+                  Heading.class,
+                  ThematicBreak.class,
+                  FencedCodeBlock.class,
+                  BlockQuote.class,
+                  ListBlock.class))
+          .includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES)
+          .build();
 
   private MentionParser() {}
 
@@ -52,6 +68,10 @@ public final class MentionParser {
                   userIds.add(parseUserId(destination, field));
                 }
               }
+
+              // 이미지 설명은 웹 에디터에서 일반 텍스트로 표시되므로 그 안의 링크는 멘션이 아닙니다.
+              @Override
+              public void visit(Image image) {}
             });
     return userIds;
   }
