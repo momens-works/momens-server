@@ -164,7 +164,8 @@ class SignalCreatedDeliveryMaterializerIntegrationTest extends AbstractPostgresI
                     "decision",
                     "결제 정책 결정 3일째 보류",
                     "설명",
-                    "전체 영향")));
+                    "전체 영향",
+                    Instant.EPOCH)));
     when(workspaceMembershipReader.listMemberUserIds(WORKSPACE_ID))
         .thenReturn(List.of(MEMBER_A, MEMBER_B));
   }

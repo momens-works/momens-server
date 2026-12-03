@@ -16,7 +16,7 @@
 | `mcp` | MCP OAuth protocol·grant·token·transport·도구 |
 | `workspace` | 워크스페이스·멤버십·초대·RBAC·라벨 발급 |
 | `project` | 프로젝트·마일스톤·작업·작업 업데이트·decision·blocker |
-| `signal` | Signal 원본 조회·사용자 action ledger·action outbox |
+| `signal` | Signal 원본 조회, 사용자 action ledger, action outbox, 시그널 생성 이벤트 소비 및 요약 문단 생성 요청 |
 | `outbox` | 호출자 트랜잭션에 참여하는 append-only 이벤트 기록과 조회 |
 | `notification` | Signal push 소비·발송·설치 lifecycle |
 | `mobile` | 모바일 HTTP 표면과 화면 조합, 앱 최소 지원 버전 정책 |
@@ -184,11 +184,12 @@ worker-first 활성화 조건은 [운영 준비 대장](../prod-readiness-ledger
   watermark 등 소비 상태 관리는 이 모듈이 아니라 consumer가 소유한다.
 - `issued_by`는 이 서버가 발행하는 이벤트만 다루므로 `api-server`로 고정한다. worker가 발행하는
   `signal.created`는 worker 쪽 책임이다. dev Signal 생성 도구만 `api-server`로 같은 이벤트를 기록한다.
-- 다른 도메인 모듈을 참조하지 않는다. 도메인 producer가 쓰기 public API를, `notification`이
-  조회 public API를 사용한다.
-- outbox 소비(consumer)의 상태 관리·재시도·DLQ는 이 모듈의 책임이 아니다. worker의 projection 소비는
+- 다른 도메인 모듈을 참조하지 않는다. 도메인 producer가 쓰기 public API를, `notification`과
+  `signal`이 조회 public API를 사용한다.
+- outbox consumer의 상태 관리, 재시도, DLQ는 이 모듈의 책임이 아니다. worker의 projection 소비는
   ADR-0008, api-server의 `signal.created` notification 소비(`notification` 모듈)는 ADR-0009를
-  따르며 둘 다 별도 구현이다.
+  따른다. 시그널 생성 이벤트를 소비하여 요약 문단 생성을 요청하는 `signal` 모듈의 consumer는
+  ADR-0026을 따른다. 각 consumer는 이벤트 처리 상태를 독립적으로 관리한다.
 
 ## source·context
 
@@ -215,8 +216,9 @@ context의 `EntityRelationReader`·`EntityRelationWriter`는 연결을 조회·�
 
 ## Signal·notification·Minsu 내부 경계
 
-- Signal의 query/action은 nested 모듈이고 공개 계약은 root에 둔다. action은 `SignalReader`로
-  읽는다. facade의 멱등·충돌 처리와 executor의 원자 쓰기를 분리한다. backing과 action의 소유권은
+- Signal의 query, action, consume은 nested 모듈이며 공개 계약은 root에 둔다.
+  하위 모듈 간 Signal 원본 조회는 공개 계약을 통해 이루어지며, 다른 하위 모듈의 내부 구현에 의존하지 않는다.
+  facade의 멱등·충돌 처리와 executor의 원자 쓰기를 분리한다. backing과 action의 소유권은
   [ADR-0007](../adr/0007-signal-backing-and-module-boundary.md)·
   [ADR-0011](../adr/0011-signal-evidence-and-task-draft-contract.md)을 따른다.
 - notification의 device·consume·dispatch·fcm은 변경 이유가 다른 nested 모듈이다.
