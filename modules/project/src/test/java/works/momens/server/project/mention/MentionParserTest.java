@@ -3,91 +3,49 @@ package works.momens.server.project.mention;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import works.momens.server.common.api.CommonErrorCode;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import works.momens.server.common.api.FieldValidationDetails;
 import works.momens.server.common.api.FieldValidationException;
 
-/** 멘션 표기 계약(docs/spec/task-mentions.md)의 테스트 벡터입니다. 스펙의 벡터 표와 같은 입력을 검증합니다. */
+/**
+ * 멘션 판정을 FE와 공유하는 테스트 벡터 파일(docs/spec/task-mention-vectors.json)로 검증합니다. 파일 경로는 빌드가 시스템 프로퍼티로
+ * 전달합니다.
+ */
 class MentionParserTest {
 
-  private static final String ALICE = "0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f";
-  private static final String BOB = "7c9d1e2f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
+  private static final String VECTORS_PATH_PROPERTY = "momens.task-mention-vectors.path";
 
-  @Test
-  @DisplayName("canonical 표기의 사용자 식별자를 추출한다")
-  void extractsCanonicalMention() {
-    assertThat(MentionParser.extract("[@홍길동](momens://user/" + ALICE + ") 확인 부탁드려요", "body"))
-        .containsExactly(UUID.fromString(ALICE));
-  }
-
-  @Test
-  @DisplayName("여러 사용자를 본문 순서대로 중복 없이 추출한다")
-  void extractsDistinctMentionsInOrder() {
-    String markdown =
-        "[@밥](momens://user/"
-            + BOB
-            + ") [@홍길동](momens://user/"
-            + ALICE
-            + ") 다시 [@밥](momens://user/"
-            + BOB
-            + ")";
-
-    assertThat(MentionParser.extract(markdown, "body"))
-        .containsExactly(UUID.fromString(BOB), UUID.fromString(ALICE));
-  }
-
-  @Test
-  @DisplayName("대문자 UUID도 같은 사용자로 추출한다")
-  void normalizesUppercaseUuid() {
-    assertThat(MentionParser.extract("[@홍길동](momens://user/" + ALICE.toUpperCase() + ")", "body"))
-        .containsExactly(UUID.fromString(ALICE));
-  }
-
-  @Test
-  @DisplayName("링크 텍스트는 판정에 쓰지 않는다")
-  void ignoresLinkText() {
-    assertThat(MentionParser.extract("[담당자 \\[PM\\]](momens://user/" + ALICE + ")", "body"))
-        .containsExactly(UUID.fromString(ALICE));
+  static Stream<Arguments> vectors() {
+    String path = System.getProperty(VECTORS_PATH_PROPERTY);
+    assertThat(path).as(VECTORS_PATH_PROPERTY + " 시스템 프로퍼티가 필요합니다").isNotBlank();
+    JsonNode vectors = new ObjectMapper().readTree(Path.of(path).toFile()).get("vectors");
+    return vectors.valueStream().map(vector -> Arguments.of(vector.get("name").asString(), vector));
   }
 
   @ParameterizedTest(name = "{0}")
-  @ValueSource(
-      strings = {
-        "[@홍길동][r]\n\n[r]: momens://user/" + ALICE,
-        "[@홍길동](<momens://user/" + ALICE + ">)",
-        "> [@홍길동](momens://user/" + ALICE + ")",
-      })
-  @DisplayName("참조 링크, 꺾쇠 destination, 인용문 안의 링크도 멘션으로 추출한다")
-  void extractsOtherLinkForms(String markdown) {
-    assertThat(MentionParser.extract(markdown, "body")).containsExactly(UUID.fromString(ALICE));
-  }
+  @MethodSource("vectors")
+  @DisplayName("공유 테스트 벡터의 입력마다 기대한 사용자를 추출하거나 거부한다")
+  void matchesSharedVector(String name, JsonNode vector) {
+    String markdown = vector.get("markdown").asString();
+    if (vector.path("invalid").asBoolean(false)) {
+      assertThatThrownBy(() -> MentionParser.extract(markdown, "body"))
+          .isInstanceOf(FieldValidationException.class);
+      return;
+    }
+    List<UUID> expected =
+        vector.get("mentions").valueStream().map(id -> UUID.fromString(id.asString())).toList();
 
-  @ParameterizedTest(name = "{0}")
-  @ValueSource(
-      strings = {
-        "@홍길동 확인 부탁드려요",
-        "[문서](https://momens.works/docs)",
-        "`[@홍길동](momens://user/" + ALICE + ")`",
-        "```\n[@홍길동](momens://user/" + ALICE + ")\n```",
-        "~~~md\n[@홍길동](momens://user/" + ALICE + ")\n~~~",
-        "    [@홍길동](momens://user/" + ALICE + ")",
-        "\\[@홍길동](momens://user/" + ALICE + ")",
-        "![@홍길동](momens://user/" + ALICE + ")",
-        "<a href=\"momens://user/" + ALICE + "\">@홍길동</a>",
-        "<momens://user/" + ALICE + ">",
-        "> <momens://user/" + ALICE + ">",
-        "<momens://user/abc>",
-        "1. canonical 표기는 `[@표시이름](momens://user/<UUID>)`입니다.\n\n"
-            + "```sql\nselect count(*) from tasks where description like '%momens://user/%';\n```",
-      })
-  @DisplayName("멘션 표기가 아니거나 코드 문맥에 있으면 추출하지 않는다")
-  void ignoresNonMentions(String markdown) {
-    assertThat(MentionParser.extract(markdown, "body")).isEmpty();
+    assertThat(MentionParser.extract(markdown, "body")).containsExactlyElementsOf(expected);
   }
 
   @Test
@@ -96,24 +54,15 @@ class MentionParserTest {
     assertThat(MentionParser.extract(null, "body")).isEmpty();
   }
 
-  @ParameterizedTest(name = "{0}")
-  @ValueSource(
-      strings = {
-        "[@홍길동](momens://user/abc)",
-        "[@홍길동](momens://user/)",
-        "[@홍길동](momens://user/" + ALICE + "/extra)",
-        "[@홍길동](momens://user/" + ALICE + "?x=1)",
-      })
-  @DisplayName("momens://user/ 뒤가 UUID 형식이 아니면 요청 필드의 검증 오류로 거부한다")
-  void rejectsInvalidUuid(String markdown) {
-    assertThatThrownBy(() -> MentionParser.extract(markdown, "description"))
-        .isInstanceOf(FieldValidationException.class)
-        .satisfies(exception -> {
-          FieldValidationException validation = (FieldValidationException) exception;
-          assertThat(validation.getErrorCode()).isEqualTo(CommonErrorCode.COMMON_VALIDATION_FAILED);
-          assertThat(((FieldValidationDetails) validation.getDetails()).fields())
-              .extracting(FieldValidationDetails.FieldViolation::field)
-              .containsExactly("description");
-        });
+  @Test
+  @DisplayName("UUID 형식이 잘못되면 본문을 보낸 요청 필드의 검증 오류로 거부한다")
+  void rejectsInvalidUuidWithRequestField() {
+    assertThatThrownBy(() -> MentionParser.extract("[@홍길동](momens://user/abc)", "description"))
+        .isInstanceOfSatisfying(
+            FieldValidationException.class,
+            exception ->
+                assertThat(((FieldValidationDetails) exception.getDetails()).fields())
+                    .extracting(FieldValidationDetails.FieldViolation::field)
+                    .containsExactly("description"));
   }
 }
