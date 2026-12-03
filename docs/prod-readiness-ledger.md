@@ -154,7 +154,7 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
 ## Minsu 활성화와 복구
 
 공개 경계·원자성은 [모듈 맵](design/module-map.md#minsu-생성반영-경계), 응답 의미는
-[모바일 명세](spec/mobile-api.md), 지표는 [인벤토리](design/metrics-inventory.md#minsu)를 따릅니다.
+[OpenAPI 스냅샷](spec/openapi.json)과 [모바일 명세](spec/mobile-api.md), 지표는 [인벤토리](design/metrics-inventory.md#minsu)를 따릅니다.
 
 ### 실행 한계와 복구
 

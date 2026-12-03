@@ -42,7 +42,7 @@ public record TaskDetailResponse(
     @Schema(description = "완료 기준") ChecklistResponse checklist,
     @Schema(description = "작업에 직접 연결된 소스 목록. 연결한 시각의 내림차순이며, 연결된 소스가 없으면 빈 배열")
         List<MaterialResponse> materials,
-    @Schema(description = "질문 목록. 민수가 정한 순서이며 순서 값이 같으면 id 순입니다. 민수가 만든 질문이 없으면 빈 배열")
+    @Schema(description = "질문 목록. 배열 순서대로 표시하며, 민수가 만든 질문이 없으면 빈 배열")
         List<OpenQuestionResponse> openQuestions,
     @Schema(description = "다음 행동. 민수가 아직 만들지 않았으면 null", nullable = true, maxLength = 100)
         String nextAction,
