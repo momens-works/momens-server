@@ -18,9 +18,10 @@ task 본문(`tasks.description`)과 task 댓글(`task_updates.body`, `kind=comme
 ## 판정
 
 - CommonMark 링크 중 destination이 `momens://user/`로 시작하는 것을 멘션으로 봅니다. 링크 텍스트는
-  판정에 사용하지 않으며, 참조 링크와 꺾쇠로 감싼 destination도 포함합니다.
+  판정에 사용하지 않으며, 참조 링크와 꺾쇠로 감싼 destination도 포함합니다. destination의 HTML 엔티티는
+  디코딩한 뒤 판정하고, 링크 텍스트 안에 링크가 있으면 CommonMark대로 안쪽 링크를 판정합니다.
 - 자동 링크(`<momens://user/<UUID>>`)는 표시 이름이 없어 멘션이 아닙니다.
-- 일반 `@이름`, 다른 destination의 링크, 이미지(설명 안의 링크 포함), HTML 태그, 펜스 코드 블록과 인라인
+- 일반 `@이름`, 다른 destination의 링크, 이미지(설명 안의 링크 포함), HTML 태그(속성 포함)와 주석, 펜스 코드 블록과 인라인
   코드 안의 표기, 백슬래시 이스케이프로 링크가 되지 않은 표기는 멘션이 아닙니다.
 - 웹 에디터는 들여쓰기 코드 블록과 HTML 블록을 해석하지 않고 일반 문단으로 표시합니다. 서버도 같은 기준으로
   판정하므로 그 안의 링크는 멘션입니다.

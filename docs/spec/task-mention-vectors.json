@@ -52,6 +52,20 @@
       ]
     },
     {
+      "name": "엔티티로 쓴 destination은 디코딩해 판정",
+      "markdown": "[@홍길동](momens://user/0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6&#x66;)",
+      "mentions": [
+        "0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f"
+      ]
+    },
+    {
+      "name": "링크 텍스트 안의 링크는 안쪽 링크로 판정",
+      "markdown": "[[@홍길동](momens://user/0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f)](https://example.com)",
+      "mentions": [
+        "0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f"
+      ]
+    },
+    {
       "name": "일반 @이름",
       "markdown": "@홍길동 확인 부탁드려요",
       "mentions": []
@@ -106,6 +120,23 @@
     {
       "name": "HTML 태그",
       "markdown": "<a href=\"momens://user/0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f\">@홍길동</a>",
+      "mentions": []
+    },
+    {
+      "name": "HTML 태그 사이의 링크",
+      "markdown": "<span>[@홍길동](momens://user/0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f)</span>",
+      "mentions": [
+        "0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f"
+      ]
+    },
+    {
+      "name": "HTML 태그 속성 안의 표기",
+      "markdown": "<span title=\"[@홍길동](momens://user/0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f)\">x</span>",
+      "mentions": []
+    },
+    {
+      "name": "HTML 주석 안의 표기",
+      "markdown": "<!-- [@홍길동](momens://user/0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f) -->",
       "mentions": []
     },
     {
