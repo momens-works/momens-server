@@ -40,9 +40,12 @@ public record TaskDetailResponse(
         LocalDate dueDate,
     @Schema(description = "설명. 작성 전이면 null", nullable = true) @Nullable String purpose,
     @Schema(description = "완료 기준") ChecklistResponse checklist,
-    @Schema(description = "연결된 소스 목록. 연결된 소스가 없으면 빈 배열") List<MaterialResponse> materials,
-    @Schema(description = "질문 목록. 민수가 만든 질문이 없으면 빈 배열") List<OpenQuestionResponse> openQuestions,
-    @Schema(description = "다음 행동. 민수가 아직 만들지 않았으면 null", nullable = true) String nextAction,
+    @Schema(description = "작업에 직접 연결된 소스 목록. 연결한 시각의 내림차순이며, 연결된 소스가 없으면 빈 배열")
+        List<MaterialResponse> materials,
+    @Schema(description = "질문 목록. 민수가 정한 순서이며 순서 값이 같으면 id 순입니다. 민수가 만든 질문이 없으면 빈 배열")
+        List<OpenQuestionResponse> openQuestions,
+    @Schema(description = "다음 행동. 민수가 아직 만들지 않았으면 null", nullable = true, maxLength = 100)
+        String nextAction,
     @Schema(
             description = MobileDraftStatus.DESCRIPTION,
             allowableValues = {"generating", "ready"},
@@ -75,7 +78,7 @@ public record TaskDetailResponse(
   public record MaterialResponse(
       @Schema(description = "소스 식별자(source_ref id)") UUID id,
       @Schema(description = "제목", nullable = true) String title,
-      @Schema(description = "요약", nullable = true) String summary,
+      @Schema(description = "요약. 원본에 snippet이 없으면 본문을 반환합니다.", nullable = true) String summary,
       @Schema(
               description = "원본 출처입니다(예: slack, github, figma, notion, file). 목록에 없는 값이 올 수 있습니다.",
               example = "figma")
@@ -85,7 +88,8 @@ public record TaskDetailResponse(
 
   @Schema(description = "질문")
   public record OpenQuestionResponse(
-      @Schema(description = "질문 식별자") UUID id, @Schema(description = "질문 본문") String body) {}
+      @Schema(description = "질문 식별자") UUID id,
+      @Schema(description = "질문 본문", maxLength = 50) String body) {}
 
   public static TaskDetailResponse from(MobileTaskDetailView view) {
     MobileTaskDetail detail = view.detail();

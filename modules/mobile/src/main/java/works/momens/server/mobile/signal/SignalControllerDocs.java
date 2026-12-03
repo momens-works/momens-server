@@ -79,9 +79,9 @@ interface SignalControllerDocs {
           "시그널을 원탭으로 작업에 등록합니다. 요청 body는 없고, 생성된 작업은 todo 상태로 시작합니다. 동기 경로에서는 민수가 생성한 draft(title, role, priority)로 작업을 만듭니다."
               + " 생성 비활성·설정 무효·입력 부족·생성 실패·출력 무효 시에는 시그널 제목으로 만든 fallback을 사용합니다."
               + " 비동기 경로에서는 fallback으로 먼저 생성하고 draft_status가 generating인 동안 후속 생성을 진행합니다. 생성 결과는 title, role, priority가 초기 값과 같을 때만 반영하며, 생성 실패나 선행 편집 등으로 반영되지 않을 수 있습니다."
-              + " draft_status가 ready가 되면 후속 생성이 종료된 상태이며 성공 여부를 뜻하지 않습니다. 최신 값은 작업 상세 조회로 확인합니다."
+              + " draft_status는 generating에 머무르지 않고 반드시 ready가 되며, ready는 후속 생성이 종료된 상태로 성공 여부를 뜻하지 않습니다. 최신 값은 작업 상세 조회로 확인합니다."
               + " 같은 시그널에 같은 action을 재요청하면 새 작업을 만들지 않고 기존 결과를 200으로"
-              + " 반환합니다.")
+              + " 반환하며, 다른 action으로 이미 처리된 시그널이면 SIGNAL_INVALID_STATE입니다.")
   @ApiResponse(
       responseCode = "201",
       description = "새로 전환됨.",
@@ -102,7 +102,7 @@ interface SignalControllerDocs {
       summary = "시그널을 처리하지 않고 닫음(dismiss)",
       description =
           "시그널을 작업으로 전환하지 않고 처리 완료로 기록합니다. 물리 삭제가 아니며, 같은 시그널에 dismiss를 재요청하면 기존 결과를 200으로"
-              + " 반환합니다.")
+              + " 반환합니다. 다른 action으로 이미 처리된 시그널이면 SIGNAL_INVALID_STATE입니다.")
   @ApiResponse(
       responseCode = "200",
       description = "처리 완료(신규 또는 멱등 replay).",
