@@ -2,8 +2,8 @@
 
 task 본문(`tasks.description`)과 task 댓글(`task_updates.body`, `kind=comment`)에서 워크스페이스
 멤버를 멘션하는 표기와 서버의 판정 규칙입니다. FE와 서버가 함께 지키는 계약이므로 한쪽만 바꾸지
-않습니다. 아래 [테스트 벡터](#테스트-벡터)는 서버 `MentionParserTest`와 FE 직렬화 테스트가 같은 입력으로
-검증합니다.
+않습니다. 서버는 `MentionParserTest`로 아래 [테스트 벡터](#테스트-벡터)를 검증하며, FE 직렬화 테스트도
+같은 입력으로 검증해야 합니다.
 
 ## 표기
 
@@ -17,8 +17,9 @@ task 본문(`tasks.description`)과 task 댓글(`task_updates.body`, `kind=comme
 
 ## 판정
 
-- CommonMark 링크 중 destination이 `momens://user/`로 시작하는 것을 멘션으로 봅니다. 자동 링크
-  (`<momens://user/<UUID>>`)도 포함하며, 링크 텍스트는 판정에 사용하지 않습니다.
+- CommonMark 링크 중 destination이 `momens://user/`로 시작하는 것을 멘션으로 봅니다. 링크 텍스트는
+  판정에 사용하지 않으며, 참조 링크와 꺾쇠로 감싼 destination도 포함합니다.
+- 자동 링크(`<momens://user/<UUID>>`)는 표시 이름이 없어 멘션이 아닙니다.
 - 일반 `@이름`, 다른 destination의 링크, 이미지, HTML 태그, 코드 블록과 인라인 코드 안의 표기, 백슬래시
   이스케이프로 링크가 되지 않은 표기는 멘션이 아닙니다.
 - 한 본문에서 같은 사용자를 여러 번 멘션해도 관계는 한 건입니다.
@@ -28,15 +29,16 @@ task 본문(`tasks.description`)과 task 댓글(`task_updates.body`, `kind=comme
 ## 거부
 
 웹·모바일·MCP의 task 생성·본문 수정과 댓글 생성이 같은 규칙을 따르며, 거부하면 본문과 관계를 모두
-저장하지 않습니다.
+저장하지 않습니다. MCP는 같은 조건을 도구 오류(`isError: true`)로 응답합니다.
 
 | 조건 | 응답 |
 | --- | --- |
 | `momens://user/` 뒤가 UUID 형식이 아닙니다(경로나 쿼리가 붙은 경우 포함). | `400 COMMON_VALIDATION_FAILED`. `details.fields[].field`는 본문을 보낸 요청 필드입니다. |
 | 새로 멘션한 사용자가 워크스페이스 멤버가 아닙니다. | `404 WORKSPACE_MEMBER_NOT_FOUND`. `details`에 `workspace_id`와 `user_id`를 담습니다. |
 
-멤버십은 새로 추가되는 멘션만 검증합니다. 이미 관계가 저장된 사용자가 워크스페이스를 떠나도 그 멘션이
-남은 본문은 계속 수정할 수 있습니다.
+멤버십은 관계가 저장되지 않은 사용자의 멘션만 검증합니다. 멘션된 사용자가 워크스페이스를 떠나도 그
+멘션이 남은 본문은 계속 수정할 수 있습니다. 반면 그 멘션을 본문에서 지워 저장한 뒤 다시 넣으면 새
+멘션이므로 `404`로 거부합니다.
 
 ## 관계
 
@@ -47,6 +49,8 @@ task 본문(`tasks.description`)과 task 댓글(`task_updates.body`, `kind=comme
   사용합니다.
 - 사용자별 역방향 조회는 삭제된 태스크와 삭제된 댓글을 제외합니다. 댓글을 소프트 삭제해도 관계 행은
   삭제하지 않습니다.
+- 워크스페이스를 떠난 사용자의 관계 행도 남으므로, 역방향 조회를 소비하는 기능은 현재 멤버십으로 결과를
+  걸러야 합니다.
 
 ## 테스트 벡터
 
@@ -58,11 +62,16 @@ task 본문(`tasks.description`)과 task 댓글(`task_updates.body`, `kind=comme
 | `[@B](momens://user/<B>) [@A](momens://user/<A>) [@B](momens://user/<B>)` | `<B>`, `<A>` |
 | `<A>`를 대문자로 쓴 canonical 표기 | `<A>` |
 | `[담당자 \[PM\]](momens://user/<A>)` | `<A>` |
-| `<momens://user/<A>>` | `<A>` |
+| `[@홍길동][r]`와 정의 줄 `[r]: momens://user/<A>` | `<A>` |
+| `[@홍길동](<momens://user/<A>>)` | `<A>` |
+| `> [@홍길동](momens://user/<A>)` | `<A>` |
+| `<momens://user/<A>>`, `> <momens://user/<A>>` | 없음 |
+| `<momens://user/abc>` | 없음 |
 | `@홍길동 확인 부탁드려요` | 없음 |
 | `[문서](https://momens.works/docs)` | 없음 |
 | 인라인 코드 안의 canonical 표기 | 없음 |
 | 펜스 코드 블록(백틱·물결표)과 들여쓰기 코드 블록 안의 canonical 표기 | 없음 |
+| `` 1. canonical 표기는 `[@표시이름](momens://user/<UUID>)`입니다. ``와 `momens://user/`를 담은 SQL 펜스 코드 블록이 이어지는 본문 | 없음 |
 | `\[@홍길동](momens://user/<A>)` | 없음 |
 | `![@홍길동](momens://user/<A>)` | 없음 |
 | `<a href="momens://user/<A>">@홍길동</a>` | 없음 |
