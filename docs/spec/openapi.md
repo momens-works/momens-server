@@ -167,7 +167,7 @@ Request/response DTO는 `record`를 기본으로 하고 `@Schema`로 문서화�
 목록 필드에는 `@ArraySchema(schema = @Schema(implementation = ...))`를 지정해 스키마에 enum을 생성합니다.
 `allowableValues`로 값 목록을 직접 쓰지 않습니다.
 엔드포인트마다 응답 값이 하나로 고정된 필드는 도메인 enum 전체 대신 `@Schema(_const = "...")`로 그 값을 선언합니다.
-const 값은 CHECK 제약과 연결된 저장 값 중 하나여야 합니다.
+const 값은 그 필드를 저장하는 컬럼의 CHECK 제약과 연결된 저장 값 중 하나여야 하며, `OpenApiEnumSchemaTest`에 필드와 컬럼을 함께 등록합니다.
 
 요청과 응답의 모든 스키마 속성은 다음을 따릅니다.
 
