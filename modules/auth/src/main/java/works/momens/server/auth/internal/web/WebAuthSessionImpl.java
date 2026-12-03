@@ -95,10 +95,7 @@ class WebAuthSessionImpl implements WebAuthSession {
           }
         });
     return new WebAuthCookieUpdate(
-        List.of(
-            cookies.clearAccessToken().toString(),
-            cookies.clearRefreshToken().toString(),
-            cookies.clearLegacySessionToken().toString()));
+        List.of(cookies.clearAccessToken().toString(), cookies.clearRefreshToken().toString()));
   }
 
   private String failureUri(String error) {
