@@ -34,3 +34,14 @@ dependencies {
     // User 엔티티는 project 패키지 밖이라 매핑되지 않습니다).
     testImplementation project(':user')
 }
+
+// 멘션 판정 테스트 벡터는 FE와 공유하는 docs/spec 파일이 정본입니다. 파일만 바뀌어도 테스트가 다시 돌도록
+// 입력으로 선언합니다.
+def taskMentionVectorsFile = rootProject.file('docs/spec/task-mention-vectors.json')
+
+tasks.named('test', Test) {
+    systemProperty 'momens.task-mention-vectors.path', taskMentionVectorsFile.absolutePath
+    inputs.files(taskMentionVectorsFile)
+            .withPropertyName('taskMentionVectors')
+            .withPathSensitivity(PathSensitivity.NONE)
+}
