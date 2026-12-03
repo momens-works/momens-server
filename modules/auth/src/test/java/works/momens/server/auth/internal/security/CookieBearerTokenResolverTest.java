@@ -43,10 +43,10 @@ class CookieBearerTokenResolverTest {
   }
 
   @Test
-  @DisplayName("access_token 쿠키가 아닌 쿠키에서는 토큰을 읽지 않는다")
-  void ignoresCookiesOtherThanAccessCookie() {
+  @DisplayName("레거시 session_token 쿠키로는 토큰을 읽지 않는다")
+  void ignoresLegacySessionTokenCookie() {
     MockHttpServletRequest request = new MockHttpServletRequest();
-    request.setCookies(new Cookie("session_token", "other-jwt"));
+    request.setCookies(new Cookie("session_token", "legacy-jwt"));
 
     assertThat(resolver.resolve(request)).isNull();
   }
