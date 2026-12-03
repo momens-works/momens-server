@@ -48,7 +48,7 @@ public record UpdateTaskRequest(
     @Schema(description = "상태", example = "in_progress") @NotNull TaskStatus status,
     @Schema(
             description =
-                "설명. 생략하거나 null로 보내면 기존 설명을 제거합니다. 빈 문자열도 허용합니다." + TaskPolicy.MENTION_DESCRIPTION,
+                "설명. 생략하거나 null로 보내면 기존 설명을 제거합니다. 빈 문자열도 허용합니다. `[@표시이름](momens://user/<UUID>)` 링크는 멘션으로 저장합니다.",
             nullable = true)
         @Size(max = 300)
         String purpose,

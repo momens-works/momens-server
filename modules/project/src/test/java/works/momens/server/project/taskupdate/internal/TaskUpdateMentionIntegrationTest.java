@@ -179,8 +179,10 @@ class TaskUpdateMentionIntegrationTest extends AbstractPostgresIntegrationTest {
             .setParameter("limit", 10)
             .getResultList();
 
+    // 정렬까지 인덱스가 처리하면 계획에 Sort 노드가 남지 않습니다.
     assertThat(String.join("\n", plan))
-        .contains("idx_task_update_mentions_mentioned_user_created_at");
+        .contains("idx_task_update_mentions_mentioned_user_created_at")
+        .doesNotContain("Sort");
   }
 
   private TaskUpdateDetail comment(String body) {
