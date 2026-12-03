@@ -95,10 +95,7 @@ class Task extends BaseEntity {
   @BatchSize(size = 100)
   private SortedSet<TaskRole> roles = new TreeSet<>();
 
-  /**
-   * 본문이 멘션한 사용자 목록입니다. 사용자별 역방향 조회를 위해 본문과 별도로 {@code task_mentions} 테이블에 저장합니다. role 목록과 같이 유지되는
-   * 행은 남기고 바뀐 행만 추가·삭제하므로, 유지되는 멘션의 {@code created_at}은 처음 멘션된 시각으로 남습니다.
-   */
+  /** 본문이 멘션한 사용자 목록입니다. 사용자별 역방향 조회를 위해 본문과 별도로 저장합니다. */
   @ElementCollection
   @CollectionTable(name = "task_mentions", joinColumns = @JoinColumn(name = "task_id"))
   @Column(name = "mentioned_user_id", nullable = false, columnDefinition = "uuid")

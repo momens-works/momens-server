@@ -55,11 +55,16 @@ class MentionParserTest {
         .containsExactly(UUID.fromString(ALICE));
   }
 
-  @Test
-  @DisplayName("destination이 momens://user/인 자동 링크도 멘션으로 추출한다")
-  void extractsAutolink() {
-    assertThat(MentionParser.extract("<momens://user/" + ALICE + ">", "body"))
-        .containsExactly(UUID.fromString(ALICE));
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(
+      strings = {
+        "[@홍길동][r]\n\n[r]: momens://user/" + ALICE,
+        "[@홍길동](<momens://user/" + ALICE + ">)",
+        "> [@홍길동](momens://user/" + ALICE + ")",
+      })
+  @DisplayName("참조 링크, 꺾쇠 destination, 인용문 안의 링크도 멘션으로 추출한다")
+  void extractsOtherLinkForms(String markdown) {
+    assertThat(MentionParser.extract(markdown, "body")).containsExactly(UUID.fromString(ALICE));
   }
 
   @ParameterizedTest(name = "{0}")
@@ -74,6 +79,9 @@ class MentionParserTest {
         "\\[@홍길동](momens://user/" + ALICE + ")",
         "![@홍길동](momens://user/" + ALICE + ")",
         "<a href=\"momens://user/" + ALICE + "\">@홍길동</a>",
+        "<momens://user/" + ALICE + ">",
+        "> <momens://user/" + ALICE + ">",
+        "<momens://user/abc>",
         "1. canonical 표기는 `[@표시이름](momens://user/<UUID>)`입니다.\n\n"
             + "```sql\nselect count(*) from tasks where description like '%momens://user/%';\n```",
       })

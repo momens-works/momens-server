@@ -155,6 +155,68 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("생성 본문에 멤버가 아닌 사용자를 멘션하면 태스크를 저장하지 않고 거부한다")
+  void createRejectsNonMemberMention() {
+    UUID outsider = ProjectSeedSql.insertUser(entityManager, "outsider@momens.works");
+    when(workspaceMembershipReader.roleOf(workspaceId, outsider)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> create(mention(outsider)))
+        .isInstanceOf(BusinessException.class)
+        .extracting(exception -> ((BusinessException) exception).getErrorCode())
+        .isEqualTo(MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND);
+    assertThat(taskRepository.count()).isZero();
+  }
+
+  @Test
+  @DisplayName("본문 수정에서 멤버가 아닌 사용자를 새로 멘션하면 본문과 멘션을 바꾸지 않고 거부한다")
+  void patchRejectsNewNonMemberMention() {
+    UUID taskId = create(mention(alice));
+    UUID outsider = ProjectSeedSql.insertUser(entityManager, "outsider@momens.works");
+    when(workspaceMembershipReader.roleOf(workspaceId, outsider)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> taskWriter.patch(patchDescription(taskId, mention(outsider))))
+        .isInstanceOf(BusinessException.class)
+        .extracting(exception -> ((BusinessException) exception).getErrorCode())
+        .isEqualTo(MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND);
+    entityManager.clear();
+    assertThat(taskRepository.findById(taskId).orElseThrow().getDescription())
+        .isEqualTo(mention(alice));
+    assertThat(mentionedUsers(taskId)).containsOnlyKeys(alice);
+  }
+
+  @Test
+  @DisplayName("멘션을 지웠다가 다시 넣으면 새 관계로 저장해 생성 시각이 바뀐다")
+  void readdedMentionGetsNewCreatedAt() {
+    UUID taskId = create(mention(alice));
+    Instant firstAt = Instant.parse("2026-11-10T00:00:00Z");
+    setMentionedAt(taskId, firstAt);
+    entityManager.clear();
+
+    taskWriter.patch(patchDescription(taskId, "멘션 없음"));
+    entityManager.flush();
+    entityManager.clear();
+    taskWriter.patch(patchDescription(taskId, mention(alice)));
+    entityManager.flush();
+
+    assertThat(mentionedUsers(taskId).get(alice)).isAfter(firstAt);
+  }
+
+  @Test
+  @DisplayName("멤버가 아니게 된 사용자의 멘션을 지웠다가 다시 넣으면 새 멘션으로 보고 거부한다")
+  void readdingFormerMemberMentionIsRejected() {
+    UUID taskId = create(mention(alice));
+    taskWriter.patch(patchDescription(taskId, "멘션 없음"));
+    entityManager.flush();
+    entityManager.clear();
+    when(workspaceMembershipReader.roleOf(workspaceId, alice)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> taskWriter.patch(patchDescription(taskId, mention(alice))))
+        .isInstanceOf(BusinessException.class)
+        .extracting(exception -> ((BusinessException) exception).getErrorCode())
+        .isEqualTo(MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND);
+  }
+
+  @Test
   @DisplayName("UUID 형식이 잘못된 멘션은 요청 필드의 검증 오류로 거부한다")
   void rejectsInvalidUuid() {
     UUID taskId = create(null);
@@ -204,7 +266,10 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
             .setParameter("limit", 10)
             .getResultList();
 
-    assertThat(String.join("\n", plan)).contains("idx_task_mentions_mentioned_user_created_at");
+    // 정렬까지 인덱스가 처리하면 계획에 Sort 노드가 남지 않습니다.
+    assertThat(String.join("\n", plan))
+        .contains("idx_task_mentions_mentioned_user_created_at")
+        .doesNotContain("Sort");
   }
 
   private UUID create(String description) {

@@ -11,6 +11,11 @@ public class TaskUpdateMentionId implements Serializable {
 
   public TaskUpdateMentionId() {}
 
+  TaskUpdateMentionId(UUID taskUpdateId, UUID mentionedUserId) {
+    this.taskUpdateId = taskUpdateId;
+    this.mentionedUserId = mentionedUserId;
+  }
+
   @Override
   public boolean equals(Object o) {
     if (this == o) {

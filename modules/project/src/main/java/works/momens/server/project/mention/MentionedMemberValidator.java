@@ -19,8 +19,7 @@ public class MentionedMemberValidator {
   /**
    * 멤버가 아닌 사용자가 있으면 첫 사용자로 {@code WORKSPACE_MEMBER_NOT_FOUND}를 던집니다.
    *
-   * <p>이미 관계가 저장된 사용자는 호출자가 제외하고 전달합니다. 멘션된 뒤 워크스페이스를 떠난 사용자의 멘션은 본문에 남아 있어도 다른 수정을 막지 않아야 하기
-   * 때문입니다.
+   * <p>검증할 사용자는 호출자가 정합니다. task 본문 수정은 이미 관계가 저장된 사용자를 제외하고 전달합니다.
    */
   public void requireMembers(UUID workspaceId, Collection<UUID> userIds) {
     for (UUID userId : userIds) {
