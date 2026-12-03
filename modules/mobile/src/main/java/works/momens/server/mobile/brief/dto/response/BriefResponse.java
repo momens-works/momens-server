@@ -31,7 +31,9 @@ public record BriefResponse(
 
   @Schema(description = "시그널 요약")
   public record SignalSummaryResponse(
-      @Schema(description = "시그널 요약 문단. 민수가 아직 만들지 않았으면 null로 포함됩니다.", nullable = true)
+      @Schema(
+              description = "시그널 요약 문단. 당일 시그널이 없거나 요약 문단이 아직 생성되지 않은 경우에는 null로 포함됩니다.",
+              nullable = true)
           String summary,
       @Schema(description = "필터 칩 목록. all이 맨 앞이고 나머지는 라벨 글자수 오름차순과 알파벳순")
           List<FilterResponse> filters,

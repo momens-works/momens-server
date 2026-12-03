@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.CursorPageParams;
+import works.momens.server.minsu.SignalDigestReader;
 import works.momens.server.mobile.MobileClock;
 import works.momens.server.mobile.MobileTaskPriority;
 import works.momens.server.project.core.ProjectErrorCode;
@@ -21,22 +22,21 @@ import works.momens.server.project.core.ProjectSnapshot;
 import works.momens.server.project.task.BoardTask;
 import works.momens.server.project.task.TaskProgressReader;
 import works.momens.server.project.task.TaskReader;
-import works.momens.server.signal.SignalDigestReader;
+import works.momens.server.signal.BriefDay;
 import works.momens.server.signal.SignalListService;
 import works.momens.server.signal.SignalSummary;
 import works.momens.server.signal.SignalSummaryPage;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 
 /**
- * 모바일 브리프 표면의 조합 서비스. project(스냅샷, 태스크), signal(당일 시그널 요약), workspace(멤버십) public API를 조합하고 도메인 정책을
- * 소유하지 않습니다.
+ * 모바일 브리프 조회 결과를 구성하는 서비스입니다. 프로젝트 정보를 조합하여 워크스페이스 멤버에게 제공하며, 각 도메인의 정책은 해당 도메인에서 관리합니다.
  *
  * <p>project 조회 결과가 workspace id를 포함하므로(태스크 상세와 같은 방식) project가 있는지 확인한 뒤 workspace를 따로 조회하지 않고 바로
  * 멤버십을 검사합니다. signal 목록 서비스도 자체적으로 접근을 검사해 브리프의 검사와 일부 겹치지만, 단순 조회 수준이라 그대로 두었습니다.
  *
  * <p>브리프는 오늘의 브리프라 그날 생성된 시그널을 처리 여부와 무관하게 봅니다(MOM-81). 시그널 요약 필터 칩(당일 시그널의 type으로 데이터 기반 구성, 라벨과
- * 정렬), 오늘의 하루 경계({@link BriefDay}), 페이지 기본 크기, 현재 우선순위 구성(후보 상태와 정렬, 상위 4개)은 모바일 조합 규칙이므로 이 서비스와
- * {@link SignalTypeLabel}, {@link MobileTaskPriority}가 소유합니다.
+ * 정렬), 페이지 기본 크기, 현재 우선순위 구성(후보 상태와 정렬, 상위 4개)은 모바일 조합 규칙이므로 이 서비스와 {@link SignalTypeLabel}, {@link
+ * MobileTaskPriority}가 소유합니다.
  */
 @Service
 @RequiredArgsConstructor
@@ -103,10 +103,15 @@ class ProjectBriefService {
             null,
             MobileBrief.SIGNAL_SUMMARY_PAGE_SIZE);
     // 요약 문단은 시그널과 같은 하루 범위로 조회한다. 기준이 갈리면 어제 문단이 오늘 목록 위에 붙는다.
+    // 시그널 삭제는 요약 문단의 재생성 조건에 포함되지 않으므로,
+    // 당일 시그널이 모두 삭제된 경우에는 삭제된 시그널의 내용이 노출되지 않도록 기존 요약 문단을 제공하지 않습니다.
     String digest =
-        signalDigestReader
-            .findByCreatedRange(projectId, userId, today.from(), today.toExclusive())
-            .orElse(null);
+        countsByType.isEmpty()
+            ? null
+            : signalDigestReader
+                .findByCoveredRange(
+                    snapshot.workspaceId(), projectId, today.from(), today.toExclusive())
+                .orElse(null);
     return new MobileBrief(
         snapshot,
         progress,

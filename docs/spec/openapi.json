@@ -2071,7 +2071,7 @@
             ]
           },
           "summary" : {
-            "description" : "시그널 요약 문단. 민수가 아직 만들지 않았으면 null로 포함됩니다.",
+            "description" : "시그널 요약 문단. 당일 시그널이 없거나 요약 문단이 아직 생성되지 않은 경우에는 null로 포함됩니다.",
             "type" : [
               "string",
               "null"

@@ -1,4 +1,4 @@
-package works.momens.server.mobile.brief;
+package works.momens.server.signal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
