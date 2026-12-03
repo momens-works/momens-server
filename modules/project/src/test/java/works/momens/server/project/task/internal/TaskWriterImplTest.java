@@ -27,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.outbox.OutboxAppender;
+import works.momens.server.project.mention.MentionedMemberValidator;
 import works.momens.server.project.milestone.MilestoneDirectory;
 import works.momens.server.project.task.CreateTaskCommand;
 import works.momens.server.project.task.PatchTaskCommand;
@@ -48,6 +49,7 @@ class TaskWriterImplTest {
   @Mock private WorkspaceMembershipReader workspaceMembershipReader;
   @Mock private LabelAllocator labelAllocator;
   @Mock private OutboxAppender outboxAppender;
+  @Mock private MentionedMemberValidator mentionedMemberValidator;
   @InjectMocks private TaskWriterImpl taskWriter;
 
   @Test

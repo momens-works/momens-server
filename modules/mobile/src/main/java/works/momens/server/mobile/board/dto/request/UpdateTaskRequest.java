@@ -46,7 +46,10 @@ public record UpdateTaskRequest(
             nullable = true)
         JsonNullable<LocalDate> dueDate,
     @Schema(description = "상태", example = "in_progress") @NotNull TaskStatus status,
-    @Schema(description = "설명. 생략하거나 null로 보내면 기존 설명을 제거합니다. 빈 문자열도 허용합니다.", nullable = true)
+    @Schema(
+            description =
+                "설명. 생략하거나 null로 보내면 기존 설명을 제거합니다. 빈 문자열도 허용합니다." + TaskPolicy.MENTION_DESCRIPTION,
+            nullable = true)
         @Size(max = 300)
         String purpose,
     @Schema(

@@ -18,7 +18,7 @@ public record CreateWebTaskRequest(
     @Schema(description = "작업 제목", requiredMode = Schema.RequiredMode.REQUIRED)
         @Size(max = TaskPolicy.TITLE_MAX_LENGTH)
         String title,
-    @Schema(description = "작업 설명") String description,
+    @Schema(description = "작업 설명." + TaskPolicy.MENTION_DESCRIPTION) String description,
     @Schema(description = "작업 상태", defaultValue = "backlog") TaskStatus status,
     @Schema(description = "마일스톤 식별자", format = "uuid") UUID milestoneId,
     @Schema(description = "작업 우선순위", defaultValue = "medium") TaskPriority priority,

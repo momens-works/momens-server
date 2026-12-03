@@ -16,6 +16,7 @@ import works.momens.server.mobile.board.dto.response.ChecklistToggleResponse;
 import works.momens.server.mobile.board.dto.response.TaskDetailResponse;
 import works.momens.server.project.task.TaskErrorCode;
 import works.momens.server.user.UserErrorCode;
+import works.momens.server.workspace.membership.MembershipErrorCode;
 
 @Tag(name = "Mobile", description = "모바일 앱 진입 API")
 interface TaskControllerDocs {
@@ -49,6 +50,9 @@ interface TaskControllerDocs {
   @ApiException(
       value = TaskErrorCode.class,
       codes = {"TASK_NOT_FOUND", "TASK_CHECKLIST_ITEM_NOT_FOUND"})
+  @ApiException(
+      value = MembershipErrorCode.class,
+      codes = {"WORKSPACE_MEMBER_NOT_FOUND"})
   @ApiException(CommonErrorCode.class)
   void updateTask(
       @Parameter(description = "task 식별자") UUID taskId,

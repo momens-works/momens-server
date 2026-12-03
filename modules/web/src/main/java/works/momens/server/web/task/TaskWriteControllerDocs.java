@@ -18,6 +18,7 @@ import works.momens.server.web.task.dto.request.CreateWebTaskRequest;
 import works.momens.server.web.task.dto.request.UpdateWebTaskRequest;
 import works.momens.server.web.task.dto.response.TaskUpdateListResponse.UpdateResponse;
 import works.momens.server.web.task.dto.response.WebTaskResponse;
+import works.momens.server.workspace.membership.MembershipErrorCode;
 
 @Tag(name = "Web", description = "웹 진입 API")
 interface TaskWriteControllerDocs {
@@ -33,6 +34,9 @@ interface TaskWriteControllerDocs {
   @ApiException(
       value = ProjectErrorCode.class,
       codes = {"PROJECT_NOT_FOUND"})
+  @ApiException(
+      value = MembershipErrorCode.class,
+      codes = {"WORKSPACE_MEMBER_NOT_FOUND"})
   @ApiException(CommonErrorCode.class)
   WebTaskResponse create(
       @Parameter(description = "프로젝트 식별자") UUID projectId,
@@ -50,6 +54,9 @@ interface TaskWriteControllerDocs {
   @ApiException(
       value = TaskErrorCode.class,
       codes = {"TASK_NOT_FOUND"})
+  @ApiException(
+      value = MembershipErrorCode.class,
+      codes = {"WORKSPACE_MEMBER_NOT_FOUND"})
   @ApiException(CommonErrorCode.class)
   WebTaskResponse update(
       @Parameter(description = "작업 식별자") UUID taskId,
@@ -84,6 +91,9 @@ interface TaskWriteControllerDocs {
   @ApiException(
       value = TaskErrorCode.class,
       codes = {"TASK_NOT_FOUND"})
+  @ApiException(
+      value = MembershipErrorCode.class,
+      codes = {"WORKSPACE_MEMBER_NOT_FOUND"})
   @ApiException(CommonErrorCode.class)
   UpdateResponse createUpdate(
       @Parameter(description = "작업 식별자") UUID taskId,
