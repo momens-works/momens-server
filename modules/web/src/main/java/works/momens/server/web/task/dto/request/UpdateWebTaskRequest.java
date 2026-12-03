@@ -79,7 +79,7 @@ public final class UpdateWebTaskRequest {
     titleSet = true;
   }
 
-  @Schema(description = "작업 설명. null이면 설명을 제거합니다.")
+  @Schema(description = "작업 설명. null이면 설명을 제거합니다." + TaskPolicy.MENTION_DESCRIPTION)
   @JsonSetter("description")
   public void setDescription(String value) {
     description = value;

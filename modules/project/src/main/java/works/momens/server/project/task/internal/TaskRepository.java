@@ -15,6 +15,21 @@ import works.momens.server.project.task.TaskScope;
 
 interface TaskRepository extends JpaRepository<Task, UUID> {
 
+  /**
+   * 사용자를 본문에서 멘션한 태스크를 최근 멘션 순으로 조회합니다. 삭제된 태스크는 제외합니다. {@code (mentioned_user_id, created_at)}
+   * 인덱스를 사용할 수 있는지 통합 테스트가 이 SQL로 확인합니다.
+   */
+  String ACTIVE_BY_MENTIONED_USER_SQL =
+      """
+      select m.task_id
+      from task_mentions m
+      join tasks t on t.id = m.task_id
+      where m.mentioned_user_id = :userId
+        and t.deleted_at is null
+      order by m.created_at desc
+      limit :limit
+      """;
+
   /** 값이 바뀌지 않는 수정 요청도 커밋 시 읽은 버전을 검사합니다. */
   @Lock(LockModeType.OPTIMISTIC)
   @Query("select e from Task e where e.id = :id and e.deletedAt is null")
@@ -105,4 +120,7 @@ interface TaskRepository extends JpaRepository<Task, UUID> {
       Instant before,
       UUID beforeId,
       Pageable pageable);
+
+  @Query(value = ACTIVE_BY_MENTIONED_USER_SQL, nativeQuery = true)
+  List<UUID> findActiveTaskIdsByMentionedUser(UUID userId, int limit);
 }

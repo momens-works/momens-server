@@ -21,6 +21,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     // 도메인 enum의 value()에 @JsonValue를 적용해 request binding과 OpenAPI 문서의 값 목록에 실제 저장 값을 사용합니다.
     implementation 'com.fasterxml.jackson.core:jackson-annotations'
+    // task 본문과 댓글에서 멘션을 추출할 때 코드 문맥을 제외하기 위해 CommonMark 구문으로 파싱합니다(MOM-0952).
+    implementation libs.commonmark
 
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'

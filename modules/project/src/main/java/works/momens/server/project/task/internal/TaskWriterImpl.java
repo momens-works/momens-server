@@ -17,6 +17,8 @@ import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.ExpectedVersion;
 import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.outbox.OutboxAppender;
+import works.momens.server.project.mention.MentionParser;
+import works.momens.server.project.mention.MentionedMemberValidator;
 import works.momens.server.project.milestone.MilestoneDirectory;
 import works.momens.server.project.task.CreateTaskCommand;
 import works.momens.server.project.task.PatchTaskCommand;
@@ -44,14 +46,18 @@ class TaskWriterImpl implements TaskWriter {
   private final WorkspaceMembershipReader workspaceMembershipReader;
   private final LabelAllocator labelAllocator;
   private final OutboxAppender outboxAppender;
+  private final MentionedMemberValidator mentionedMemberValidator;
 
   @Override
   @Transactional
   public TaskSnapshot create(CreateTaskCommand command) {
     validateReferences(
         command.workspaceId(), command.projectId(), command.milestoneId(), command.assigneeId());
+    Set<UUID> mentions = MentionParser.extract(command.description(), "description");
+    mentionedMemberValidator.requireMembers(command.workspaceId(), mentions);
     String label = labelAllocator.allocateMomLabel(command.workspaceId());
     Task task = Task.create(command, label);
+    task.replaceMentions(mentions);
     taskRepository.save(task);
     appendCreatedEvent(task);
     taskRepository.flush();
@@ -68,6 +74,8 @@ class TaskWriterImpl implements TaskWriter {
     if (!Objects.equals(task.getAssigneeId(), command.assigneeId())) {
       validateReferences(task.getWorkspaceId(), task.getProjectId(), null, command.assigneeId());
     }
+    // 모바일 요청은 본문을 purpose 필드로 보냅니다.
+    Set<UUID> mentions = extractMentions(task, command.purpose(), "purpose");
     task.update(
         command.title(),
         command.roles(),
@@ -76,6 +84,7 @@ class TaskWriterImpl implements TaskWriter {
         command.purpose(),
         command.assigneeId(),
         command.dueDate());
+    task.replaceMentions(mentions);
     validateChecklistItemIds(task, command.checklistItems());
     task.replaceChecklist(command.checklistItems());
     appendUpdatedEventIfChanged(task, before);
@@ -96,6 +105,10 @@ class TaskWriterImpl implements TaskWriter {
           command.milestoneSet() ? command.milestoneId() : null,
           command.assigneeSet() ? command.assigneeId() : null);
     }
+    Set<UUID> mentions =
+        command.descriptionSet()
+            ? extractMentions(task, command.description(), "description")
+            : null;
     task.patch(
         command.title(),
         command.titleSet(),
@@ -113,6 +126,9 @@ class TaskWriterImpl implements TaskWriter {
         command.assigneeSet(),
         command.dueDate(),
         command.dueDateSet());
+    if (mentions != null) {
+      task.replaceMentions(mentions);
+    }
     appendUpdatedEventIfChanged(task, before);
     taskRepository.flush();
     return TaskSnapshotMapper.toSnapshot(task);
@@ -204,6 +220,16 @@ class TaskWriterImpl implements TaskWriter {
     if (assigneeId != null && workspaceMembershipReader.roleOf(workspaceId, assigneeId).isEmpty()) {
       throw FieldValidationException.forField("assignee_id");
     }
+  }
+
+  /**
+   * 본문의 멘션을 추출하고 새로 추가되는 사용자만 멤버십을 검증합니다. 이미 관계가 저장된 사용자는 그 뒤 워크스페이스를 떠났더라도 본문에 남아 있을 수 있으므로 다시
+   * 검증하지 않습니다.
+   */
+  private Set<UUID> extractMentions(Task task, String description, String field) {
+    Set<UUID> mentions = MentionParser.extract(description, field);
+    mentionedMemberValidator.requireMembers(task.getWorkspaceId(), task.newMentions(mentions));
+    return mentions;
   }
 
   private void validateChecklistItemIds(

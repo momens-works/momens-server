@@ -54,6 +54,21 @@ public final class ProjectSeedSql {
     return id;
   }
 
+  /** 다른 하위 도메인 테스트가 태스크 구현 타입 없이 FK 대상 태스크를 만들 때 사용합니다. */
+  public static UUID insertTask(TestEntityManager entityManager, UUID workspaceId, UUID projectId) {
+    UUID id = UUID.randomUUID();
+    entityManager
+        .getEntityManager()
+        .createNativeQuery(
+            "INSERT INTO tasks (id, workspace_id, project_id, title) VALUES (?1, ?2, ?3, ?4)")
+        .setParameter(1, id)
+        .setParameter(2, workspaceId)
+        .setParameter(3, projectId)
+        .setParameter(4, "태스크")
+        .executeUpdate();
+    return id;
+  }
+
   public static void insertProjectOwner(
       TestEntityManager entityManager, UUID projectId, UUID ownerUserId) {
     insertProjectOwner(entityManager, projectId, ownerUserId, Instant.now());

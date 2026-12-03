@@ -14,6 +14,8 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -92,6 +94,15 @@ class Task extends BaseEntity {
   @SortNatural
   @BatchSize(size = 100)
   private SortedSet<TaskRole> roles = new TreeSet<>();
+
+  /**
+   * 본문이 멘션한 사용자 목록입니다. 사용자별 역방향 조회를 위해 본문과 별도로 {@code task_mentions} 테이블에 저장합니다. role 목록과 같이 유지되는
+   * 행은 남기고 바뀐 행만 추가·삭제하므로, 유지되는 멘션의 {@code created_at}은 처음 멘션된 시각으로 남습니다.
+   */
+  @ElementCollection
+  @CollectionTable(name = "task_mentions", joinColumns = @JoinColumn(name = "task_id"))
+  @Column(name = "mentioned_user_id", nullable = false, columnDefinition = "uuid")
+  private Set<UUID> mentionedUserIds = new HashSet<>();
 
   @Column(name = "origin_type", nullable = false)
   private String originType;
@@ -267,6 +278,19 @@ class Task extends BaseEntity {
   private void replaceRoles(Set<TaskRole> roles) {
     this.roles.retainAll(roles);
     this.roles.addAll(roles);
+  }
+
+  /** 전달받은 멘션 중 아직 관계가 저장되지 않은 사용자를 반환합니다. */
+  Set<UUID> newMentions(Set<UUID> userIds) {
+    return userIds.stream()
+        .filter(userId -> !mentionedUserIds.contains(userId))
+        .collect(Collectors.toCollection(LinkedHashSet::new));
+  }
+
+  /** 멘션 목록을 본문에서 추출한 목록으로 교체합니다. {@link #replaceRoles}와 같이 바뀐 행만 추가·삭제합니다. */
+  void replaceMentions(Set<UUID> userIds) {
+    this.mentionedUserIds.retainAll(userIds);
+    this.mentionedUserIds.addAll(userIds);
   }
 
   /**

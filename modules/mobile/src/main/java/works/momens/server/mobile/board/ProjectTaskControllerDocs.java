@@ -18,6 +18,7 @@ import works.momens.server.mobile.board.dto.response.TaskCreateResponse;
 import works.momens.server.project.core.ProjectErrorCode;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
+import works.momens.server.workspace.membership.MembershipErrorCode;
 
 @Tag(name = "Mobile", description = "모바일 앱 진입 API")
 interface ProjectTaskControllerDocs {
@@ -61,6 +62,9 @@ interface ProjectTaskControllerDocs {
   @ApiException(
       value = ProjectErrorCode.class,
       codes = {"PROJECT_NOT_FOUND"})
+  @ApiException(
+      value = MembershipErrorCode.class,
+      codes = {"WORKSPACE_MEMBER_NOT_FOUND"})
   @ApiException(CommonErrorCode.class)
   TaskCreateResponse createTask(
       @Parameter(description = "project 식별자") UUID projectId,

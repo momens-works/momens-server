@@ -32,6 +32,7 @@ import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.outbox.OutboxAppender;
 import works.momens.server.project.ProjectSeedSql;
 import works.momens.server.project.core.ProjectReader;
+import works.momens.server.project.mention.MentionedMemberValidator;
 import works.momens.server.project.milestone.MilestoneDirectory;
 import works.momens.server.project.task.CreateTaskCommand;
 import works.momens.server.project.task.TaskDetail;
@@ -57,7 +58,12 @@ import works.momens.server.workspace.membership.WorkspaceRole;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({JpaAuditingConfig.class, TaskWriterImpl.class, TaskReaderImpl.class})
+@Import({
+  JpaAuditingConfig.class,
+  TaskWriterImpl.class,
+  TaskReaderImpl.class,
+  MentionedMemberValidator.class
+})
 class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @MockitoBean private ProjectReader projectReader;
