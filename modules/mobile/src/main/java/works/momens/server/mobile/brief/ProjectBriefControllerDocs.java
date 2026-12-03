@@ -13,6 +13,7 @@ import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.mobile.brief.dto.response.BriefResponse;
 import works.momens.server.mobile.brief.dto.response.BriefSignalSummaryPageResponse;
 import works.momens.server.project.core.ProjectErrorCode;
+import works.momens.server.signal.BriefDay;
 import works.momens.server.signal.SignalListService;
 
 @Tag(name = "Mobile", description = "모바일 앱 진입 API")
@@ -22,7 +23,13 @@ interface ProjectBriefControllerDocs {
       operationId = "mobileGetBrief",
       summary = "프로젝트 브리프 조회",
       description =
-          "브리프 화면의 초기 로드에 필요한 정보를 조회합니다. 시그널 요약은 당일 시그널의 최신순 첫 페이지와 타입별 개수를 담습니다. 다음 페이지와 필터 전환은 GET .../brief/signal-summary를 사용합니다. priorities는"
+          "브리프 화면의 초기 로드에 필요한 정보를 조회합니다. 시그널 요약은 당일 시그널의 최신순 첫 페이지와 타입별 개수를 담습니다."
+              + " 당일은 조회 시각이 속한 하루이며, 하루는 "
+              + BriefDay.ZONE_ID
+              + " 기준 "
+              + BriefDay.START_HOUR
+              + "시에 시작합니다. 당일 생성된 시그널을 처리 여부와 관계없이 담고, 삭제된 시그널은 제외합니다."
+              + " 다음 페이지와 필터 전환은 GET .../brief/signal-summary를 사용합니다. priorities는"
               + " todo와 in_progress 작업을 우선순위가 높은 순(같으면 생성 시각, id 오름차순)으로 담습니다.")
   @ApiResponse(
       responseCode = "200",

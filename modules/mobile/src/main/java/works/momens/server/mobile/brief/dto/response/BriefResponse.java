@@ -24,7 +24,8 @@ public record BriefResponse(
       @Schema(description = "이름", example = "Q2 Activation Readiness") String name,
       @Schema(description = "목표 날짜. 미설정이면 null로 포함됩니다.", nullable = true) LocalDate targetDate,
       @Schema(
-              description = "진행률(0~100 정수 퍼센트). cancelled를 제외한 작업 중 done 비율이고, 소수점은 버립니다.",
+              description =
+                  "진행률(0~100 정수 퍼센트). cancelled를 제외한 작업 중 done 비율이고, 소수점은 버립니다. 대상 작업이 없으면 0입니다.",
               example = "64")
           int progress,
       @Schema(description = "핵심 목표 요약. 작성 전이면 null로 포함됩니다.", nullable = true) String summary) {}
@@ -32,10 +33,14 @@ public record BriefResponse(
   @Schema(description = "시그널 요약")
   public record SignalSummaryResponse(
       @Schema(
-              description = "시그널 요약 문단. 당일 시그널이 없거나 요약 문단이 아직 생성되지 않은 경우에는 null로 포함됩니다.",
+              description =
+                  "시그널 요약 문단. 다시 생성하는 동안이나 다시 생성하지 못한 경우에는 마지막으로 생성에 성공한 문단을 반환합니다."
+                      + " 당일 시그널이 없거나 요약 문단이 아직 생성되지 않은 경우에는 null로 포함됩니다.",
               nullable = true)
           String summary,
-      @Schema(description = "필터 칩 목록. all이 맨 앞이고 나머지는 라벨 글자수 오름차순과 알파벳순")
+      @Schema(
+              description =
+                  "필터 칩 목록. all이 맨 앞이고 나머지는 라벨 글자수 오름차순과 알파벳순입니다. 당일 시그널이 없는 type은 칩을 만들지 않습니다.")
           List<FilterResponse> filters,
       @ArraySchema(
               arraySchema = @Schema(description = "당일 시그널 요약 최신순 첫 페이지"),

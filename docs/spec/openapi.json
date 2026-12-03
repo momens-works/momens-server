@@ -1434,7 +1434,7 @@
             ]
           },
           "summary" : {
-            "description" : "요약",
+            "description" : "요약. 원본에 snippet이 없으면 본문을 반환합니다.",
             "type" : [
               "string",
               "null"
@@ -1751,6 +1751,7 @@
         "properties" : {
           "body" : {
             "description" : "질문 본문",
+            "maxLength" : 50,
             "type" : "string"
           },
           "id" : {
@@ -1809,7 +1810,7 @@
             "type" : "string"
           },
           "progress" : {
-            "description" : "진행률(0~100 정수 퍼센트). cancelled를 제외한 작업 중 done 비율이고, 소수점은 버립니다.",
+            "description" : "진행률(0~100 정수 퍼센트). cancelled를 제외한 작업 중 done 비율이고, 소수점은 버립니다. 대상 작업이 없으면 0입니다.",
             "example" : 64,
             "format" : "int32",
             "type" : "integer"
@@ -2063,7 +2064,7 @@
         "description" : "시그널 요약",
         "properties" : {
           "filters" : {
-            "description" : "필터 칩 목록. all이 맨 앞이고 나머지는 라벨 글자수 오름차순과 알파벳순",
+            "description" : "필터 칩 목록. all이 맨 앞이고 나머지는 라벨 글자수 오름차순과 알파벳순입니다. 당일 시그널이 없는 type은 칩을 만들지 않습니다.",
             "items" : {
               "$ref" : "#/components/schemas/FilterResponse"
             },
@@ -2085,7 +2086,7 @@
             ]
           },
           "summary" : {
-            "description" : "시그널 요약 문단. 당일 시그널이 없거나 요약 문단이 아직 생성되지 않은 경우에는 null로 포함됩니다.",
+            "description" : "시그널 요약 문단. 다시 생성하는 동안이나 다시 생성하지 못한 경우에는 마지막으로 생성에 성공한 문단을 반환합니다. 당일 시그널이 없거나 요약 문단이 아직 생성되지 않은 경우에는 null로 포함됩니다.",
             "type" : [
               "string",
               "null"
@@ -3098,7 +3099,7 @@
             "type" : "string"
           },
           "materials" : {
-            "description" : "연결된 소스 목록. 연결된 소스가 없으면 빈 배열",
+            "description" : "작업에 직접 연결된 소스 목록. 연결한 시각의 내림차순이며, 연결된 소스가 없으면 빈 배열",
             "items" : {
               "$ref" : "#/components/schemas/MaterialResponse"
             },
@@ -3106,13 +3107,14 @@
           },
           "next_action" : {
             "description" : "다음 행동. 민수가 아직 만들지 않았으면 null",
+            "maxLength" : 100,
             "type" : [
               "string",
               "null"
             ]
           },
           "open_questions" : {
-            "description" : "질문 목록. 민수가 만든 질문이 없으면 빈 배열",
+            "description" : "질문 목록. 민수가 정한 순서이며 순서 값이 같으면 id 순입니다. 민수가 만든 질문이 없으면 빈 배열",
             "items" : {
               "$ref" : "#/components/schemas/OpenQuestionResponse"
             },
@@ -10739,7 +10741,7 @@
     },
     "/api/mobile/projects/{projectId}/brief" : {
       "get" : {
-        "description" : "브리프 화면의 초기 로드에 필요한 정보를 조회합니다. 시그널 요약은 당일 시그널의 최신순 첫 페이지와 타입별 개수를 담습니다. 다음 페이지와 필터 전환은 GET .../brief/signal-summary를 사용합니다. priorities는 todo와 in_progress 작업을 우선순위가 높은 순(같으면 생성 시각, id 오름차순)으로 담습니다.",
+        "description" : "브리프 화면의 초기 로드에 필요한 정보를 조회합니다. 시그널 요약은 당일 시그널의 최신순 첫 페이지와 타입별 개수를 담습니다. 당일은 조회 시각이 속한 하루이며, 하루는 Asia/Seoul 기준 6시에 시작합니다. 당일 생성된 시그널을 처리 여부와 관계없이 담고, 삭제된 시그널은 제외합니다. 다음 페이지와 필터 전환은 GET .../brief/signal-summary를 사용합니다. priorities는 todo와 in_progress 작업을 우선순위가 높은 순(같으면 생성 시각, id 오름차순)으로 담습니다.",
         "operationId" : "mobileGetBrief",
         "parameters" : [
           {
@@ -12677,7 +12679,7 @@
     },
     "/api/mobile/signals/{signalId}/actions/convert-to-task" : {
       "post" : {
-        "description" : "시그널을 원탭으로 작업에 등록합니다. 요청 body는 없고, 생성된 작업은 todo 상태로 시작합니다. 동기 경로에서는 민수가 생성한 draft(title, role, priority)로 작업을 만듭니다. 생성 비활성·설정 무효·입력 부족·생성 실패·출력 무효 시에는 시그널 제목으로 만든 fallback을 사용합니다. 비동기 경로에서는 fallback으로 먼저 생성하고 draft_status가 generating인 동안 후속 생성을 진행합니다. 생성 결과는 title, role, priority가 초기 값과 같을 때만 반영하며, 생성 실패나 선행 편집 등으로 반영되지 않을 수 있습니다. draft_status가 ready가 되면 후속 생성이 종료된 상태이며 성공 여부를 뜻하지 않습니다. 최신 값은 작업 상세 조회로 확인합니다. 같은 시그널에 같은 action을 재요청하면 새 작업을 만들지 않고 기존 결과를 200으로 반환합니다.",
+        "description" : "시그널을 원탭으로 작업에 등록합니다. 요청 body는 없고, 생성된 작업은 todo 상태로 시작합니다. 동기 경로에서는 민수가 생성한 draft(title, role, priority)로 작업을 만듭니다. 생성 비활성·설정 무효·입력 부족·생성 실패·출력 무효 시에는 시그널 제목으로 만든 fallback을 사용합니다. 비동기 경로에서는 fallback으로 먼저 생성하고 draft_status가 generating인 동안 후속 생성을 진행합니다. 생성 결과는 title, role, priority가 초기 값과 같을 때만 반영하며, 생성 실패나 선행 편집 등으로 반영되지 않을 수 있습니다. draft_status는 generating에 머무르지 않고 반드시 ready가 되며, ready는 후속 생성이 종료된 상태로 성공 여부를 뜻하지 않습니다. 최신 값은 작업 상세 조회로 확인합니다. 같은 시그널에 같은 action을 재요청하면 새 작업을 만들지 않고 기존 결과를 200으로 반환하며, 다른 action으로 이미 처리된 시그널이면 SIGNAL_INVALID_STATE입니다.",
         "operationId" : "mobileConvertSignalToTask",
         "parameters" : [
           {
@@ -12953,7 +12955,7 @@
     },
     "/api/mobile/signals/{signalId}/actions/dismiss" : {
       "post" : {
-        "description" : "시그널을 작업으로 전환하지 않고 처리 완료로 기록합니다. 물리 삭제가 아니며, 같은 시그널에 dismiss를 재요청하면 기존 결과를 200으로 반환합니다.",
+        "description" : "시그널을 작업으로 전환하지 않고 처리 완료로 기록합니다. 물리 삭제가 아니며, 같은 시그널에 dismiss를 재요청하면 기존 결과를 200으로 반환합니다. 다른 action으로 이미 처리된 시그널이면 SIGNAL_INVALID_STATE입니다.",
         "operationId" : "mobileDismissSignal",
         "parameters" : [
           {
@@ -13219,7 +13221,7 @@
     },
     "/api/mobile/tasks/{taskId}" : {
       "delete" : {
-        "description" : "태스크 작성자가 태스크를 소프트 삭제합니다. 작성자가 아니거나 작성자 정보가 없는 태스크는 AUTH_FORBIDDEN으로 거부합니다. 삭제된 태스크는 보드 조회, 상세 조회, 진행률 계산에서 제외되며 복구 API를 통해 복구할 수 있습니다.",
+        "description" : "태스크 작성자가 태스크를 소프트 삭제합니다. 작성자가 아니거나 작성자 정보가 없는 태스크는 AUTH_FORBIDDEN으로 거부합니다. 삭제된 태스크는 보드 조회, 상세 조회, 진행률 계산에서 제외되며 복구 API를 통해 복구할 수 있습니다. 이미 삭제된 태스크를 다시 삭제하면 TASK_NOT_FOUND입니다.",
         "operationId" : "mobileDeleteTask",
         "parameters" : [
           {
