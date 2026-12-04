@@ -218,7 +218,8 @@ context의 `EntityRelationReader`·`EntityRelationWriter`는 연결을 조회·�
 
 - Signal의 query, action, consume은 nested 모듈이며 공개 계약은 root에 둔다.
   하위 모듈 간 Signal 원본 조회는 공개 계약을 통해 이루어지며, 다른 하위 모듈의 내부 구현에 의존하지 않는다.
-  facade의 멱등·충돌 처리와 executor의 원자 쓰기를 분리한다. backing과 action의 소유권은
+  action은 요청의 멱등성 보장 및 충돌 처리와 도메인 상태 변경의 원자성 보장 책임을 분리한다.
+  backing과 action의 소유권은
   [ADR-0007](../adr/0007-signal-backing-and-module-boundary.md)·
   [ADR-0011](../adr/0011-signal-evidence-and-task-draft-contract.md)을 따른다.
 - notification의 device·consume·dispatch·fcm은 변경 이유가 다른 nested 모듈이다.

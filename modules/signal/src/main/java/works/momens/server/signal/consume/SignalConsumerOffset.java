@@ -12,7 +12,12 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-/** consumer별 outbox 소비 위치를 관리합니다. 각 consumer는 독립적으로 이벤트 처리 상태를 유지합니다. */
+/**
+ * consumer별 outbox 소비 위치를 관리합니다.
+ *
+ * <p>consumer 이름을 식별자로 사용하여 각 consumer의 처리 상태를 독립적으로 관리합니다. 여러 인스턴스가 동시에 초기화를 시도하더라도 기존 소비 위치가 변경되지
+ * 않도록 보장합니다.
+ */
 @Getter
 @Entity
 @Table(name = "signal_consumer_offsets")
