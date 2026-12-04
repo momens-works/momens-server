@@ -117,6 +117,10 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
   @DisplayName("접수에 실패하면 다음 실행에서 같은 입력을 다시 접수한다")
   void reEnrollsSameInputAfterEnrollFailure() {
+    jdbcClient
+        .sql("INSERT INTO signal_consumer_offsets (consumer_name, last_outbox_id) VALUES (?, 0)")
+        .param(SignalCreatedDigestEnroller.CONSUMER_NAME)
+        .update();
     UUID signal = insertSignal("실패 후 재시도", Instant.parse("2026-12-03T01:00:00Z"), null);
     stubEvents(signalCreated(1L, signal));
     doThrow(new IllegalStateException("enroll failed"))

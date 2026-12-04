@@ -34,7 +34,8 @@ interface SignalRepository extends JpaRepository<Signal, UUID> {
       nativeQuery = true)
   List<Signal> findUnprocessedByProjectId(@Param("projectId") UUID projectId);
 
-  // 브리프의 당일 집계용. signal_actions와 무관하게 created_at이 [from, toExclusive) 범위인 Signal을
+  // 브리프의 당일 시그널 집계 및 요약 문단의 입력 구성에 사용.
+  // signal_actions와 무관하게 created_at이 [from, toExclusive) 범위인 Signal을
   // 조회한다(MOM-81). 전환이나 dismiss 여부와 상관없이 그날 온 시그널을 세고, 소프트 삭제는 제외한다.
   // 정렬과 id 보조 키는 미처리 조회와 같고, idx_signals_project_live 부분 인덱스를 탄다.
   @Query(

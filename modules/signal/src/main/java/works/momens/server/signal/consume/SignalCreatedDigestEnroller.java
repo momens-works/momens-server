@@ -1,7 +1,6 @@
 package works.momens.server.signal.consume;
 
 import java.time.Duration;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,9 +30,6 @@ class SignalCreatedDigestEnroller {
   static final String EVENT_SIGNAL_CREATED = "signal.created";
   static final Duration SAFETY_LAG = Duration.ofSeconds(2);
   private static final int BATCH_SIZE = 100;
-  // 여러 요약 대상의 생성 요청을 동시에 처리할 때 교착 상태가 발생하지 않도록 일관된 순서로 접수합니다.
-  private static final Comparator<DigestTarget> ENROLL_ORDER =
-      Comparator.comparing(DigestTarget::projectId).thenComparing(target -> target.range().from());
 
   private final SignalConsumerOffsetRepository offsetRepository;
   private final OutboxEventReader outboxEventReader;
@@ -48,13 +44,13 @@ class SignalCreatedDigestEnroller {
     if (events.isEmpty()) {
       return;
     }
-    // 동일한 요약 대상에 대한 불필요한 재생성을 방지하기 위해 한 번의 이벤트 소비 과정에서는 프로젝트와 기준일이 같은 생성 요청을 한 번만 접수합니다.
+    // 동일한 요약 대상에 대한 불필요한 조회와 생성 요청 접수를 방지하기 위해
+    // 한 번의 이벤트 소비 과정에서는 프로젝트와 기준일이 같은 대상을 한 번만 접수합니다.
     events.stream()
         .filter(event -> EVENT_SIGNAL_CREATED.equals(event.eventType()))
         .map(this::findTarget)
         .flatMap(Optional::stream)
         .distinct()
-        .sorted(ENROLL_ORDER)
         .forEach(this::enrollDay);
     offset.advanceTo(events.getLast().id());
   }
