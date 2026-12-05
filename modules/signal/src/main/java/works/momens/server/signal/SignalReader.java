@@ -10,7 +10,7 @@ public interface SignalReader {
 
   Optional<Snapshot> findLive(UUID signalId);
 
-  /** 프로젝트에서 생성 시각이 {@code [from, toExclusive)} 범위에 속하는 삭제되지 않은 Signal을 최신순으로 반환합니다. */
+  /** 프로젝트 내에서 생성 시각이 {@code [from, toExclusive)} 범위에 속하는 삭제되지 않은 Signal을 생성 시각 내림차순으로 반환합니다. */
   List<Snapshot> findLiveByCreatedRange(UUID projectId, Instant from, Instant toExclusive);
 
   /**

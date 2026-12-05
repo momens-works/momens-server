@@ -115,7 +115,7 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
 
   @Test
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
-  @DisplayName("접수에 실패하면 다음 실행에서 같은 입력을 다시 접수한다")
+  @DisplayName("요약 문단 생성 요청 접수에 실패하면 소비 위치를 유지하고, 재시도에 성공하면 소비 위치를 갱신한다")
   void reEnrollsSameInputAfterEnrollFailure() {
     jdbcClient
         .sql("INSERT INTO signal_consumer_offsets (consumer_name, last_outbox_id) VALUES (?, 0)")
@@ -129,7 +129,9 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
         .enroll(any());
 
     assertThatThrownBy(() -> enroller.enroll()).isInstanceOf(IllegalStateException.class);
+    assertThat(lastOutboxId()).isZero();
     enroller.enroll();
+    assertThat(lastOutboxId()).isEqualTo(1L);
 
     SignalDigestInput expected =
         new SignalDigestInput(
@@ -167,6 +169,14 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
   private static OutboxEventView signalCreated(long id, UUID signalId) {
     return new OutboxEventView(
         id, WORKSPACE_ID, "signal", signalId.toString(), "signal.created", Instant.now());
+  }
+
+  private long lastOutboxId() {
+    return jdbcClient
+        .sql("SELECT last_outbox_id FROM signal_consumer_offsets WHERE consumer_name = ?")
+        .param(SignalCreatedDigestEnroller.CONSUMER_NAME)
+        .query(Long.class)
+        .single();
   }
 
   private List<SignalDigestInput> enrolledInputs() {
