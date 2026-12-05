@@ -20,9 +20,9 @@ import works.momens.server.common.api.FieldValidationException;
 /**
  * Markdown 본문에서 멘션된 사용자 식별자를 추출합니다.
  *
- * <p>판정 규칙과 테스트 벡터는 {@code docs/spec/task-mentions.md}에 있습니다. 서버의 판정은 사용자가 웹 에디터에서 멘션으로 보는 것과 같아야
- * 하므로, 웹 에디터가 해석하지 않는 들여쓰기 코드 블록과 HTML 블록은 파싱하지 않아 일반 문단으로 읽습니다. 펜스 코드 블록과 인라인 코드 안의 표기는 링크로 파싱되지
- * 않으므로 따로 제외하지 않습니다.
+ * <p>판정 규칙은 {@code docs/spec/task-mentions.md}, 테스트 벡터는 {@code
+ * docs/spec/task-mention-vectors.json}에 있습니다. Markdown 이전에 저장된 평문을 보존하도록 들여쓰기 코드 블록과 HTML 블록은 파싱하지
+ * 않아 일반 문단으로 읽습니다. 펜스 코드 블록과 인라인 코드 안의 표기는 링크로 파싱되지 않으므로 따로 제외하지 않습니다.
  */
 public final class MentionParser {
 
