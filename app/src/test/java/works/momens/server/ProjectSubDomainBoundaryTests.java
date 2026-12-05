@@ -18,9 +18,8 @@ import org.junit.jupiter.api.Test;
  * 되므로 (docs/rules/architecture.md) 그 선택지는 쓰지 않습니다.
  *
  * <p>{@code *.internal} 타입은 모두 package-private이라 하위 도메인끼리 서로의 구현 타입을 참조하는 것은 자바 컴파일러가 이미 막습니다. 여기서는
- * 공개 계약을 통한 잘못된 방향만 고정합니다. 예외로 {@code mention}은 named interface가 아닌 모듈 내부 패키지라 project 밖에는 노출되지
- * 않지만, 타입이 public이라 모든 하위 도메인이 참조할 수 있으므로 사용하는 task·taskupdate 외에는 의존을 막습니다. 새 하위 도메인을 추가하면 이 테스트의
- * 목록도 함께 갱신합니다.
+ * 공개 계약을 통한 잘못된 방향만 고정합니다. {@code mention}은 타입이 public이라 모든 하위 도메인이 참조할 수 있으므로 module-map이 허용한
+ * 범위(docs/design/module-map.md) 밖의 의존을 막습니다. 새 하위 도메인을 추가하면 이 테스트의 목록도 함께 갱신합니다.
  */
 class ProjectSubDomainBoundaryTests {
 

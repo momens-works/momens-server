@@ -120,11 +120,11 @@ capability의 물리 경계로 유지하고, 배포 단위도 나누지 않는�
   `Project`·`Milestone` 엔티티를 JPQL 문자열로 직접 조회하던 숨은 결합은 두 공개 계약으로 제거했다.
 - taskupdate는 호출자가 확정한 workspace와 project 소속을 전달받아 사용하며, task 내부 저장소를 직접
   참조하지 않는다. 허용하는 의존 방향은 `taskupdate → task`이고, task는 taskupdate를 참조하지 않는다.
-- `mention`은 task 본문과 댓글이 함께 쓰는 멘션 추출·멤버십 검증만 담는 모듈 내부 패키지다. named
-  interface로 선언하지 않아 project 밖에 노출되지 않으며, 구현을 `internal`에 두지 않고 root에 public으로
-  둔다. task와 taskupdate가 서로를 참조하지 않고 같은 코드를 쓰기 위한 예외이고, task와 taskupdate 외의
-  하위 도메인은 참조하지 않는다(`ProjectSubDomainBoundaryTests`). 관계 테이블은 원천별로
-  task(`task_mentions`)와 taskupdate(`task_update_mentions`)가 소유한다.
+- `mention`은 task 본문과 댓글이 함께 쓰는 멘션 추출·멤버십 검증만 담는 모듈 내부 패키지다. task root에
+  두면 named interface라 project 밖에 노출되고, `task.internal`에 두면 taskupdate가 쓸 수 없다. 그래서 named
+  interface로 선언하지 않은 별도 패키지의 root에 public으로 둔다. `mention`은 다른 하위 도메인을 참조하지
+  않고, `mention`을 참조하는 하위 도메인은 task와 taskupdate뿐이다(`ProjectSubDomainBoundaryTests`). 관계
+  테이블은 원천별로 task(`task_mentions`)와 taskupdate(`task_update_mentions`)가 소유한다.
   - 관계의 `created_at`은 현재 멘션 관계가 시작된 시각이다. task 본문에서 멘션을 지웠다가 다시 넣으면 새
     관계로 저장해 시각이 바뀌고, 댓글은 댓글 생성 시각을 쓴다.
   - 멘션된 사용자가 워크스페이스를 떠나도 관계 행은 남는다. 사용자별 역방향 조회
