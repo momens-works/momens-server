@@ -101,6 +101,11 @@ class SignalCreatedDigestEnroller {
     signalDigestGenerator.enroll(
         new SignalDigestInput(
             target.workspaceId(), target.projectId(), range.from(), range.toExclusive(), signals));
+    log.info(
+        "시그널 요약 문단 생성 요청 접수 projectId={} coveredFrom={} signals={}",
+        target.projectId(),
+        range.from(),
+        signals.size());
   }
 
   private record DigestTarget(UUID workspaceId, UUID projectId, BriefDay.Range range) {}
