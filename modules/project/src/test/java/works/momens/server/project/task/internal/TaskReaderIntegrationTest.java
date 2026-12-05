@@ -432,7 +432,8 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
                     null,
                     ProjectSeedSql.insertUser(
                         entityManager, "creator-" + UUID.randomUUID() + "@momens.works")),
-                null))
+                null,
+                Set.of()))
         .getId();
   }
 

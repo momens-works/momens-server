@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,8 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import works.momens.server.common.api.BusinessException;
+import works.momens.server.common.api.FieldValidationDetails;
+import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.project.ProjectSeedSql;
@@ -29,7 +31,6 @@ import works.momens.server.project.taskupdate.CreateTaskUpdateCommand;
 import works.momens.server.project.taskupdate.TaskUpdateDetail;
 import works.momens.server.project.taskupdate.TaskUpdateKind;
 import works.momens.server.project.taskupdate.TaskUpdateWriter;
-import works.momens.server.workspace.membership.MembershipErrorCode;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
@@ -107,16 +108,29 @@ class TaskUpdateMentionIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("멤버가 아닌 사용자를 멘션하면 댓글을 저장하지 않고 거부한다")
+  @DisplayName("멤버가 아닌 사용자를 멘션하면 댓글을 저장하지 않고 body 필드의 검증 오류로 거부한다")
   void rejectsNonMemberMention() {
     UUID outsider = ProjectSeedSql.insertUser(entityManager, "outsider@momens.works");
     when(workspaceMembershipReader.roleOf(workspaceId, outsider)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> comment(mention(outsider)))
-        .isInstanceOf(BusinessException.class)
-        .extracting(exception -> ((BusinessException) exception).getErrorCode())
-        .isEqualTo(MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND);
+    assertRejectedBody(() -> comment(mention(outsider)));
     assertThat(taskUpdateRepository.countByTaskIdAndDeletedAtIsNull(taskId)).isZero();
+  }
+
+  @Test
+  @DisplayName("UUID 형식이 잘못된 멘션은 body 필드의 검증 오류로 거부한다")
+  void rejectsInvalidUuidWithBodyField() {
+    assertRejectedBody(() -> comment("[@홍길동](momens://user/abc)"));
+  }
+
+  private static void assertRejectedBody(ThrowingCallable call) {
+    assertThatThrownBy(call)
+        .isInstanceOfSatisfying(
+            FieldValidationException.class,
+            exception ->
+                assertThat(((FieldValidationDetails) exception.getDetails()).fields())
+                    .extracting(FieldValidationDetails.FieldViolation::field)
+                    .containsExactly("body"));
   }
 
   @Test
@@ -159,12 +173,8 @@ class TaskUpdateMentionIntegrationTest extends AbstractPostgresIntegrationTest {
   void reverseLookupCanUseIndex() {
     comment(mention(alice));
     entityManager.flush();
-    // 데이터가 적으면 정렬 비용이 작아 정렬 노드를 쓰는 계획이 선택됩니다. 인덱스가 조건과 최근 순 정렬을 함께 처리할 수 있는지
-    // 확인하려고 순차 스캔과 정렬을 모두 끕니다.
-    entityManager
-        .getEntityManager()
-        .createNativeQuery("SET LOCAL enable_seqscan = off")
-        .executeUpdate();
+    // 데이터가 적으면 정렬 비용이 작아 정렬 노드를 쓰는 계획이 선택됩니다. 인덱스가 최근 순 정렬까지 처리할 수 있는지 확인하려고
+    // 정렬을 끕니다.
     entityManager
         .getEntityManager()
         .createNativeQuery("SET LOCAL enable_sort = off")

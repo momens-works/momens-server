@@ -40,12 +40,11 @@ class TaskUpdateWriterImpl implements TaskUpdateWriter {
             body.trim(),
             command.kind(),
             command.metadata());
-    // 멘션은 댓글에서만 추출합니다. 활동 기록(kind=update)의 본문은 멘션 원천이 아닙니다.
     Set<UUID> mentions =
         TaskUpdateKind.COMMENT.value().equals(update.getKind())
             ? MentionParser.extract(update.getBody(), "body")
             : Set.of();
-    mentionedMemberValidator.requireMembers(command.workspaceId(), mentions);
+    mentionedMemberValidator.requireMembers(command.workspaceId(), mentions, "body");
     taskUpdateRepository.save(update);
     taskUpdateMentionRepository.saveAll(
         mentions.stream().map(userId -> TaskUpdateMention.of(update, userId)).toList());
