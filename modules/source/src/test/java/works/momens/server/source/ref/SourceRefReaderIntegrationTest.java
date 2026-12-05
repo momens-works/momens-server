@@ -21,7 +21,6 @@ import works.momens.server.workspace.WorkspaceSeedSql;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import(SourceRefReaderImpl.class)
-@DisplayName("SourceRefReader 통합 테스트")
 class SourceRefReaderIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private SourceRefReader sourceRefReader;

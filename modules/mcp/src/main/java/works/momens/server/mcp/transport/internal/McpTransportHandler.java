@@ -1,6 +1,7 @@
 package works.momens.server.mcp.transport.internal;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,7 @@ public class McpTransportHandler {
   private final ObjectMapper objectMapper;
   private final McpTransportRequestValidator requestValidator;
   private final McpTransportMethodHandler methodHandler;
+  private final McpLegacyTransportHandler legacyHandler;
   private final McpTransportResponseFactory responseFactory;
 
   public ResponseEntity<JsonNode> handle(String requestBody, HttpServletRequest httpRequest) {
@@ -32,6 +34,9 @@ public class McpTransportHandler {
     } catch (JacksonException exception) {
       return responseFactory.badRequest(null, -32700, "Parse error");
     }
+    if (!requestValidator.isLatestProtocolRequest(httpRequest, request)) {
+      return legacyHandler.handle(request, httpRequest, authentication.get());
+    }
     if (!requestValidator.isJsonRpcRequest(request)) {
       return responseFactory.badRequest(null, -32600, "Invalid Request");
     }
@@ -43,7 +48,8 @@ public class McpTransportHandler {
     }
     String requestedVersion = requestValidator.protocolVersion(request);
     if (!McpProtocol.VERSION.equals(requestedVersion)) {
-      return responseFactory.unsupportedProtocolVersion(id, requestedVersion);
+      return responseFactory.unsupportedProtocolVersion(
+          id, requestedVersion, List.of(McpProtocol.VERSION));
     }
     if (!requestValidator.hasValidClientMetadata(request)) {
       return responseFactory.jsonRpcError(id, -32602, "Invalid params");

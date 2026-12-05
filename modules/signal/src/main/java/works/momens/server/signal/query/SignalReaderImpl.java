@@ -1,5 +1,6 @@
 package works.momens.server.signal.query;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,17 +23,15 @@ class SignalReaderImpl implements SignalReader {
   @Override
   @Transactional(readOnly = true)
   public Optional<Snapshot> findLive(UUID signalId) {
-    return signalRepository
-        .findByIdAndDeletedAtIsNull(signalId)
-        .map(signal ->
-            new Snapshot(
-                signal.getId(),
-                signal.getWorkspaceId(),
-                signal.getProjectId(),
-                signal.getType(),
-                signal.getTitle(),
-                signal.getDescription(),
-                signal.getImpact()));
+    return signalRepository.findByIdAndDeletedAtIsNull(signalId).map(SignalReaderImpl::toSnapshot);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<Snapshot> findLiveByCreatedRange(UUID projectId, Instant from, Instant toExclusive) {
+    return signalRepository.findByProjectIdAndCreatedRange(projectId, from, toExclusive).stream()
+        .map(SignalReaderImpl::toSnapshot)
+        .toList();
   }
 
   @Override
@@ -44,5 +43,17 @@ class SignalReaderImpl implements SignalReader {
         .map(evidence ->
             new DraftEvidence(evidence.getTarget(), evidence.getChange(), evidence.getImpact()))
         .toList();
+  }
+
+  private static Snapshot toSnapshot(Signal signal) {
+    return new Snapshot(
+        signal.getId(),
+        signal.getWorkspaceId(),
+        signal.getProjectId(),
+        signal.getType(),
+        signal.getTitle(),
+        signal.getDescription(),
+        signal.getImpact(),
+        signal.getCreatedAt());
   }
 }

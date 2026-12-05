@@ -81,7 +81,7 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
-  @DisplayName("워크스페이스가 없으면 404로 응답한다")
+  @DisplayName("워크스페이스가 없으면 멤버 목록 조회에 404로 응답한다")
   void listReturnsNotFoundForMissingWorkspace() throws Exception {
     UserProfile caller = user("members-missing-ws@momens.works", "요청자");
 
@@ -135,7 +135,7 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
-  @DisplayName("대상이 owner이면 409로 응답한다")
+  @DisplayName("대상이 owner이면 역할 변경을 409로 거부한다")
   void updateRejectsOwnerTarget() throws Exception {
     UUID workspaceId = insertWorkspace("web-members-owner-protected");
     UserProfile admin = user("members-owner-protected-admin@momens.works", "관리자");
@@ -231,7 +231,7 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
-  @DisplayName("대상이 owner이면 409로 응답한다")
+  @DisplayName("대상이 owner이면 멤버 제거를 409로 거부한다")
   void removeRejectsOwnerTarget() throws Exception {
     UUID workspaceId = insertWorkspace("web-members-remove-owner");
     UserProfile admin = user("members-remove-owner-admin@momens.works", "관리자");
@@ -249,7 +249,7 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
-  @DisplayName("워크스페이스가 없으면 404로 응답한다")
+  @DisplayName("워크스페이스가 없으면 멤버 제거에 404로 응답한다")
   void removeReturnsNotFoundForMissingWorkspace() throws Exception {
     UserProfile caller = user("members-remove-missing-ws@momens.works", "요청자");
 
@@ -278,6 +278,33 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
                     "{\"email\":\"members-invite-absent-target@momens.works\",\"role\":\"member\"}"))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.error.code").value("WORKSPACE_INVITEE_NOT_FOUND"));
+  }
+
+  @Test
+  @DisplayName("초대할 이메일을 사용하는 사용자가 여러 명이면 한 명을 고르지 않고 409를 반환한다")
+  void inviteReturnsConflictWhenEmailIsAmbiguous() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-invite-ambiguous");
+    UserProfile admin = user("members-invite-ambiguous-admin@momens.works", "관리자");
+    addMember(workspaceId, admin.id(), "admin");
+    String email = "members-invite-ambiguous-target@momens.works";
+    userService.findOrCreateByIdentity(
+        UserService.PROVIDER_GOOGLE, "sub-ambiguous-first", email, "홍길동", null);
+    userService.findOrCreateByIdentity(
+        UserService.PROVIDER_GOOGLE, "sub-ambiguous-second", email, "김철수", null);
+
+    mockMvc
+        .perform(
+            authorized(post("/api/workspaces/{id}/invite", workspaceId), admin.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"role\":\"member\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("USER_EMAIL_AMBIGUOUS"));
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM workspace_members WHERE workspace_id = ?",
+                Integer.class,
+                workspaceId))
+        .isEqualTo(1);
   }
 
   @Test

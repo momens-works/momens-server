@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -21,6 +22,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
+import works.momens.server.common.api.FieldValidationDetails;
+import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.project.task.TaskErrorCode;
 import works.momens.server.project.task.TaskReader;
 import works.momens.server.project.task.TaskScope;
@@ -61,6 +64,7 @@ class TaskUpdateServiceTest {
   }
 
   @Test
+  @DisplayName("목록 조회는 태스크와 멤버십을 확인한 뒤 업데이트를 읽는다")
   void listChecksTaskMembershipBeforeReadingUpdates() {
     when(taskReader.findSnapshot(TASK_ID)).thenReturn(Optional.of(task()));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
@@ -76,6 +80,7 @@ class TaskUpdateServiceTest {
   }
 
   @Test
+  @DisplayName("태스크가 없으면 멤버십 확인과 업데이트 조회 없이 TASK_NOT_FOUND로 거부한다")
   void listRejectsMissingTaskBeforeCheckingMembershipOrReadingUpdates() {
     when(taskReader.findSnapshot(TASK_ID)).thenReturn(Optional.empty());
 
@@ -88,6 +93,7 @@ class TaskUpdateServiceTest {
   }
 
   @Test
+  @DisplayName("멤버가 아니면 업데이트 조회 없이 AUTH_FORBIDDEN으로 거부한다")
   void listRejectsNonMemberBeforeReadingUpdates() {
     when(taskReader.findSnapshot(TASK_ID)).thenReturn(Optional.of(task()));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID)).thenReturn(Optional.empty());
@@ -101,7 +107,8 @@ class TaskUpdateServiceTest {
   }
 
   @Test
-  void createAndDeleteCheckTaskMembershipBeforeDelegating() {
+  @DisplayName("멤버이면 생성과 삭제를 TaskUpdateWriter에 위임한다")
+  void createAndDeleteDelegateToWriterForMember() {
     when(taskReader.findScope(TASK_ID))
         .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
@@ -118,6 +125,25 @@ class TaskUpdateServiceTest {
 
     verify(taskUpdateWriter).create(command);
     verify(taskUpdateWriter).delete(TASK_ID, UPDATE_ID, USER_ID);
+  }
+
+  @Test
+  @DisplayName("kind가 update인 생성 요청은 kind 필드의 검증 오류로 거부한다")
+  void createRejectsUpdateKind() {
+    when(taskReader.findScope(TASK_ID))
+        .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
+    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
+        .thenReturn(Optional.of(WorkspaceRole.MEMBER));
+
+    assertThatThrownBy(
+            () -> service.create(TASK_ID, USER_ID, "내용", TaskUpdateKind.UPDATE, Map.of()))
+        .isInstanceOfSatisfying(
+            FieldValidationException.class,
+            e ->
+                assertThat(((FieldValidationDetails) e.getDetails()).fields())
+                    .extracting(FieldValidationDetails.FieldViolation::field)
+                    .containsExactly("kind"));
+    verifyNoInteractions(taskUpdateWriter);
   }
 
   private static TaskSnapshot task() {

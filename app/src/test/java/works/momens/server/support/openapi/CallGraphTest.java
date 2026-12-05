@@ -6,6 +6,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import java.util.Optional;
 import java.util.function.Supplier;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import works.momens.server.common.api.BusinessException;
@@ -31,6 +32,7 @@ class CallGraphTest {
       new ReachableDomainErrorCodeCollector(new CallGraph(FIXTURE_CLASSES));
 
   @ParameterizedTest
+  @DisplayName("람다·메서드 참조·브리지 메서드·상속 메서드·익명 클래스 호출로도 에러 코드에 도달한다")
   @CsvSource({
     "callsHelperInLambda, LAMBDA",
     "referencesOwnMethod, METHOD_REFERENCE",

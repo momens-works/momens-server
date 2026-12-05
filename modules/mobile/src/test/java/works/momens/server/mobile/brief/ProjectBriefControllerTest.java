@@ -12,6 +12,7 @@ import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -25,9 +26,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import works.momens.server.project.core.ProjectSnapshot;
 
 /**
- * 컨트롤러가 경로 변수와 쿼리 파라미터, Principal을 조합 서비스에 그대로 전달하고 명세(docs/spec/mobile-api.md)의 snake_case 응답
- * shape를 내는지 검증합니다. versioning은 모듈 경계상 app 설정을 못 가져오므로 슬라이스 안에서 동일하게 구성합니다. 인증 실패(401)와 에러 응답
- * shape는 app의 통합 테스트가 봅니다.
+ * 컨트롤러가 경로 변수와 쿼리 파라미터, Principal을 조합 서비스에 그대로 전달하고 snake_case 응답 shape를 내는지 검증합니다. versioning은 모듈
+ * 경계상 app 설정을 못 가져오므로 슬라이스 안에서 동일하게 구성합니다. 인증 실패(401)와 에러 응답 shape는 app의 통합 테스트가 봅니다.
  */
 @WebMvcTest(ProjectBriefController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -45,6 +45,7 @@ class ProjectBriefControllerTest {
   private final Principal principal = USER_ID::toString;
 
   @Test
+  @DisplayName("브리프는 project와 signal_summary, priorities를 snake_case로 반환한다")
   void getBriefReturnsSnakeCaseBrief() throws Exception {
     when(projectBriefService.getBrief(eq(PROJECT_ID), eq(USER_ID)))
         .thenReturn(
@@ -103,6 +104,7 @@ class ProjectBriefControllerTest {
   }
 
   @Test
+  @DisplayName("signal 요약 페이지는 filter·cursor·limit을 서비스에 그대로 전달한다")
   void getSignalSummaryPagePassesQueryParamsThrough() throws Exception {
     when(projectBriefService.getSignalSummaryPage(
             eq(PROJECT_ID), eq(USER_ID), eq("change"), eq("cursor-1"), eq(5)))
@@ -125,6 +127,7 @@ class ProjectBriefControllerTest {
   }
 
   @Test
+  @DisplayName("filter가 없으면 signal 요약 페이지는 all로 조회한다")
   void getSignalSummaryPageDefaultsFilterToAll() throws Exception {
     when(projectBriefService.getSignalSummaryPage(
             eq(PROJECT_ID), eq(USER_ID), eq("all"), isNull(), isNull()))

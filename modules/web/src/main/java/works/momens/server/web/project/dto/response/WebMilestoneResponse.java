@@ -7,8 +7,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import works.momens.server.project.milestone.MilestoneDetail;
+import works.momens.server.project.milestone.MilestoneHealthStatus;
+import works.momens.server.project.milestone.MilestoneStatus;
 
-@Schema(description = "웹 마일스톤 응답입니다. 수정 충돌 확인용 버전을 포함합니다.")
+@Schema(description = "웹 마일스톤 응답")
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record WebMilestoneResponse(
     UUID id,
@@ -16,9 +18,9 @@ public record WebMilestoneResponse(
     String name,
     String description,
     LocalDate targetDate,
-    String status,
+    @Schema(implementation = MilestoneStatus.class) String status,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> ownerUserIds,
-    String healthStatus,
+    @Schema(implementation = MilestoneHealthStatus.class) String healthStatus,
     int progress,
     String summary,
     Instant lastContextAt,

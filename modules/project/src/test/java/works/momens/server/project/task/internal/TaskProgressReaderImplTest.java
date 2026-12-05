@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -31,6 +32,7 @@ class TaskProgressReaderImplTest {
   @InjectMocks private TaskProgressReaderImpl taskProgressReader;
 
   @Test
+  @DisplayName("진행률 분모는 cancelled를 뺀 모든 상태로 집계한다")
   void progressOfCountsDoneAgainstEveryStatusExceptCancelled() {
     liveProject();
     when(taskRepository.countByStatus(eq(PROJECT_ID), any())).thenReturn(List.of());
@@ -48,6 +50,7 @@ class TaskProgressReaderImplTest {
   }
 
   @Test
+  @DisplayName("진행률은 집계 대상 태스크 중 done의 비율을 반환한다")
   void progressOfReturnsDoneRatioOfCountedStatuses() {
     liveProject();
     stubTasks(2, 81);
@@ -56,7 +59,8 @@ class TaskProgressReaderImplTest {
   }
 
   @Test
-  void progressOfReturnsHundredOnlyWhenEveryCountedTaskIsDone() {
+  @DisplayName("집계 대상 태스크가 모두 done이면 100을 반환한다")
+  void progressOfReturnsHundredWhenEveryCountedTaskIsDone() {
     liveProject();
     stubTasks(5, 0);
 
@@ -64,6 +68,7 @@ class TaskProgressReaderImplTest {
   }
 
   @Test
+  @DisplayName("진행률의 소수점은 반올림하지 않고 버린다")
   void progressOfDropsTheFractionRatherThanRoundingUp() {
     liveProject();
     // 199/200은 99.5라 반올림하면 100이 된다. 미완료가 있는데 100을 내리지 않도록 버린다.
@@ -73,6 +78,7 @@ class TaskProgressReaderImplTest {
   }
 
   @Test
+  @DisplayName("태스크가 없는 프로젝트의 진행률은 0이다")
   void progressOfIsZeroForProjectWithoutTasks() {
     liveProject();
     when(taskRepository.countByStatus(eq(PROJECT_ID), any())).thenReturn(List.of());
@@ -81,7 +87,8 @@ class TaskProgressReaderImplTest {
   }
 
   @Test
-  void progressOfIsEmptyForMissingProjectAndDoesNotReadTasks() {
+  @DisplayName("프로젝트가 없으면 빈 진행률을 반환한다")
+  void progressOfIsEmptyForMissingProject() {
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.empty());
 
     assertThat(taskProgressReader.progressOf(PROJECT_ID)).isEqualTo(OptionalInt.empty());

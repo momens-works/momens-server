@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.micrometer.tracing.Span;
 import io.micrometer.tracing.Tracer;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,11 +23,13 @@ class LoggingTracingTest extends AbstractPostgresIntegrationTest {
   @Autowired private Tracer tracer;
 
   @Test
+  @DisplayName("Tracer 빈이 컨텍스트에 등록된다")
   void tracerBeanIsWired() {
     assertThat(tracer).isNotNull();
   }
 
   @Test
+  @DisplayName("span scope 안에서는 traceId와 spanId가 MDC에 채워진다")
   void traceIdIsPropagatedToMdcWithinSpanScope() {
     Span span = tracer.nextSpan().start();
     try (Tracer.SpanInScope ignored = tracer.withSpan(span)) {

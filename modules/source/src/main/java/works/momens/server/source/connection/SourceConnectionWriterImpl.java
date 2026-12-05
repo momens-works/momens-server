@@ -11,6 +11,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.source.ConfigureFigmaCommand;
 import works.momens.server.source.SourceConnectionDetail;
+import works.momens.server.source.SourceConnectionStatus;
 import works.momens.server.source.SourceConnectionWriter;
 import works.momens.server.source.SourceErrorCode;
 import works.momens.server.source.connection.oauth.FigmaConnectionConfigurator;

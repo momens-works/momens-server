@@ -37,12 +37,14 @@ class InvitationEmailConfig {
 
     @Bean
     EmailClient resendEmailClient(
-        InvitationEmailProperties properties, ResendEmailProperties resendProperties) {
+        InvitationEmailProperties properties,
+        ResendEmailProperties resendProperties,
+        RestClient.Builder restClientBuilder) {
       requireConfigured(properties.acceptUrl(), "momens.workspace.invitation.email.accept-url");
       requireConfigured(properties.from(), "momens.workspace.invitation.email.from");
       requireConfigured(properties.replyTo(), "momens.workspace.invitation.email.reply-to");
       RestClient restClient =
-          RestClient.builder()
+          restClientBuilder
               .baseUrl(RESEND_ENDPOINT)
               .defaultHeader("Authorization", "Bearer " + resendProperties.apiKey())
               .requestFactory(requestFactory())

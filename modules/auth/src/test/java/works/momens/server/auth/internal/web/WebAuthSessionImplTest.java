@@ -22,7 +22,6 @@ import works.momens.server.auth.internal.application.WebAuthService;
 import works.momens.server.auth.internal.config.AuthProperties;
 import works.momens.server.auth.internal.jwt.TokenPair;
 import works.momens.server.common.api.BusinessException;
-import works.momens.server.user.UserErrorCode;
 
 class WebAuthSessionImplTest {
 
@@ -115,16 +114,6 @@ class WebAuthSessionImplTest {
   }
 
   @Test
-  @DisplayName("다른 로그인 수단에 연결된 이메일은 email_conflict로 매핑한다")
-  void completeLoginMapsLinkedEmailToEmailConflict() {
-    when(webAuthService.completeLogin(any(), any(), any(), any()))
-        .thenThrow(new BusinessException(UserErrorCode.USER_EMAIL_LINKED_TO_ANOTHER_IDENTITY));
-
-    assertThat(session.completeLogin(callbackRequest(), "auth-code", "state-xyz").redirectUri())
-        .isEqualTo(FAILURE_URI + "?error=email_conflict");
-  }
-
-  @Test
   @DisplayName("예기치 못한 예외는 server_error로 매핑한다")
   void completeLoginMapsUnexpectedExceptionToServerError() {
     when(webAuthService.completeLogin(any(), any(), any(), any()))
@@ -165,7 +154,7 @@ class WebAuthSessionImplTest {
   }
 
   @Test
-  @DisplayName("로그아웃은 refresh를 폐기하고 access·refresh·legacy session 쿠키를 정리한다")
+  @DisplayName("로그아웃은 refresh를 폐기하고 access·refresh 쿠키를 정리한다")
   void logoutRevokesRefreshAndClearsCookies() {
     WebAuthCookieUpdate result =
         session.logout(requestWithCookies(new Cookie("refresh_token", "web-refresh")));
@@ -174,28 +163,21 @@ class WebAuthSessionImplTest {
     assertThat(result.setCookieHeaders())
         .anyMatch(c -> c.startsWith("access_token=") && c.contains("Path=/;"))
         .anyMatch(c -> c.startsWith("refresh_token=") && c.contains("Path=/api/auth"))
-        .anyMatch(c -> c.startsWith("session_token=") && c.contains("Path=/;"))
         .allMatch(c -> c.contains("Max-Age=0"))
-        .hasSize(3);
-    String legacySessionCookie =
-        result.setCookieHeaders().stream()
-            .filter(c -> c.startsWith("session_token="))
-            .findFirst()
-            .orElseThrow();
-    assertThat(legacySessionCookie).doesNotContain("Domain=");
+        .hasSize(2);
   }
 
   @Test
-  @DisplayName("refresh 쿠키가 없어도 폐기 없이 세 쿠키를 정리한다")
+  @DisplayName("refresh 쿠키가 없어도 폐기 없이 두 쿠키를 정리한다")
   void logoutClearsCookiesWhenNoRefreshCookie() {
     WebAuthCookieUpdate result = session.logout(new MockHttpServletRequest());
 
     verify(webAuthService, never()).logout(any());
-    assertThat(result.setCookieHeaders()).allMatch(c -> c.contains("Max-Age=0")).hasSize(3);
+    assertThat(result.setCookieHeaders()).allMatch(c -> c.contains("Max-Age=0")).hasSize(2);
   }
 
   @Test
-  @DisplayName("이미 무효한 refresh여도 세 쿠키를 정리한다(멱등)")
+  @DisplayName("이미 무효한 refresh로 로그아웃해도 예외 없이 두 쿠키를 정리한다")
   void logoutClearsCookiesEvenWhenRefreshAlreadyInactive() {
     doThrow(new BusinessException(AuthErrorCode.AUTH_REFRESH_TOKEN_INVALID))
         .when(webAuthService)
@@ -204,7 +186,7 @@ class WebAuthSessionImplTest {
     WebAuthCookieUpdate result =
         session.logout(requestWithCookies(new Cookie("refresh_token", "stale-refresh")));
 
-    assertThat(result.setCookieHeaders()).allMatch(c -> c.contains("Max-Age=0")).hasSize(3);
+    assertThat(result.setCookieHeaders()).allMatch(c -> c.contains("Max-Age=0")).hasSize(2);
   }
 
   private static MockHttpServletRequest callbackRequest() {

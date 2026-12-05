@@ -49,7 +49,6 @@ import works.momens.server.source.SourceErrorCode;
     })
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-@DisplayName("Figma configure 인증·HTTP·DB 통합 테스트")
 class WebFigmaConfigureIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;

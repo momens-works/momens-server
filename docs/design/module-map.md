@@ -11,12 +11,12 @@
 | --- | --- |
 | `app` | 실행·조립, 스케줄링 인프라 활성화, 전체 컨텍스트·Modulith 검증 |
 | `common` | 영속성 베이스·공유 확장·테스트 fixture·dev 도구 게이트. 도메인 helper는 두지 않음 |
-| `user` | 사용자·로그인 수단·프로필. 사용자와 로그인 수단을 함께 생성 |
+| `user` | 사용자·로그인 수단·프로필. 사용자와 로그인 수단을 함께 생성. 사용자별 모바일 앱 온보딩 완료 시각을 기록합니다. |
 | `auth` | 로그인·세션·JWT·보안 체인과 쿠키·리다이렉트 정책 |
 | `mcp` | MCP OAuth protocol·grant·token·transport·도구 |
 | `workspace` | 워크스페이스·멤버십·초대·RBAC·라벨 발급 |
 | `project` | 프로젝트·마일스톤·작업·작업 업데이트·decision·blocker |
-| `signal` | Signal 원본 조회·사용자 action ledger·action outbox |
+| `signal` | Signal 원본 조회·사용자 action ledger·action outbox·시그널 생성 이벤트 소비 및 요약 문단 생성 요청 |
 | `outbox` | 호출자 트랜잭션에 참여하는 append-only 이벤트 기록과 조회 |
 | `notification` | Signal push 소비·발송·설치 lifecycle |
 | `mobile` | 모바일 HTTP 표면과 화면 조합, 앱 최소 지원 버전 정책 |
@@ -25,12 +25,14 @@
 | `source` | 외부 연결·provider OAuth·자격 증명·source-ref |
 | `context` | 엔티티 연결의 읽기·쓰기. 본문 hydrate와 리소스 인가는 호출자가 수행 |
 | `onboarding` | workspace·project·memory를 조합하는 초기 데이터 생성 트랜잭션 |
-| `minsu` | draft 준비·비동기 생성 원장·LLM 경계 |
+| `minsu` | task draft 생성·시그널 요약 문단 생성·공통 LLM 호출 경계 |
 
 `retrieval`은 이 서버의 Gradle 모듈이 아니다. 서버는 도메인 변경과 outbox를 원자적으로 기록하고,
 worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 indexing을 담당한다
 ([ADR-0008](../adr/0008-outbox-worker-projection-boundary.md)). Signal push 소비는 이와 별도로
 서버의 `notification` 책임이다([ADR-0009](../adr/0009-notification-consumer-ownership.md)).
+시그널 생성 이벤트 소비 및 요약 문단 생성 요청은 서버의 `signal` 모듈이 담당한다
+([ADR-0026](../adr/0026-brief-signal-digest-generation.md)).
 
 ## 표면과 조합 경계
 
@@ -118,6 +120,17 @@ capability의 물리 경계로 유지하고, 배포 단위도 나누지 않는�
   `Project`·`Milestone` 엔티티를 JPQL 문자열로 직접 조회하던 숨은 결합은 두 공개 계약으로 제거했다.
 - taskupdate는 호출자가 확정한 workspace와 project 소속을 전달받아 사용하며, task 내부 저장소를 직접
   참조하지 않는다. 허용하는 의존 방향은 `taskupdate → task`이고, task는 taskupdate를 참조하지 않는다.
+- `mention`은 task 본문과 댓글이 함께 쓰는 멘션 추출·멤버십 검증만 담는 모듈 내부 패키지다. task root에
+  두면 named interface라 project 밖에 노출되고, `task.internal`에 두면 taskupdate가 쓸 수 없다. 그래서 named
+  interface로 선언하지 않은 별도 패키지의 root에 public으로 둔다. `mention`은 다른 하위 도메인을 참조하지
+  않고, `mention`을 참조하는 하위 도메인은 task와 taskupdate뿐이다(`ProjectSubDomainBoundaryTests`). 관계
+  테이블은 원천별로 task(`task_mentions`)와 taskupdate(`task_update_mentions`)가 소유한다.
+  - 관계의 `created_at`은 현재 멘션 관계가 시작된 시각이다. task 본문에서 멘션을 지웠다가 다시 넣으면 새
+    관계로 저장해 시각이 바뀌고, 댓글은 댓글 생성 시각을 쓴다.
+  - 멘션된 사용자가 워크스페이스를 떠나도 관계 행은 남는다. 사용자별 역방향 조회
+    (`findActive*IdsByMentionedUser`)를 소비하는 기능은 현재 멤버십으로 결과를 걸러야 한다. 댓글 조회는
+    taskupdate가 `tasks` 테이블을 참조하지 않도록 삭제된 댓글만 제외하므로, 삭제된 태스크의 댓글은 소비하는
+    기능이 task 공개 계약으로 거른다.
 - decision은 `DecisionWriter`로 생성을 제공한다(`MOM-1017`). `:web`이 프로젝트와 권한을 확인한 뒤
   workspace를 전달하며, writer는 `ProjectReader`의 공유 잠금 조회로 프로젝트 활성 상태와 workspace를
   다시 확인한다. 허용하는 의존 방향은 `decision → core`이며, Decision 저장과 `decision.created`
@@ -166,14 +179,16 @@ worker-first 활성화 조건은 [운영 준비 대장](../prod-readiness-ledger
   `task.created:{taskId}` 키를 유지한다. 살아 있는 task의 `title`, `description`, `status`,
   `priority`, `role`, `milestone_id`, `assignee_id`, `due_date` 중 실제 값이 바뀌면
   `task.updated`를 빈 payload `{}`와 `task.updated:{taskId}:{changeUUID}` 키로 남긴다.
-  완료 기준만 바뀌거나 비교 대상 값이 같으면 발행하지 않는다. soft delete에는 빈 payload의
-  `task.deleted`와 `task.deleted:{taskId}` 키를 남긴다. task 변경과 이벤트 저장은 같은
-  트랜잭션이다.
+  완료 기준만 바뀌거나 비교 대상 값이 같으면 발행하지 않는다. 소프트 삭제 시에는 빈 payload의
+  `task.deleted`를, 복구 시에는 빈 payload의 `task.restored`를 남긴다. 같은 task를 삭제한 뒤
+  복구하고 다시 삭제할 수 있으므로, 두 이벤트도 `task.updated`와 동일하게
+  `{eventType}:{taskId}:{changeUUID}` 형식의 키를 사용한다. task 변경과 이벤트 저장은 같은
+  트랜잭션에서 처리한다.
 - task consumer 계약(`MOM-0956`): envelope의 `aggregate_id`를 task ID로 사용한다.
-  `task.created`·`task.updated`는 공유 DB에서 삭제 상태를 포함한 **최신** task를 조회해
-  투영한다. `deleted_at`이 있거나 원본 행을 찾을 수 없으면 검색 문서와 source-ref를 삭제
-  상태로 수렴시킨다. `task.deleted`도 ID만으로 삭제 처리하며 살아 있는 원본 조회에
-  의존하지 않는다. 따라서 삭제 뒤 과거 생성·수정 이벤트를 재처리해도 문서를 복원하지 않는다.
+  모든 task 이벤트(`task.created`, `task.updated`, `task.deleted`, `task.restored`,
+  `task.draft_generated`)는 공유 DB에서 삭제 상태를 포함한 **최신 task 상태**를 조회해 검색 문서를
+  갱신한다. `deleted_at`이 있거나 원본 행을 찾을 수 없으면 검색 문서와 source-ref를 삭제
+  상태로 수렴시킨다. 따라서 삭제 뒤 과거 생성·수정 이벤트를 재처리해도 문서를 복원하지 않는다.
   같은 최종 값을 재요청하면 수정 이벤트를 생략하지만, HTTP 요청별 멱등성은 보장하지 않는다.
   A→B→C 뒤 B 요청을 다시 보내 실제로 B로 바뀌면 새 UUID의 이벤트가 발행된다.
 - 조회 public API `OutboxEventReader`(`readAfter`, `latestIdBefore`, `findById`)와
@@ -182,11 +197,12 @@ worker-first 활성화 조건은 [운영 준비 대장](../prod-readiness-ledger
   watermark 등 소비 상태 관리는 이 모듈이 아니라 consumer가 소유한다.
 - `issued_by`는 이 서버가 발행하는 이벤트만 다루므로 `api-server`로 고정한다. worker가 발행하는
   `signal.created`는 worker 쪽 책임이다. dev Signal 생성 도구만 `api-server`로 같은 이벤트를 기록한다.
-- 다른 도메인 모듈을 참조하지 않는다. 도메인 producer가 쓰기 public API를, `notification`이
-  조회 public API를 사용한다.
+- 다른 도메인 모듈을 참조하지 않는다. 도메인 producer가 쓰기 public API를, `notification`과
+  `signal`이 조회 public API를 사용한다.
 - outbox 소비(consumer)의 상태 관리·재시도·DLQ는 이 모듈의 책임이 아니다. worker의 projection 소비는
-  ADR-0008, api-server의 `signal.created` notification 소비(`notification` 모듈)는 ADR-0009를
-  따르며 둘 다 별도 구현이다.
+  ADR-0008, notification 모듈의 알림을 위한 이벤트 소비는 ADR-0009, signal 모듈의 요약 문단 생성
+  요청을 위한 이벤트 소비는 ADR-0026을 따른다. 각 consumer는 소비 상태와 장애 복구에 대한 책임을
+  독립적으로 가진다.
 
 ## source·context
 
@@ -213,8 +229,9 @@ context의 `EntityRelationReader`·`EntityRelationWriter`는 연결을 조회·�
 
 ## Signal·notification·Minsu 내부 경계
 
-- Signal의 query/action은 nested 모듈이고 공개 계약은 root에 둔다. action은 `SignalReader`로
-  읽는다. facade의 멱등·충돌 처리와 executor의 원자 쓰기를 분리한다. backing과 action의 소유권은
+- Signal의 query, action, consume은 nested 모듈이며 공개 계약은 root에 둔다. Signal 원본 조회는
+  공개 조회 계약을 통해 수행한다. action은 요청의 멱등성 보장 및 충돌 처리와 도메인 상태 변경의
+  원자성 보장 책임을 분리한다. backing과 action의 소유권은
   [ADR-0007](../adr/0007-signal-backing-and-module-boundary.md)·
   [ADR-0011](../adr/0011-signal-evidence-and-task-draft-contract.md)을 따른다.
 - notification의 device·consume·dispatch·fcm은 변경 이유가 다른 nested 모듈이다.
@@ -222,8 +239,7 @@ context의 `EntityRelationReader`·`EntityRelationWriter`는 연결을 조회·�
   소비 replay의 중복 방지 기록은 dispatch가 소유하고 SDK 타입은 fcm 밖으로 노출하지 않는다.
   설치 HTTP는 mobile이 `PushDeviceRegistrar`에 위임한다. 전달·복구 계약은
   [운영 준비 대장](../prod-readiness-ledger.md#signal-push-운영)에 모은다.
-- minsu의 draft는 준비·원장·실행·반영·상태 조회를, llm은 provider 중립 계약·설정·model 선택을
-  소유한다. Google adapter는 llm 내부에 두고 다른 Gradle 모듈에는 root 공개 계약만 노출한다.
+- minsu의 draft는 시그널을 바탕으로 task draft를 생성하고 관리하는 책임을 담당하며, digest는 시그널 요약 문단의 생성과 조회를 담당한다. llm은 각 nested module에서 공통으로 사용하는 provider에 독립적인 LLM 호출 경계를 담당한다. Google adapter는 llm 내부에 두고 다른 Gradle 모듈에는 root 공개 계약만 노출한다.
   [아래 생성·반영 경계](#minsu-생성반영-경계)와 [ADR-0015](../adr/0015-minsu-async-task-draft-generation.md)를 따른다.
 
 ### Dev Signal 생성 경계
@@ -270,7 +286,7 @@ worker도 같은 backing과 빈 payload·`signal.created:{signal_id}` 멱등키�
   replay·상세는 **권한 → 원장 → task** 순서다. READ COMMITTED에서 ready를 읽은 뒤 최신 task를
   읽으며 AI title·generating 조합은 허용한다. 격리 수준/조회 조립 변경 시 이 보장을 다시 검증한다.
   원장 없음·completed·DB read deadline 초과는 ready이며 현재 flag로 과거 상태를 재해석하지 않는다.
-  앱 표시와 deadline 예외는 [모바일 명세](../spec/mobile-api.md), 복구는
+  앱 표시는 [모바일 명세](../spec/mobile-api.md), 복구는
   [운영 준비 대장](../prod-readiness-ledger.md#minsu-활성화와-복구)을 따른다.
 
 스키마·상태 전이·잠금의 구현 정본은 [마이그레이션](../../modules/minsu/src/main/resources/db/migration/)과

@@ -162,6 +162,7 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @ParameterizedTest
+  @DisplayName("같은 필드를 동시에 수정하면 충돌로 실패하고 먼저 커밋된 값을 유지한다")
   @ValueSource(booleans = {false, true})
   void sameFieldConflicts(boolean milestone) throws Exception {
     UUID id = fixture(milestone);
@@ -187,6 +188,7 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @ParameterizedTest
+  @DisplayName("수정이 먼저 커밋되면 겹친 삭제가 충돌로 실패한다")
   @ValueSource(booleans = {false, true})
   void updateRejectsWaitingDelete(boolean milestone) throws Exception {
     UUID id = fixture(milestone);
@@ -201,6 +203,7 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("체크리스트 변경과 겹친 전체 수정은 충돌로 실패하고 아무것도 반영하지 않는다")
   void checklistChangeConflictsWithFullEditAndRollsBack() throws Exception {
     UUID id = fixture(false);
     UUID itemId = UUID.randomUUID();
@@ -240,6 +243,7 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("draft 적용이 먼저 커밋되면 겹친 patch가 충돌로 실패한다")
   void draftChangeConflictsWithWaitingPatch() throws Exception {
     UUID id = fixture(false);
     jdbc.update("INSERT INTO task_roles (task_id, role) VALUES (?, 'backend')", id);
@@ -258,6 +262,7 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @ParameterizedTest
+  @DisplayName("잘못된 version 값은 세 수정 API 모두 COMMON_BAD_REQUEST로 거부하고 태스크를 바꾸지 않는다")
   @ValueSource(strings = {"-0.5", "0.5", "1.5", "\"0\"", "9223372036854775808"})
   void httpRejectsInvalidVersionWithoutChangingTask(String version) throws Exception {
     UUID id = fixture(false);
@@ -298,6 +303,7 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("version을 null로 보내면 웹·모바일·체크리스트 수정을 모두 받아들인다")
   void httpAcceptsExplicitNullVersionAcrossRequestBodies() throws Exception {
     UUID id = fixture(false);
     String token = tokenFor(id);
@@ -332,6 +338,7 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("웹 태스크 API는 version을 생략할 수 있고 오래된 version은 409, 음수는 400으로 거부한다")
   void webVersionIsOptionalButStaleAndNegativeVersionsAreRejected() throws Exception {
     UUID id = fixture(false);
     String token = tokenFor(id);
@@ -385,6 +392,7 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("모바일 체크리스트 변경은 version을 반환하고 이전 version의 전체 수정은 409로 거부한다")
   void mobileChecklistReturnsVersionAndStaleFullEditFails() throws Exception {
     UUID id = fixture(false);
     UUID itemId = UUID.randomUUID();
@@ -420,6 +428,7 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @ParameterizedTest
+  @DisplayName("MCP 수정은 version을 반환하고 오래된 version의 쓰기는 도구 오류로 응답한다")
   @ValueSource(booleans = {false, true})
   void mcpReturnsVersionsAndStaleWritesAreToolErrors(boolean milestone) throws Exception {
     UUID id = fixture(milestone);

@@ -59,10 +59,10 @@ class SignalConvertConcurrencyIntegrationTest extends AbstractPostgresIntegratio
   @Test
   @DisplayName("동시 convert 요청은 task·ledger·outbox를 한 벌만 남기고 패배 요청은 replay로 되돌린다")
   void concurrentConvertsCreateExactlyOneTask() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("signals-it-race@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("signals-it-race@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-race");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "signals-race-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-race-project");
     UUID signal = insertSignal(workspace, project, "risk", "이탈 가능성 발견");
 
     CyclicBarrier barrier = new CyclicBarrier(CONCURRENT_REQUESTS);
@@ -73,7 +73,7 @@ class SignalConvertConcurrencyIntegrationTest extends AbstractPostgresIntegratio
           return (PreparedTaskDraft) () -> draft;
         });
     Callable<SignalActionResult> convert =
-        () -> signalActionService.convertToTask(signal, jinsu.id());
+        () -> signalActionService.convertToTask(signal, cheolsu.id());
     ExecutorService pool = Executors.newFixedThreadPool(CONCURRENT_REQUESTS);
     List<SignalActionResult> results;
     try {

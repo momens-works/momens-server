@@ -7,7 +7,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import works.momens.server.project.task.TaskPriority;
+import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskSnapshot;
+import works.momens.server.project.task.TaskStatus;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(description = "웹 작업")
@@ -16,15 +19,17 @@ public record WebTaskResponse(
     @Schema(description = "소속 프로젝트 식별자") UUID projectId,
     @Schema(description = "마일스톤 식별자", nullable = true) UUID milestoneId,
     @Schema(description = "사람이 읽는 작업 레이블", example = "MOM-861", nullable = true) String label,
-    @Schema(description = "제목", example = "웹 task read 이관") String title,
+    @Schema(description = "제목", example = "로그인 화면 구현") String title,
     @Schema(description = "설명", nullable = true) String description,
-    @Schema(description = "상태", example = "todo") String status,
-    @Schema(description = "우선순위", example = "medium") String priority,
+    @Schema(description = "상태", implementation = TaskStatus.class, example = "todo") String status,
+    @Schema(description = "우선순위", implementation = TaskPriority.class, example = "medium")
+        String priority,
     @ArraySchema(
             arraySchema =
                 @Schema(
                     description =
-                        "role 목록입니다. `pm`, `design`, `backend`, `frontend` 순서로 정렬되며, 지정된 role이 없으면 빈 배열을 반환합니다."))
+                        "role 목록입니다. `items.enum`에 나열된 순서로 정렬되며, 지정된 role이 없으면 빈 배열을 반환합니다."),
+            schema = @Schema(implementation = TaskRole.class))
         List<String> roles,
     @Schema(description = "담당자 식별자", nullable = true) UUID assigneeId,
     @Schema(description = "마감일", example = "2026-08-31", nullable = true) LocalDate dueDate,

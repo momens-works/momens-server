@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.security.Principal;
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -24,8 +25,7 @@ import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 
 /**
- * 컨트롤러가 {@code Principal}에서 현재 사용자를 식별하고, {@code docs/spec/mobile-api.md}에 정의된 {@code snake_case}
- * 형식으로 응답하는지 검증합니다.
+ * 컨트롤러가 {@code Principal}에서 현재 사용자를 식별하고, {@code snake_case} 형식으로 응답하는지 검증합니다.
  *
  * <p>모듈 경계로 인해 app의 API 버전 설정을 가져올 수 없어 테스트에서 동일한 설정을 구성합니다. 인증 실패(401)와 전체 요청 흐름은 app 모듈의 통합 테스트에서
  * 검증합니다.
@@ -42,6 +42,7 @@ class MobileUserControllerTest {
   private final Principal principal = USER_ID::toString;
 
   @Test
+  @DisplayName("내 정보 조회는 계정 정보를 snake_case로 반환한다")
   void getMeReturnsSnakeCaseAccountInfo() throws Exception {
     when(userService.getProfile(eq(USER_ID)))
         .thenReturn(profile("https://cdn.momens.works/avatars/minji.png"));
@@ -56,6 +57,7 @@ class MobileUserControllerTest {
   }
 
   @Test
+  @DisplayName("프로필 사진이 없으면 avatar_url을 생략하지 않고 null로 반환한다")
   void getMeReturnsNullAvatarUrlWhenProfileImageIsNotSet() throws Exception {
     when(userService.getProfile(eq(USER_ID))).thenReturn(profile(null));
 

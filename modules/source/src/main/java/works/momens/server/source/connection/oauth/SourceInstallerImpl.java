@@ -14,21 +14,20 @@ import works.momens.server.source.BeginInstallCommand;
 import works.momens.server.source.CompleteInstallCommand;
 import works.momens.server.source.CompletedInstall;
 import works.momens.server.source.SourceConnectionDetail;
+import works.momens.server.source.SourceConnectionStatus;
 import works.momens.server.source.SourceErrorCode;
 import works.momens.server.source.SourceInstaller;
 import works.momens.server.source.connection.SourceConnection;
 import works.momens.server.source.connection.SourceConnectionRepository;
-import works.momens.server.source.connection.SourceConnectionStatus;
 import works.momens.server.source.connection.SourceCredential;
 import works.momens.server.source.connection.SourceCredentialRepository;
 
 /**
  * 외부 source 연결 승인 흐름의 시작과 완료 단계를 구현합니다.
  *
- * <p>실패 지점과 HTTP status는 레거시와 동일합니다. 승인 코드나 state가 없으면 400, state 검증에 실패해도 400, provider와 토큰 또는 사용자
- * 정보를 주고받는 데 실패하면 502로 처리합니다.
+ * <p>승인 코드나 state가 없으면 400, state 검증에 실패해도 400, provider와 토큰 또는 사용자 정보를 주고받는 데 실패하면 502로 처리합니다.
  *
- * <p>Figma 연결만 대기 상태로 저장합니다. 수집을 시작하기 전에 별도 설정을 완료해야 하기 때문이며, 레거시와 동일한 동작입니다.
+ * <p>Figma 연결만 대기 상태로 저장합니다. 수집을 시작하기 전에 별도 설정을 완료해야 하기 때문입니다.
  */
 @Component
 @RequiredArgsConstructor
@@ -136,30 +135,19 @@ class SourceInstallerImpl implements SourceInstaller {
             ? SourceConnectionStatus.PENDING
             : SourceConnectionStatus.ACTIVE;
     Instant now = Instant.now();
-    boolean preserveMetadata =
-        OAuthProviderRegistry.FIGMA.equals(provider.sourceType())
-            || OAuthProviderRegistry.NOTION.equals(provider.sourceType());
     List<SourceConnection> existing =
-        preserveMetadata
-            ? sourceConnectionRepository.findForReconnect(
-                state.workspaceId(), provider.sourceType(), identity.externalId())
-            : sourceConnectionRepository
-                .findByWorkspaceIdAndSourceTypeAndExternalWorkspaceIdOrderByCreatedAtAsc(
-                    state.workspaceId(), provider.sourceType(), identity.externalId());
+        sourceConnectionRepository.findForReconnect(
+            state.workspaceId(), provider.sourceType(), identity.externalId());
     if (!existing.isEmpty()) {
       existing.forEach(connection -> {
-        Map<String, Object> metadata = identity.metadata();
-        if (preserveMetadata) {
-          // OAuth 응답에는 연결 뒤 지정한 설정(Figma webhook, Notion 수집 대상 목록)이 없으므로 기존
-          // metadata에 identity 값만 덮어씁니다. 재승인 후에도 기존 webhook을 정리할 수 있어야 하고, 빈
-          // 수집 대상 목록도 지정된 설정으로 남아야 합니다. configure의 마지막 검증과 같은 행 잠금 아래에서
-          // 읽고 쓰므로 그 사이의 설정 변경을 덮어쓰지 않습니다.
-          metadata = new LinkedHashMap<>();
-          if (connection.getMetadata() != null) {
-            metadata.putAll(connection.getMetadata());
-          }
-          metadata.putAll(identity.metadata());
+        // OAuth 응답에는 연결 뒤 지정한 설정(webhook, 수집 대상·필터 등)이 없으므로 provider와 관계없이 기존
+        // metadata에 identity 값만 덮어씁니다. 재승인 후에도 기존 webhook을 정리할 수 있어야 하고, 빈 수집 대상
+        // 목록도 지정된 설정으로 남아야 합니다. 행 잠금 아래에서 읽고 쓰므로 그 사이의 설정 변경을 덮어쓰지 않습니다.
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        if (connection.getMetadata() != null) {
+          metadata.putAll(connection.getMetadata());
         }
+        metadata.putAll(identity.metadata());
         sourceConnectionRepository.reconnect(
             connection.getId(), status, identity.externalName(), state.userId(), now, metadata);
       });

@@ -13,17 +13,20 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.ExpectedVersion;
 import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.outbox.OutboxAppender;
+import works.momens.server.project.mention.MentionParser;
+import works.momens.server.project.mention.MentionedMemberValidator;
 import works.momens.server.project.milestone.MilestoneDirectory;
 import works.momens.server.project.task.CreateTaskCommand;
 import works.momens.server.project.task.PatchTaskCommand;
 import works.momens.server.project.task.TaskDetail;
 import works.momens.server.project.task.TaskErrorCode;
+import works.momens.server.project.task.TaskPolicy;
 import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskSnapshot;
-import works.momens.server.project.task.TaskWriteGate;
 import works.momens.server.project.task.TaskWriter;
 import works.momens.server.project.task.UpdateTaskCommand;
 import works.momens.server.workspace.label.LabelAllocator;
@@ -36,22 +39,24 @@ class TaskWriterImpl implements TaskWriter {
   private static final String EVENT_TASK_CREATED = "task.created";
   private static final String EVENT_TASK_UPDATED = "task.updated";
   private static final String EVENT_TASK_DELETED = "task.deleted";
+  private static final String EVENT_TASK_RESTORED = "task.restored";
 
   private final TaskRepository taskRepository;
   private final MilestoneDirectory milestoneDirectory;
   private final WorkspaceMembershipReader workspaceMembershipReader;
   private final LabelAllocator labelAllocator;
   private final OutboxAppender outboxAppender;
-  private final TaskWriteGate writeGate;
+  private final MentionedMemberValidator mentionedMemberValidator;
 
   @Override
   @Transactional
   public TaskSnapshot create(CreateTaskCommand command) {
-    writeGate.requireOpen();
     validateReferences(
         command.workspaceId(), command.projectId(), command.milestoneId(), command.assigneeId());
+    Set<UUID> mentions = MentionParser.extract(command.description(), "description");
+    mentionedMemberValidator.requireMembers(command.workspaceId(), mentions, "description");
     String label = labelAllocator.allocateMomLabel(command.workspaceId());
-    Task task = Task.create(command, label);
+    Task task = Task.create(command, label, mentions);
     taskRepository.save(task);
     appendCreatedEvent(task);
     taskRepository.flush();
@@ -61,7 +66,6 @@ class TaskWriterImpl implements TaskWriter {
   @Override
   @Transactional
   public TaskDetail update(UpdateTaskCommand command) {
-    writeGate.requireOpen();
     Task task = findTask(command.taskId());
     ExpectedVersion.check(command.version(), task.getVersion());
     TaskRowFields before = TaskRowFields.from(task);
@@ -69,12 +73,18 @@ class TaskWriterImpl implements TaskWriter {
     if (!Objects.equals(task.getAssigneeId(), command.assigneeId())) {
       validateReferences(task.getWorkspaceId(), task.getProjectId(), null, command.assigneeId());
     }
+    // 모바일 요청은 본문을 purpose 필드로 보냅니다. 담당자처럼 본문이 바뀐 경우에만 멘션을 다시 판정합니다.
+    Set<UUID> mentions =
+        Objects.equals(task.getDescription(), command.purpose())
+            ? Set.copyOf(task.getMentionedUserIds())
+            : extractMentions(task, command.purpose(), "purpose");
     task.update(
         command.title(),
         command.roles(),
         command.priority(),
         command.status(),
         command.purpose(),
+        mentions,
         command.assigneeId(),
         command.dueDate());
     validateChecklistItemIds(task, command.checklistItems());
@@ -87,7 +97,6 @@ class TaskWriterImpl implements TaskWriter {
   @Override
   @Transactional
   public TaskSnapshot patch(PatchTaskCommand command) {
-    writeGate.requireOpen();
     Task task = findTask(command.taskId());
     ExpectedVersion.check(command.version(), task.getVersion());
     TaskRowFields before = TaskRowFields.from(task);
@@ -98,10 +107,15 @@ class TaskWriterImpl implements TaskWriter {
           command.milestoneSet() ? command.milestoneId() : null,
           command.assigneeSet() ? command.assigneeId() : null);
     }
+    Set<UUID> mentions =
+        command.descriptionSet()
+            ? extractMentions(task, command.description(), "description")
+            : null;
     task.patch(
         command.title(),
         command.titleSet(),
         command.description(),
+        mentions,
         command.descriptionSet(),
         command.status(),
         command.statusSet(),
@@ -123,7 +137,6 @@ class TaskWriterImpl implements TaskWriter {
   @Override
   @Transactional
   public TaskDetail toggleChecklistItem(UUID taskId, UUID itemId, boolean completed, Long version) {
-    writeGate.requireOpen();
     Task task = findTask(taskId);
     ExpectedVersion.check(version, task.getVersion());
     TaskChecklistItem item =
@@ -145,12 +158,58 @@ class TaskWriterImpl implements TaskWriter {
   @Override
   @Transactional
   public void delete(UUID taskId, Long version) {
-    writeGate.requireOpen();
+    softDelete(findTask(taskId), version);
+  }
+
+  @Override
+  @Transactional
+  public void deleteAsCreator(UUID taskId, UUID userId, Long version) {
     Task task = findTask(taskId);
+    requireCreator(task, userId);
+    softDelete(task, version);
+  }
+
+  @Override
+  @Transactional
+  public void restoreAsCreator(UUID taskId, UUID userId) {
+    Task task =
+        taskRepository
+            .findById(taskId)
+            .orElseThrow(() ->
+                new BusinessException(
+                    TaskErrorCode.TASK_NOT_FOUND, Map.of("task_id", taskId.toString())));
+    requireCreator(task, userId);
+    if (!task.isDeleted()) {
+      return;
+    }
+    task.restore();
+    outboxAppender.appendWithIdempotencyKey(
+        task.getWorkspaceId(),
+        "task",
+        taskId.toString(),
+        EVENT_TASK_RESTORED,
+        Map.of(),
+        EVENT_TASK_RESTORED + ":" + taskId + ":" + UUID.randomUUID());
+  }
+
+  private void softDelete(Task task, Long version) {
     ExpectedVersion.check(version, task.getVersion());
     task.delete();
-    outboxAppender.append(
-        task.getWorkspaceId(), "task", taskId.toString(), EVENT_TASK_DELETED, Map.of());
+    String taskId = task.getId().toString();
+    outboxAppender.appendWithIdempotencyKey(
+        task.getWorkspaceId(),
+        "task",
+        taskId,
+        EVENT_TASK_DELETED,
+        Map.of(),
+        EVENT_TASK_DELETED + ":" + taskId + ":" + UUID.randomUUID());
+  }
+
+  private static void requireCreator(Task task, UUID userId) {
+    if (!TaskPolicy.canDelete(task.getCreatorId(), userId)) {
+      throw new BusinessException(
+          CommonErrorCode.AUTH_FORBIDDEN, Map.of("task_id", task.getId().toString()));
+    }
   }
 
   private void validateReferences(
@@ -161,6 +220,17 @@ class TaskWriterImpl implements TaskWriter {
     if (assigneeId != null && workspaceMembershipReader.roleOf(workspaceId, assigneeId).isEmpty()) {
       throw FieldValidationException.forField("assignee_id");
     }
+  }
+
+  /**
+   * 본문의 멘션을 추출하고 새로 추가되는 사용자만 멤버십을 검증합니다. 이미 관계가 저장된 사용자는 그 뒤 워크스페이스를 떠났더라도 본문에 남아 있을 수 있으므로 다시
+   * 검증하지 않습니다.
+   */
+  private Set<UUID> extractMentions(Task task, String description, String field) {
+    Set<UUID> mentions = MentionParser.extract(description, field);
+    mentionedMemberValidator.requireMembers(
+        task.getWorkspaceId(), task.newMentions(mentions), field);
+    return mentions;
   }
 
   private void validateChecklistItemIds(

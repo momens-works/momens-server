@@ -31,7 +31,6 @@ import works.momens.server.source.connection.SourceCredential;
 import works.momens.server.source.connection.SourceCredentialRepository;
 
 @ExtendWith(OutputCaptureExtension.class)
-@DisplayName("Figma webhook 정리 테스트")
 class FigmaWebhookCleanerTest {
 
   private final UUID connectionId = UUID.randomUUID();

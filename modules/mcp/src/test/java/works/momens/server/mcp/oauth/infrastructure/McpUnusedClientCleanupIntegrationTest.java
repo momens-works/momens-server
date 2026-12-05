@@ -50,7 +50,6 @@ import works.momens.server.common.test.AbstractPostgresIntegrationTest;
   McpUnusedClientRepository.class,
   McpUnusedClientCleanupService.class
 })
-@DisplayName("MCP 미사용 client 정리 통합 테스트")
 class McpUnusedClientCleanupIntegrationTest extends AbstractPostgresIntegrationTest {
   // Older than other test fixtures sharing the singleton database.
   private static final Instant NOW = Instant.parse("2000-02-01T00:00:00Z");

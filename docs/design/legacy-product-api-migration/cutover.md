@@ -30,7 +30,6 @@ Product capability별 혼합 전환이나 OAuth/MCP UI의 legacy base 격리를 
 | `VITE_API_BASE_URL` | Product API와 신규 OAuth/MCP UI 연결. `/auth/me`도 `/api/me` 계약으로 변경 |
 | Google callback 허용 목록 | 신규·레거시 callback 병행 등록 유지 |
 | source provider callback 허용 목록 | GitHub·Slack·Notion·Figma의 신규·레거시 callback 병행 등록 |
-| `MOMENS_PROJECT_TASK_WRITES_PAUSED` | 신규 서버의 task·댓글·task 링크·Signal 변환·MCP task 도구 쓰기와 Minsu draft claim 차단. prod 기본값은 `true`이며 k8s prod overlay로 바꾼다. 기동 시 한 번 읽으므로 값을 바꾸면 재배포한다 |
 
 `VITE_LEGACY_API_BASE_URL`은 새로 도입하지 않는다. 기존 배포에 있다면 사용처를 확인하고
 MOM-0967에서 제거 범위를 정한다.
@@ -65,30 +64,38 @@ MOM-0967에서 제거 범위를 정한다.
 실제 증거가 모이기 전에는 실행하지 않는다. MOM-0967이 G2 증거를 종합하고 MOM-0992가 MCP·Slack
 차단 및 drain 증거를 제공한다. 구현 완료만으로 아래 gate를 닫지 않는다.
 
-### G1 — retrieval 투영 공백 (`MOM-0898`, `MOM-0956`, `MOM-0957`)
+### G1 — retrieval 투영 공백 (`MOM-0898`, `MOM-0956`, `MOM-0957`, `MOM-1020`, `MOM-1021`)
 
 신규 서버는 변경과 outbox를 기록하고 worker가 projection한다. 코드 존재와 prod에서 실제 소비·
-투영이 되는 것은 다르다. task·memory뿐 아니라 이관 확정된 decision·blocker도 각각
-MOM-1020·1021 및 MOM-1022에서 검증한다.
+투영이 되는 것은 다르다. worker consumer는 기본 비활성(`WORKER_ENABLE_OUTBOX_CONSUMER=false`)이라
+켜지 않으면 이벤트가 쌓이기만 한다.
 
 **이 실패는 조용하다.** write는 성공하므로 5xx도 401도 나지 않고 6절의 관측 창에서 잡히지
 않는다. `MOM-0898` 완료만으로 이 게이트를 닫지 않는다. 공통 consumer와 aggregate별 projector는
 다음 체인 전체를 통과해야 한다.
 
-1. `MOM-0898` — 공통 outbox polling·claim, offset, retry와 DLQ 또는 동등한 실패 격리
-2. `MOM-0956` — `task.created`·`task.updated`·`task.deleted`의 최신 상태 hydrate·삭제
-   처리와 task별 prod E2E 투영 확인. 삭제 뒤 오래된 생성·수정 이벤트 재처리에서도 문서가
-   복원되지 않아야 한다([task consumer 계약](../module-map.md#outbox)).
+1. `MOM-0898` — 공통 outbox polling·claim, offset, retry와 DLQ 또는 동등한 실패 격리. 운영
+   규모·DML 권한을 확인하고 consumer를 운영에서 활성화한다
+2. `MOM-0956` — `task.created`, `task.updated`, `task.deleted`, `task.restored` 이벤트를 처리할 때
+   최신 상태를 hydrate하고, task별 검색 반영 여부를 운영 환경 E2E 테스트로 확인한다. 삭제 후 이전
+   생성·수정 이벤트를 재처리해도 문서가 복원되지 않아야 하며, 복구 후 이전 삭제 이벤트를 재처리해도
+   문서가 삭제되지 않아야 한다([task consumer 계약](../module-map.md#outbox)).
 3. `MOM-0957` — memory event hydrate·projector와 memory별 prod E2E 투영 확인
-4. 검증 event가 처리 완료 상태가 되고 consumer offset이 전진함
-5. retry 대기나 DLQ 또는 동등한 실패 격리 저장소에 검증 event가 남지 않음
-6. retrieval 조회에서 task·memory 변경 결과를 확인함
+4. `MOM-1020`·`MOM-1021` — decision·blocker projector의 기존 이벤트 시작 범위 확인과
+   aggregate별 prod 투영 확인
+5. 검증 event가 처리 완료 상태가 되고 consumer offset이 전진함
+6. retry 대기나 DLQ 또는 동등한 실패 격리 저장소에 검증 event가 남지 않음
+7. retrieval 조회에서 task·memory·decision·blocker 변경 결과를 확인함
 
 시계열 수집이 준비되지 않은 환경에서는 lag graph만으로 판정하지 않는다. `MOM-0898`과 각 projector
-작업이 정한 조회 수단으로 event 처리 상태·offset·실패 잔여를 직접 확인하고, task와 memory의
-증거를 각각 `MOM-0956`·`MOM-0957`에 남긴 뒤 2단계를 연다.
-task 이벤트 세 종류의 consumer 지원과 재처리를 확인한 뒤 운영 task writer를 확대·전환한다.
-미지원 이벤트가 먼저 쌓이면 처리 완료로 건너뛰지 않고 소비 지원 뒤 재시도해야 한다.
+작업이 정한 조회 수단으로 event 처리 상태·offset·실패 잔여를 직접 확인하고, aggregate별 증거를
+각 projector 작업(`MOM-0956`·`MOM-0957`·`MOM-1020`·`MOM-1021`)에 남긴 뒤 2단계를 연다.
+task 이벤트 네 종류에 대한 consumer 지원과 재처리 동작을 확인한 뒤 운영 환경의 task writer를
+확대하고 전환한다. `task.restored`를 처리하는 worker(momens-worker#27)는 운영 환경에서 task
+writer를 활성화하기 전에 배포한다.
+
+지원하지 않는 이벤트는 `BLOCKED` 상태로 남으며 자동으로 재처리되지 않는다. 따라서 해당 이벤트가
+먼저 쌓였다면 consumer 지원을 추가한 뒤 worker CLI의 `replay`로 재처리해야 한다.
 
 ### G2 — 단일 task writer 인계 (MOM-0953·0967·0992)
 
@@ -100,8 +107,7 @@ task 이벤트 세 종류의 consumer 지원과 재처리를 확인한 뒤 운�
 4. `MINSU_SLACK_ACTIONS_ENABLED=false`를 모든 legacy replica에 반영하고 이미 시작한 action
    goroutine 종료를 확인한다. 고정 대기나 HTTP drain만으로 대신하지 않는다. Slack 답변 기능은
    유지하고 전체 runtime 종료는 MOM-1023에서 처리한다.
-5. 진행 중 legacy 쓰기가 끝난 증거를 남긴 뒤 `MOMENS_PROJECT_TASK_WRITES_PAUSED=false`로 신규 writer를 연다.
-   실패하면 양쪽 쓰기를 닫고 복구한다.
+5. 진행 중 legacy 쓰기가 끝난 증거를 남긴 뒤 신규 writer를 연다.
 
 Minsu background를 활성화하면 MOM-0823의 `task.draft_generated` 소비도 확인한다.
 
@@ -160,8 +166,9 @@ rollback 신호로 세지 않는다.
 사용할 confirmed memory 두 건(H093)의 ID를 준비해 `MOM-0967`·`MOM-0992`에 기록한다. 상태 전이가 끝난 레코드를
 다른 smoke에 재사용하지 않는다.
 
-smoke 요청의 기대 상태가 한 번이라도 어긋나면 즉시 되돌린다. 집중 관측 중 실제 사용에서 아래 신호가
-나오면 같은 동작을 한 번만 재시도하고, 재현되면 되돌린다. 10분과 2명 중 하나라도 채우지 못하면
+smoke 요청의 기대 상태가 한 번이라도 어긋나면 1단계는 즉시 되돌리고, 2단계는 7.2에 따라 신규 서버를
+고쳐 배포한다. 집중 관측 중 실제 사용에서 아래 신호가 나오면 같은 동작을 한 번만 재시도하고,
+재현되면 같은 방식으로 대응한다. 10분과 2명 중 하나라도 채우지 못하면
 단계 완료로 판정하지 않는다.
 
 | 신호 | 보는 곳 | 되돌리는 값 |
@@ -189,9 +196,7 @@ MOM-0883의 검증은 컷오버 실행 창에서 승인된 검증용 workspace�
 G2 절차에 따라 차단하고 진행 중인 쓰기가 종료됐음을 확인한 뒤 신규 경로에 요청한다.
 검색 결과와 관측 신호에서 검증 데이터를 찾을 수 있도록 실행별 workspace·객체 ID를 기록한다.
 
-- 전환 전에 실행자와 반복 실행마다 다른 fixture를 배정한다. 로컬에서 먼저
-  [차등 비교 하네스](../../local-development.md#레거시-차등-비교)를 사용해 요청과
-  기대 상태를 확인한다. 하네스의 로컬 초기화 SQL은 격리된 하네스 DB에서만 실행한다.
+- 전환 전에 실행자와 반복 실행마다 다른 fixture를 배정한다.
 - 프로젝트·마일스톤 생성, Task 생성·수정·삭제, Task의 memory·source ref 연결·해제,
   memory confirm·edit-and-confirm·resolve를 신규 경로에서 확인한다. API 결과와 다시 읽은
   상태를 대조한다. Task·memory 검색 반영은 G1의 DB·retrieval 증거를 함께 남긴다.
@@ -203,8 +208,7 @@ G2 절차에 따라 차단하고 진행 중인 쓰기가 종료됐음을 확인�
 
 ## 7. 롤백
 
-FE 배포 복구와 writer 복귀는 다르다. FE env 복구만으로 모바일·MCP·Minsu background 쓰기는
-중단되지 않는다. 아래 7.2의 인계 조건을 충족하지 못하면 쓰기를 닫은 채 복구한다.
+되돌리는 것은 1단계뿐이다. 2단계는 되돌리지 않고 신규 서버를 고쳐 배포한다(7.2).
 
 ### 7.1 1단계
 
@@ -217,29 +221,20 @@ Cloudflare에서 직전 FE deployment로 롤백해 로그인과 로그아웃 요
   신규 `access_token`을 계속 받아야 하고, 이 변경은 양방향으로 안전하다.
 - Google Cloud 콘솔의 두 callback URI를 모두 유지한다. 레거시 URI를 지우지 않았으므로 FE를
   되돌린 뒤 레거시 로그인이 다시 성립한다.
-- `users`에 남은 신규 identity 행은 그대로 둔다. ADR-0016 예외가 두 writer 공존을 이미 허용해
-  보상 절차가 필요 없다.
+- **`MOM-0836` 배포 뒤에는 이 롤백을 쓰지 않는다.** `users.email` UNIQUE 제약이 없으면 레거시의
+  사용자 생성이 같은 이메일의 사용자를 중복 생성한다.
 
-**1단계는 writer rollback이 필요 없다. FE를 되돌린 뒤의 재로그인은 허용된 롤백 비용이다.**
+**`MOM-0836` 배포 전까지 1단계는 writer rollback이 필요 없다. FE를 되돌린 뒤의 재로그인은 허용된 롤백 비용이다.**
 
 ### 7.2 2단계
 
-- `MOMENS_PROJECT_TASK_WRITES_PAUSED=true`로 재배포해 신규 HTTP·모바일·Signal·MCP·댓글·Minsu background
-  쓰기를 먼저 막고, 이전 pod 종료와 진행 중 처리를 확인한다.
-- 신규 쓰기가 한 건도 없다는 증거가 있으면 기존 경로 복구를 검토한다. 쓰기가 있었거나 불명확하면
-  호환성 6항목의 실행 증거와 미처리 outbox 처리 계획이 필요하다.
-- 투영 담당자가 진행 중 처리 종료, 미처리·재시도·보류 이벤트 처리/재개 방식을 확인한 뒤 legacy
-  인라인 projection을 재개한다. 두 경로를 겹치지 않고 원본·소비 기록을 지우지 않는다.
-  최대 event ID만으로 처리 완료를 판단하지 않는다.
-- FE는 known-good deployment와 빌드 변수로 복구한다. provider callback 병행 등록과 token bridge를
-  유지한다. FE 복구가 기존 MCP 세션 복구를 뜻하지 않으므로 재연결·legacy route 재개는 MOM-0992와 확인한다.
-- 호환성이나 투영 수렴을 입증하지 못하면 task 쓰기 중단 상태에서 신규 경로 복구를 우선한다.
-  legacy writer를 무조건 재개하지 않는다.
+레거시 writer를 종료했으므로(MOM-1023) 2단계는 되돌리지 않는다. FE를 직전 deployment로 되돌리면
+Product API 요청이 레거시로 간다. 레거시는 `version`을 올리지 않으므로 다시 쓰기를 받으면 신규 서버의
+수정 충돌 검사를 우회한다. 2단계 이후의 문제는 신규 서버를 고쳐 배포한다.
 
 ### 7.3 결정권
 
-- **되돌림의 트리거는 전환을 실행한 사람이 당긴다.** 6.1의 기준에 걸리면 상의 없이 되돌린다.
-  writer는 7.2의 안전한 인계 조건을 확인하며, 불충족 시 쓰기를 중단한 채 복구한다.
+- **되돌림의 트리거는 전환을 실행한 사람이 당긴다.** 1단계에서 6.1의 기준에 걸리면 상의 없이 되돌린다.
 - 되돌린 뒤에 원인 분석과 재시도 여부를 상의한다.
 
 ### 7.4 FE 배포·롤백 경로
@@ -255,7 +250,7 @@ Cloudflare에서 직전 FE deployment로 롤백해 로그인과 로그아웃 요
 3. **5분 안에 success가 되지 않거나 failure/cancelled면 단계에 진입하지 않는다.** 성공하면
    `https://app.momens.works`를 새로 열어 6.1의 해당 단계 smoke를 시작한다.
 
-**긴급 롤백**
+**긴급 롤백 (1단계)**
 
 1. Cloudflare의 [dashboard rollback 절차](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)에
    따라 **Workers & Pages → momens-fe → Deployments**로 이동한다.

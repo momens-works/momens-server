@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.hibernate.Session;
 import org.hibernate.SessionEventListener;
 import org.hibernate.exception.ConstraintViolationException;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -52,6 +53,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   @MockitoBean private ProjectReader projectReader;
 
   @Test
+  @DisplayName("MCP 조회는 태스크의 워크스페이스에서만 찾고 삭제된 태스크는 숨긴다")
   void mcpLookupUsesTaskWorkspaceAndHidesDeletedTasks() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "mcp-reader@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "mcp-reader");
@@ -77,6 +79,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("보드 조회는 지정한 상태의 태스크만 반환한다")
   void listTasksByStatusReturnsOnlyGivenStatuses() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "board-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "board");
@@ -98,6 +101,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("보드 조회는 소프트 삭제된 태스크와 다른 프로젝트의 태스크를 제외한다")
   void listTasksByStatusExcludesSoftDeletedAndOtherProjects() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "filter-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "filter");
@@ -117,6 +121,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("보드 조회는 최신순으로 저장된 역할·담당자·마감일과 함께 반환한다")
   void listTasksByStatusReturnsNewestFirstWithStoredFields() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "order-owner@momens.works");
     UUID assigneeId = ProjectSeedSql.insertUser(entityManager, "order-assignee@momens.works");
@@ -145,6 +150,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("보드 조회는 역할까지 쿼리 한 번으로 읽는다")
   void listTasksByStatusLoadsRolesInSingleQuery() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "roles-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "roles");
@@ -183,11 +189,12 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("상세 조회는 저장된 필드와 position 순서의 checklist를 반환한다")
   void findDetailReturnsStoredFieldsAndChecklistInPositionOrder() {
-    UUID ownerId = ProjectSeedSql.insertUser(entityManager, "gyuil@momens.works");
+    UUID ownerId = ProjectSeedSql.insertUser(entityManager, "gildong@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "detail");
     UUID projectId = ProjectSeedSql.insertProject(entityManager, workspaceId, ownerId);
-    UUID assigneeId = ProjectSeedSql.insertUser(entityManager, "jinsu@momens.works");
+    UUID assigneeId = ProjectSeedSql.insertUser(entityManager, "cheolsu@momens.works");
 
     UUID taskId =
         saveTask(
@@ -222,6 +229,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("checklist position이 0부터 시작하지 않거나 비어 있어도 실제 항목만 순서대로 반환한다")
   void findDetailReadsChecklistWithNonZeroBasedPositions() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "hole-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "hole");
@@ -249,6 +257,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("선택 필드가 없으면 상세 조회는 null이나 빈 목록을 반환한다")
   void findDetailReturnsEmptyValuesWhenOptionalFieldsAreMissing() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "empty-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "empty");
@@ -266,6 +275,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("상세 조회는 열린질문을 sort_order 순으로, 다음행동과 함께 반환한다")
   void findDetailReturnsMinsuFieldsInSortOrder() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "minsu-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "minsu");
@@ -289,6 +299,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("열린질문의 sort_order가 같으면 id 순으로 정렬한다")
   void findDetailOrdersOpenQuestionsByIdWhenSortOrderTies() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "tie-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "tie");
@@ -316,6 +327,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   // abort시켜 뒤 쿼리가 전부 막히므로 두 필드를 한 테스트에 묶지 않는다.
 
   @Test
+  @DisplayName("열린질문 본문이 50자를 넘으면 DB 제약이 저장을 거부한다")
   void openQuestionRejectsBodyOverTheProducedLengthContract() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "question-length@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "question-length");
@@ -329,6 +341,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("다음행동이 100자를 넘으면 DB 제약이 저장을 거부한다")
   void nextActionRejectsValueOverTheProducedLengthContract() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "action-length@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "action-length");
@@ -342,6 +355,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("소프트 삭제되었거나 없는 태스크의 상세 조회는 빈 값을 반환한다")
   void findDetailReturnsEmptyForSoftDeletedOrUnknownTask() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "deleted-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "deleted");
@@ -355,6 +369,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("범위 조회는 태스크의 워크스페이스와 프로젝트를 반환하고 삭제되거나 없는 태스크는 빈 값을 반환한다")
   void findScopeReturnsTaskOwnershipAndExcludesSoftDeletedTask() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "scope-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "scope");
@@ -373,6 +388,7 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("role이 없는 태스크도 보드와 상세에서 빈 roles로 조회된다")
   void nullRoleTaskIsReadableOnBoardAndDetail() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "web-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "web");
@@ -413,8 +429,11 @@ class TaskReaderIntegrationTest extends AbstractPostgresIntegrationTest {
                     null,
                     null,
                     TaskOrigin.MANUAL,
-                    null),
-                null))
+                    null,
+                    ProjectSeedSql.insertUser(
+                        entityManager, "creator-" + UUID.randomUUID() + "@momens.works")),
+                null,
+                Set.of()))
         .getId();
   }
 

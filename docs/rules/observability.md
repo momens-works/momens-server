@@ -150,6 +150,12 @@ implementation 'org.springframework.boot:spring-boot-starter-opentelemetry'
 `WebClient.Builder`, `RestTemplateBuilder`를 사용합니다. 직접 생성한 HTTP client는 trace context
 전파가 누락될 수 있습니다.
 
+외부 요청에 trace context(`traceparent`)를 싣는 전파 구성은 tracing export가 켜져 있을 때만
+등록됩니다(`management.tracing.export.enabled`). export가 꺼져 있으면 전파하지 않는 구성이 선택되어,
+auto-configure한 Builder로 만든 client도 `traceparent`를 붙이지 않습니다. 이때도 auto-configure한
+Builder를 사용합니다. 외부 호출이 `http.client.requests` 지표와 프로세스 안의 client span으로
+기록되고, export를 켜면 코드 변경 없이 전파가 동작합니다.
+
 ## 로그 상관관계
 
 Spring Boot의 기본 로깅은 Logback입니다. OpenTelemetry starter가 Logback을 대체하지 않습니다.

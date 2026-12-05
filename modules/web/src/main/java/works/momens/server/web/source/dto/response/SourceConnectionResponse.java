@@ -1,17 +1,19 @@
 package works.momens.server.web.source.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import works.momens.server.source.SourceConnectionDetail;
+import works.momens.server.source.SourceConnectionStatus;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SourceConnectionResponse(
     UUID id,
     UUID workspaceId,
     String sourceType,
-    String status,
+    @Schema(implementation = SourceConnectionStatus.class) String status,
     String externalWorkspaceId,
     String externalWorkspaceName,
     UUID connectedByUserId,

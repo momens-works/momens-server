@@ -7,19 +7,23 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import works.momens.server.mcp.grant.McpScope;
+import works.momens.server.memory.ConfirmedMemoryStatus;
+import works.momens.server.memory.MemoryCandidateStatus;
 import works.momens.server.notification.PushInstallationPlatform;
 import works.momens.server.project.blocker.BlockedEntityType;
 import works.momens.server.project.blocker.BlockerStatus;
 import works.momens.server.project.core.ProjectHealthStatus;
+import works.momens.server.project.core.ProjectStatus;
 import works.momens.server.project.decision.DecisionReversibility;
 import works.momens.server.project.milestone.MilestoneHealthStatus;
+import works.momens.server.project.milestone.MilestoneStatus;
 import works.momens.server.project.task.TaskOrigin;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.taskupdate.TaskUpdateKind;
 import works.momens.server.signal.SignalType;
-import works.momens.server.source.connection.SourceConnectionStatus;
+import works.momens.server.source.SourceConnectionStatus;
 import works.momens.server.workspace.invitation.InvitationStatus;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.WorkspaceRole;
@@ -44,7 +48,7 @@ import works.momens.server.workspace.membership.WorkspaceRole;
  * <p>두 enum 중 하나의 값 집합이 달라지면 테스트는 실패하지만, 실패 메시지가 가리키는 컬럼은 실제 소유 관계와 다를 수 있습니다. 연결된 enum이 해당 테이블을
  * 소유한 모듈에 속하는지까지 검증하려면 테이블과 모듈의 대응 관계를 별도로 선언해야 합니다. 해당 선언도 수동으로 관리해야 하는 또 다른 대응 목록이 되므로 추가하지 않습니다.
  */
-final class CheckConstraintEnumLinks {
+public final class CheckConstraintEnumLinks {
 
   /** CHECK 제약과 같은 값 집합을 나타내는 enum의 목록입니다. 하나의 컬럼에 여러 enum이 대응할 수 있으므로 항목 수가 컬럼 수보다 많을 수 있습니다. */
   static final List<EnumLink> ENUM_LINKS =
@@ -138,13 +142,27 @@ final class CheckConstraintEnumLinks {
           new EnumLink(
               "milestones",
               "status",
-              internalEnumValues(
-                  "works.momens.server.project.milestone.internal.MilestoneStatus", "value"),
+              storedValues(MilestoneStatus.values(), MilestoneStatus::value),
               IntendedDifference.NONE),
           new EnumLink(
               "projects",
               "health_status",
               storedValues(ProjectHealthStatus.values(), ProjectHealthStatus::value),
+              IntendedDifference.NONE),
+          new EnumLink(
+              "projects",
+              "status",
+              storedValues(ProjectStatus.values(), ProjectStatus::value),
+              IntendedDifference.NONE),
+          new EnumLink(
+              "confirmed_memories",
+              "status",
+              storedValues(ConfirmedMemoryStatus.values(), ConfirmedMemoryStatus::name),
+              IntendedDifference.NONE),
+          new EnumLink(
+              "memory_candidates",
+              "status",
+              storedValues(MemoryCandidateStatus.values(), MemoryCandidateStatus::name),
               IntendedDifference.NONE),
           new EnumLink(
               "signal_actions",
@@ -180,6 +198,16 @@ final class CheckConstraintEnumLinks {
               storedValues(TaskRole.values(), TaskRole::value),
               IntendedDifference.NONE),
           new EnumLink(
+              "minsu_signal_digest_generations",
+              "status",
+              internalEnumValues("works.momens.server.minsu.digest.GenerationStatus", "value"),
+              IntendedDifference.NONE),
+          new EnumLink(
+              "minsu_signal_digest_generations",
+              "completion_reason",
+              internalEnumValues("works.momens.server.minsu.digest.CompletionReason", "value"),
+              IntendedDifference.NONE),
+          new EnumLink(
               "mcp_grants",
               "scopes",
               storedValues(McpScope.values(), McpScope::value),
@@ -191,21 +219,34 @@ final class CheckConstraintEnumLinks {
   static final List<ColumnWithoutEnum> COLUMNS_WITHOUT_ENUM =
       List.of(
           new ColumnWithoutEnum(
-              "confirmed_memories",
-              "status",
-              "MemoryWriterImpl이 저장하는 값만 상수로 선언하며 값 집합 전체를 나타내는 enum은 없습니다"),
-          new ColumnWithoutEnum(
-              "memory_candidates",
-              "status",
-              "MemoryWriterImpl이 저장하는 값만 상수로 선언하며 값 집합 전체를 나타내는 enum은 없습니다"),
-          new ColumnWithoutEnum(
               "outbox_events", "issued_by", "이 서버는 api-server만 저장하며 worker는 momens-worker가 저장합니다"),
-          new ColumnWithoutEnum(
-              "projects", "status", "마이그레이션 기본값인 active만 사용하며 코드에는 값 집합을 나타내는 enum이 없습니다"),
           new ColumnWithoutEnum(
               "user_identities", "provider", "허용 값이 하나이므로 UserService.PROVIDER_GOOGLE 상수로만 관리합니다"));
 
   private CheckConstraintEnumLinks() {}
+
+  /** CHECK 제약과 연결된 enum의 저장 값 집합을 반환합니다. OpenAPI 스키마의 enum 값이 저장 값과 같은지 검증할 때 사용합니다. */
+  public static Set<Set<String>> storedValueSets() {
+    Set<Set<String>> sets = new LinkedHashSet<>();
+    for (EnumLink link : ENUM_LINKS) {
+      sets.add(link.storedValues().values());
+    }
+    return sets;
+  }
+
+  /** 컬럼에 연결된 enum의 저장 값을 반환합니다. OpenAPI 스키마의 const 값이 그 필드를 저장하는 컬럼의 값인지 검증할 때 사용합니다. */
+  public static Set<String> storedValuesOf(String table, String column) {
+    Set<String> values = new LinkedHashSet<>();
+    for (EnumLink link : ENUM_LINKS) {
+      if (link.table().equals(table) && link.column().equals(column)) {
+        values.addAll(link.storedValues().values());
+      }
+    }
+    if (values.isEmpty()) {
+      throw new IllegalArgumentException(table + "." + column + "에 연결된 enum이 없습니다.");
+    }
+    return values;
+  }
 
   /**
    * app 모듈에서 타입 이름으로 참조할 수 있는 enum의 저장 값 집합을 수집합니다.

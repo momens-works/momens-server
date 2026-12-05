@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.lang.ref.Reference;
 import java.time.Duration;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.minsu.llm.LlmConfigStatus;
 
@@ -16,6 +17,7 @@ class MinsuConfigStatusTest {
       new MinsuTaskDraftProperties.Metrics(Duration.ofSeconds(10));
 
   @Test
+  @DisplayName("draft가 꺼져 있으면 LLM 상태와 무관하게 유효로 보고 gauge를 1로 기록한다")
   void disabledDraftIsValidRegardlessOfLlmStatus() {
     LlmConfigStatus llmStatus = mock(LlmConfigStatus.class);
     when(llmStatus.providerTag()).thenReturn("google");
@@ -31,6 +33,7 @@ class MinsuConfigStatusTest {
   }
 
   @Test
+  @DisplayName("draft가 켜져 있으면 LLM 설정 상태를 따르고 무효면 gauge를 0으로 기록한다")
   void enabledDraftUsesLlmStatus() {
     LlmConfigStatus llmStatus = mock(LlmConfigStatus.class);
     when(llmStatus.valid()).thenReturn(false);
@@ -51,7 +54,12 @@ class MinsuConfigStatusTest {
   // 따라서 관찰 대상 객체를 인자로 받고, gauge 값을 읽은 직후 reachabilityFence를 호출해
   // 이 시점까지 객체가 strongly reachable한 상태를 유지합니다.
   private static double configValid(SimpleMeterRegistry registry, MinsuConfigStatus status) {
-    double value = registry.get("momens.minsu.llm.config.valid").gauge().value();
+    double value =
+        registry
+            .get("momens.minsu.llm.config.valid")
+            .tag("use.case", "signal_task_draft")
+            .gauge()
+            .value();
     Reference.reachabilityFence(status);
     return value;
   }

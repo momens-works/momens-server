@@ -49,6 +49,7 @@ class GlobalExceptionHandlerTest {
   @Autowired private MockMvc mockMvc;
 
   @Test
+  @DisplayName("낙관적 락 충돌은 내부 정보를 노출하지 않고 409 COMMON_CONCURRENT_MODIFICATION으로 응답한다")
   void optimisticConflictIs409WithoutInternalDetails() throws Exception {
     mockMvc
         .perform(get("/test/concurrent-modification"))
@@ -120,7 +121,7 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
-  @DisplayName("enum 필드에 허용하지 않는 값을 보내면 COMMON_VALIDATION_FAILED와 필드 이름을 응답합니다")
+  @DisplayName("enum 필드에 허용하지 않는 값을 보내면 COMMON_VALIDATION_FAILED와 필드 이름을 응답한다")
   void rendersValidationFailureForUnknownEnumValue() throws Exception {
     mockMvc
         .perform(
@@ -133,7 +134,7 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
-  @DisplayName("enum 필드에 빈 문자열을 보내도 COMMON_VALIDATION_FAILED와 필드 이름을 응답합니다")
+  @DisplayName("enum 필드에 빈 문자열을 보내도 COMMON_VALIDATION_FAILED와 필드 이름을 응답한다")
   void rendersValidationFailureForEmptyEnumValue() throws Exception {
     mockMvc
         .perform(
@@ -196,13 +197,13 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
-  @DisplayName("쿼리 파라미터의 enum은 @JsonValue 값으로 받습니다")
+  @DisplayName("쿼리 파라미터의 enum은 @JsonValue 값으로 받는다")
   void bindsEnumQueryParameterByJsonValue() throws Exception {
     mockMvc.perform(get("/test/enum-query").param("test_level", "low")).andExpect(status().isOk());
   }
 
   @Test
-  @DisplayName("쿼리 파라미터의 enum에 허용하지 않는 값을 보내면 COMMON_VALIDATION_FAILED와 파라미터 이름을 응답합니다")
+  @DisplayName("쿼리 파라미터의 enum에 허용하지 않는 값을 보내면 COMMON_VALIDATION_FAILED와 파라미터 이름을 응답한다")
   void rendersValidationFailureForUnknownEnumValueInQuery() throws Exception {
     mockMvc
         .perform(get("/test/enum-query").param("test_level", "unknown"))
@@ -212,7 +213,7 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
-  @DisplayName("쿼리 파라미터의 enum에 숫자 문자열을 보내면 COMMON_VALIDATION_FAILED와 파라미터 이름을 응답합니다")
+  @DisplayName("쿼리 파라미터의 enum에 숫자 문자열을 보내면 COMMON_VALIDATION_FAILED와 파라미터 이름을 응답한다")
   void rendersValidationFailureForNumericEnumValueInQuery() throws Exception {
     mockMvc
         .perform(get("/test/enum-query").param("test_level", "0"))
@@ -222,8 +223,7 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
-  @DisplayName(
-      "Optional로 선언한 enum 쿼리 파라미터에 허용하지 않는 값을 보내면 COMMON_VALIDATION_FAILED와 파라미터 이름을 응답합니다")
+  @DisplayName("Optional로 선언한 enum 쿼리 파라미터에 허용하지 않는 값을 보내면 COMMON_VALIDATION_FAILED와 파라미터 이름을 응답한다")
   void rendersValidationFailureForUnknownValueInOptionalEnumQuery() throws Exception {
     mockMvc
         .perform(get("/test/enum-query/optional").param("test_level", "unknown"))
@@ -234,7 +234,7 @@ class GlobalExceptionHandlerTest {
 
   @Test
   @DisplayName(
-      "List로 선언한 enum 쿼리 파라미터에 허용하지 않는 값이 하나라도 있으면 COMMON_VALIDATION_FAILED와 파라미터 이름을 응답합니다")
+      "List로 선언한 enum 쿼리 파라미터에 허용하지 않는 값이 하나라도 있으면 COMMON_VALIDATION_FAILED와 파라미터 이름을 응답한다")
   void rendersValidationFailureForUnknownValueInEnumListQuery() throws Exception {
     mockMvc
         .perform(get("/test/enum-query/list").param("test_level", "low", "unknown"))
@@ -244,7 +244,7 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
-  @DisplayName("배열로 선언한 enum 쿼리 파라미터에 허용하지 않는 값을 보내면 COMMON_VALIDATION_FAILED와 파라미터 이름을 응답합니다")
+  @DisplayName("배열로 선언한 enum 쿼리 파라미터에 허용하지 않는 값을 보내면 COMMON_VALIDATION_FAILED와 파라미터 이름을 응답한다")
   void rendersValidationFailureForUnknownValueInEnumArrayQuery() throws Exception {
     mockMvc
         .perform(get("/test/enum-query/array").param("test_level", "unknown"))
@@ -254,7 +254,7 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
-  @DisplayName("필수 쿼리 파라미터가 누락되면 COMMON_VALIDATION_FAILED와 파라미터 이름을 응답합니다")
+  @DisplayName("필수 쿼리 파라미터가 누락되면 COMMON_VALIDATION_FAILED와 파라미터 이름을 응답한다")
   void rendersValidationFailureForMissingRequiredQueryParameter() throws Exception {
     mockMvc
         .perform(get("/test/enum-query"))
@@ -273,7 +273,7 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
-  @DisplayName("숫자 쿼리 파라미터에 변환할 수 없는 값을 전달하면 COMMON_VALIDATION_FAILED와 해당 파라미터 이름을 반환합니다")
+  @DisplayName("숫자 쿼리 파라미터에 변환할 수 없는 값을 전달하면 COMMON_VALIDATION_FAILED와 해당 파라미터 이름을 반환한다")
   void rendersValidationFailureForTypeMismatchInQuery() throws Exception {
     mockMvc
         .perform(get("/test/typed").param("value", "not-a-number"))

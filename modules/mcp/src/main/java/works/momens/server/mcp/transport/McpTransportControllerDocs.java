@@ -24,6 +24,10 @@ interface McpTransportControllerDocs {
         description = "JSON-RPC response",
         content = @Content(schema = @Schema(type = "object"))),
     @ApiResponse(
+        responseCode = "202",
+        description = "Notification accepted from a 2025-06-18 or 2025-11-25 client",
+        content = @Content),
+    @ApiResponse(
         responseCode = "400",
         description = "Invalid request or header mismatch",
         content = @Content(schema = @Schema(type = "object"))),
@@ -37,19 +41,23 @@ interface McpTransportControllerDocs {
         content = @Content(schema = @Schema(type = "object"))),
     @ApiResponse(
         responseCode = "404",
-        description = "MCP method not found",
+        description = "MCP method not found in a 2026-07-28 request",
         content = @Content(schema = @Schema(type = "object")))
   })
   @Parameters({
     @Parameter(
         name = "MCP-Protocol-Version",
         in = ParameterIn.HEADER,
-        required = true,
+        required = false,
+        description =
+            "Required for 2026-07-28 requests. 2025-06-18 and 2025-11-25 clients may omit it.",
         schema = @Schema(type = "string", example = "2026-07-28")),
     @Parameter(
         name = "Mcp-Method",
         in = ParameterIn.HEADER,
-        required = true,
+        required = false,
+        description =
+            "Required for 2026-07-28 requests. Without it, the request is handled as 2025-06-18 or 2025-11-25.",
         schema = @Schema(type = "string", example = "tools/list")),
     @Parameter(
         name = "Accept",
@@ -62,7 +70,7 @@ interface McpTransportControllerDocs {
         in = ParameterIn.HEADER,
         required = false,
         description =
-            "Required for tools/call, resources/read, and prompts/get; supports the Base64 sentinel format.",
+            "Required for 2026-07-28 tools/call, resources/read, and prompts/get; supports the Base64 sentinel format.",
         schema = @Schema(type = "string"))
   })
   @RequestBody(required = true, content = @Content(schema = @Schema(type = "object")))

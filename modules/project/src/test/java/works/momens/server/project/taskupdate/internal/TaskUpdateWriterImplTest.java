@@ -12,7 +12,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import works.momens.server.project.task.TaskWriteGate;
+import works.momens.server.project.mention.MentionedMemberValidator;
 import works.momens.server.project.taskupdate.CreateTaskUpdateCommand;
 import works.momens.server.project.taskupdate.TaskUpdateKind;
 
@@ -23,11 +23,12 @@ class TaskUpdateWriterImplTest {
   private final UUID taskId = UUID.randomUUID();
   private final UUID userId = UUID.randomUUID();
   @Mock private TaskUpdateRepository taskUpdateRepository;
-  @Mock private TaskWriteGate writeGate;
+  @Mock private TaskUpdateMentionRepository taskUpdateMentionRepository;
+  @Mock private MentionedMemberValidator mentionedMemberValidator;
   @InjectMocks private TaskUpdateWriterImpl writer;
 
   @Test
-  @DisplayName("태스크 업데이트는 전달받은 소속과 kind로 저장하고 본문의 앞뒤 공백을 제거합니다")
+  @DisplayName("태스크 업데이트는 전달받은 소속과 kind로 저장하고 본문의 앞뒤 공백을 제거한다")
   void createsFromCommand() {
     writer.create(
         new CreateTaskUpdateCommand(

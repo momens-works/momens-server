@@ -21,6 +21,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     // 도메인 enum의 value()에 @JsonValue를 적용해 request binding과 OpenAPI 문서의 값 목록에 실제 저장 값을 사용합니다.
     implementation 'com.fasterxml.jackson.core:jackson-annotations'
+    // task 본문과 댓글에서 멘션을 추출할 때 코드 문맥을 제외하기 위해 CommonMark 구문으로 파싱합니다(MOM-0952).
+    implementation libs.commonmark
 
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
@@ -31,4 +33,15 @@ dependencies {
     // 테이블을 만들 수 있도록 user 모듈 마이그레이션을 테스트 클래스패스에 올립니다(테스트 스코프,
     // User 엔티티는 project 패키지 밖이라 매핑되지 않습니다).
     testImplementation project(':user')
+}
+
+// 멘션 판정 테스트 벡터는 FE와 공유하는 docs/spec 파일이 정본입니다. 파일만 바뀌어도 테스트가 다시 돌도록
+// 입력으로 선언합니다.
+def taskMentionVectorsFile = rootProject.file('docs/spec/task-mention-vectors.json')
+
+tasks.named('test', Test) {
+    systemProperty 'momens.task-mention-vectors.path', taskMentionVectorsFile.absolutePath
+    inputs.files(taskMentionVectorsFile)
+            .withPropertyName('taskMentionVectors')
+            .withPathSensitivity(PathSensitivity.NONE)
 }

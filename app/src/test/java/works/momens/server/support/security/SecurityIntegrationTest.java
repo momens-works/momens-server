@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import jakarta.servlet.http.Cookie;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,6 +41,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private UserService userService;
 
   @Test
+  @DisplayName("유효한 Bearer access token이면 프로필을 응답한다")
   void returnsProfileWhenAccessTokenValid() throws Exception {
     UserProfile user = userService.findOrCreate("auth-it@momens.works", "홍길동", null);
     String token = accessTokens.issueAccessToken(user.id());
@@ -51,6 +53,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("access_token 쿠키의 유효한 토큰이면 프로필을 응답한다")
   void returnsProfileWhenAccessTokenInCookie() throws Exception {
     UserProfile user = userService.findOrCreate("auth-it-web@momens.works", "홍길동", null);
     String token = accessTokens.issueAccessToken(user.id());
@@ -62,6 +65,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("토큰이 없으면 401 AUTH_UNAUTHORIZED로 응답한다")
   void returnsStandardUnauthorizedWhenNoToken() throws Exception {
     mockMvc
         .perform(get("/api/me"))
@@ -70,6 +74,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("형식이 잘못된 토큰이면 401 AUTH_INVALID_TOKEN으로 응답한다")
   void returnsInvalidTokenWhenMalformed() throws Exception {
     mockMvc
         .perform(get("/api/me").header("Authorization", "Bearer not-a-jwt"))
@@ -78,6 +83,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("서명이 위조된 토큰이면 401 AUTH_INVALID_TOKEN으로 응답한다")
   void returnsInvalidTokenWhenSignatureForged() throws Exception {
     String forged = tamperSignature(accessTokens.issueAccessToken(UUID.randomUUID()));
 
@@ -88,6 +94,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("만료된 토큰이면 401 AUTH_INVALID_TOKEN으로 응답한다")
   void returnsInvalidTokenWhenExpired() throws Exception {
     String expired = accessTokens.issueExpiredAccessToken(UUID.randomUUID());
 
@@ -98,6 +105,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("앱 업데이트 확인은 토큰 없이도 200으로 응답한다")
   void appUpdateIsPermitAllWithoutToken() throws Exception {
     mockMvc
         .perform(
@@ -110,7 +118,8 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  void authEndpointsArePermitAllAndHandledOutsideResourceServer() throws Exception {
+  @DisplayName("모바일 refresh는 토큰 없이 컨트롤러까지 도달해 AUTH_REFRESH_TOKEN_INVALID로 응답한다")
+  void mobileRefreshIsPermitAllAndReachesController() throws Exception {
     mockMvc
         .perform(
             post("/api/auth/refresh")
@@ -122,6 +131,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("웹 refresh는 refresh 쿠키가 유효하지 않으면 401 AUTH_REFRESH_TOKEN_INVALID로 응답한다")
   void webRefreshIsPermitAllAndReturnsStandardErrorWhenRefreshCookieInvalid() throws Exception {
     mockMvc
         .perform(
@@ -133,6 +143,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("웹 refresh는 refresh 쿠키가 없으면 401 AUTH_REFRESH_TOKEN_INVALID로 응답한다")
   void webRefreshReturnsStandardErrorWhenNoRefreshCookie() throws Exception {
     mockMvc
         .perform(post("/api/auth/web/refresh").header(API_VERSION_HEADER, API_VERSION))
@@ -141,6 +152,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("웹 logout은 refresh 쿠키가 없어도 204로 응답한다")
   void webLogoutIsPermitAllAndReturns204WhenNoRefreshCookie() throws Exception {
     mockMvc
         .perform(post("/api/auth/web/logout").header(API_VERSION_HEADER, API_VERSION))
@@ -148,6 +160,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("웹 인증 엔드포인트는 만료된 Bearer 헤더를 무시하고 컨트롤러까지 도달한다")
   void webEndpointsIgnoreStaleBearerHeaderAndReachController() throws Exception {
     // 만료된 Authorization 헤더가 붙어도 웹 쿠키 경로가 자원서버보다 먼저 매칭돼 컨트롤러까지 도달해야 합니다.
     String expired = accessTokens.issueExpiredAccessToken(UUID.randomUUID());
@@ -170,7 +183,8 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  void authEndpointsIgnoreStaleBearerHeaderAndReachController() throws Exception {
+  @DisplayName("모바일 refresh는 만료된 Bearer 헤더를 무시하고 컨트롤러까지 도달한다")
+  void mobileRefreshIgnoresStaleBearerHeaderAndReachesController() throws Exception {
     String expired = accessTokens.issueExpiredAccessToken(UUID.randomUUID());
 
     mockMvc
@@ -185,6 +199,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("허용된 origin의 preflight에는 CORS 헤더를 응답한다")
   void preflightFromAllowedOriginEchoesCorsHeaders() throws Exception {
     // 허용된 웹 origin의 preflight(OPTIONS)는 자원서버보다 먼저 CORS 필터가 처리해 헤더를 echo 합니다.
     mockMvc
@@ -198,6 +213,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("허용되지 않은 origin의 preflight는 403으로 거부한다")
   void preflightFromDisallowedOriginIsRejected() throws Exception {
     mockMvc
         .perform(
@@ -209,6 +225,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("공개 체인의 preflight에도 CORS 헤더를 응답한다")
   void preflightOnPublicChainEchoesCorsHeaders() throws Exception {
     // 공개 체인(/api/auth/web/*)에도 CORS를 얹었으므로, 인증 전에 preflight(OPTIONS)가 처리돼 헤더를 echo 합니다.
     mockMvc
@@ -222,6 +239,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("허용된 origin의 인증 요청은 인증을 유지하고 CORS 헤더를 추가한다")
   void actualRequestFromAllowedOriginKeepsAuthAndAddsCorsHeader() throws Exception {
     UserProfile user = userService.findOrCreate("auth-it-cors@momens.works", "홍길동", null);
     String token = accessTokens.issueAccessToken(user.id());

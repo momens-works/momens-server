@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -35,6 +36,7 @@ class BootstrapServiceTest {
   private static final UUID USER_ID = UUID.randomUUID();
 
   @Test
+  @DisplayName("가장 최근 project를 기본으로 고르고 각 project에 workspace role을 매핑한다")
   void loadPicksNewestProjectAsDefaultAndMapsWorkspaceRoles() {
     UUID ownedWorkspace = UUID.randomUUID();
     UUID joinedWorkspace = UUID.randomUUID();
@@ -65,6 +67,7 @@ class BootstrapServiceTest {
   }
 
   @Test
+  @DisplayName("project가 없는 사용자는 기본 project를 null로, 목록을 비워 반환한다")
   void loadReturnsNullDefaultAndEmptyProjectsForUserWithoutProjects() {
     when(userService.getProfile(USER_ID)).thenReturn(profile());
     when(workspaceMembershipReader.listUserMemberships(USER_ID)).thenReturn(List.of());

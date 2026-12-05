@@ -12,6 +12,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -37,11 +38,12 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
+  @DisplayName("보드는 다섯 상태 그룹을 in_progress·todo·done·cancelled·backlog 순서로 반환한다")
   void boardGroupsAllFiveStatusesInOrder() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("tasks-it-board@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("tasks-it-board@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("tasks-board");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "tasks-board-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "tasks-board-project");
 
     insertTask(workspace, project, "백로그", "backlog", "medium", "pm");
     insertTask(workspace, project, "긴급 투두", "todo", "urgent", "frontend");
@@ -52,7 +54,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/tasks", project)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.title").value("프로젝트 태스크"))
@@ -82,17 +84,18 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("보드는 모든 필터에 맞는 태스크만 전체 roles와 함께 반환하고 unassigned 필터도 적용한다")
   void boardReturnsOnlyTasksMatchingFiltersWithFullRoles() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("tasks-it-filter@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("tasks-it-filter@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("tasks-filter");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "tasks-filter-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "tasks-filter-project");
     LocalDate dueDate = LocalDate.of(2026, 10, 27);
 
     UUID matching = insertTask(workspace, project, "matching", "todo", "high", "design");
     jdbcTemplate.update("INSERT INTO task_roles (task_id, role) VALUES (?, 'pm')", matching);
-    assign(matching, jinsu.id(), dueDate);
-    assign(insertTask(workspace, project, "low", "todo", "low", "design"), jinsu.id(), dueDate);
+    assign(matching, cheolsu.id(), dueDate);
+    assign(insertTask(workspace, project, "low", "todo", "low", "design"), cheolsu.id(), dueDate);
     assign(
         insertTask(workspace, project, "unassigned", "in_progress", "urgent", "design"),
         null,
@@ -101,17 +104,17 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
         userService.findOrCreate("tasks-it-filter-other@momens.works", "Other", null);
     assign(
         insertTask(workspace, project, "other-role", "todo", "high", "backend"),
-        jinsu.id(),
+        cheolsu.id(),
         dueDate);
     assign(
         insertTask(workspace, project, "other-due-date", "todo", "high", "design"),
-        jinsu.id(),
+        cheolsu.id(),
         dueDate.plusDays(1));
     assign(
         insertTask(workspace, project, "other-assignee", "todo", "high", "design"),
         other.id(),
         dueDate);
-    String token = "Bearer " + accessTokens.issueAccessToken(jinsu.id());
+    String token = "Bearer " + accessTokens.issueAccessToken(cheolsu.id());
 
     mockMvc
         .perform(
@@ -120,8 +123,9 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
                 .header("API-Version", "1")
                 .param("roles", "design")
                 .param("priorities", "high", "urgent")
-                .param("due_date", "2026-10-27")
-                .param("assignee_id", jinsu.id().toString()))
+                .param("due_date_from", "2026-10-27")
+                .param("due_date_to", "2026-10-27")
+                .param("assignee_ids", cheolsu.id().toString()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.groups.length()").value(5))
         .andExpect(jsonPath("$.groups[0].count").value(0))
@@ -142,16 +146,37 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("due_date_from이 due_date_to보다 늦으면 COMMON_VALIDATION_FAILED와 due_date_from 필드를 응답한다")
+  void boardRejectsDueDateFromAfterDueDateTo() throws Exception {
+    UserProfile cheolsu = userService.findOrCreate("tasks-it-due-range@momens.works", "김철수", null);
+    UUID workspace = insertWorkspace("tasks-due-range");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "tasks-due-range-project");
+
+    mockMvc
+        .perform(
+            get("/api/mobile/projects/{projectId}/tasks", project)
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
+                .header("API-Version", "1")
+                .param("due_date_from", "2026-10-28")
+                .param("due_date_to", "2026-10-27"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("COMMON_VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.error.details.fields[0].field").value("due_date_from"));
+  }
+
+  @Test
+  @DisplayName("태스크를 생성하면 todo 상태와 MOM- 라벨로 저장하고 응답한다")
   void createTaskPersistsTodoTaskWithMomLabel() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("tasks-it-create@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("tasks-it-create@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("tasks-create");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "tasks-create-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "tasks-create-project");
 
     mockMvc
         .perform(
             post("/api/mobile/projects/{projectId}/tasks", project)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"권한 요청 점검\",\"role\":\"backend\",\"priority\":\"high\"}"))
@@ -175,6 +200,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("roles 두 개로 생성하면 생성·상세·보드 응답이 두 역할을 같은 순서로 반환한다")
   void createWithTwoRolesReturnsBothRolesFromCreateDetailAndBoard() throws Exception {
     UserProfile user = userService.findOrCreate("tasks-it-roles@momens.works", "user", null);
     UUID workspace = insertWorkspace("tasks-roles");
@@ -216,6 +242,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @ParameterizedTest
+  @DisplayName("roles가 없거나 비었거나 중복되면 COMMON_VALIDATION_FAILED와 roles 필드를 응답한다")
   @ValueSource(
       strings = {
         "{\"title\":\"Roles\",\"priority\":\"high\"}",
@@ -242,16 +269,17 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("제목이 공백이면 COMMON_VALIDATION_FAILED로 응답한다")
   void createTaskRejectsBlankTitleWithStandardError() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("tasks-it-validation@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("tasks-it-validation@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("tasks-validation");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "tasks-validation-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "tasks-validation-project");
 
     mockMvc
         .perform(
             post("/api/mobile/projects/{projectId}/tasks", project)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"  \",\"role\":\"pm\",\"priority\":\"medium\"}"))
@@ -260,7 +288,8 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
-  void duplicateChecklistIdsReturnRequestField() throws Exception {
+  @DisplayName("수정 요청의 체크리스트 id가 중복되면 COMMON_VALIDATION_FAILED와 checklist_items 필드를 응답한다")
+  void updateRejectsDuplicateChecklistIdsWithRequestField() throws Exception {
     UserProfile user =
         userService.findOrCreate("tasks-duplicate-checklist@momens.works", "사용자", null);
     UUID workspace = insertWorkspace("tasks-duplicate-checklist");
@@ -292,12 +321,13 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("생성 시 due_date를 저장하고 수정 요청의 due_date가 null이면 지운다")
   void createStoresDueDateAndUpdateWithNullClearsIt() throws Exception {
-    UserProfile jinsu = userService.findOrCreate("tasks-it-due-date@momens.works", "신진수", null);
+    UserProfile cheolsu = userService.findOrCreate("tasks-it-due-date@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("tasks-due-date");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "tasks-due-date-project");
-    String authorization = "Bearer " + accessTokens.issueAccessToken(jinsu.id());
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "tasks-due-date-project");
+    String authorization = "Bearer " + accessTokens.issueAccessToken(cheolsu.id());
 
     mockMvc
         .perform(
@@ -328,12 +358,13 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("수정 요청에 due_date가 없으면 기존 due_date를 유지한다")
   void updateWithoutDueDateKeepsIt() throws Exception {
-    UserProfile jinsu =
-        userService.findOrCreate("tasks-it-keep-due-date@momens.works", "신진수", null);
+    UserProfile cheolsu =
+        userService.findOrCreate("tasks-it-keep-due-date@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("tasks-keep-due-date");
-    addMember(workspace, jinsu.id(), "owner");
-    UUID project = insertProject(workspace, jinsu.id(), "tasks-keep-due-date-project");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "tasks-keep-due-date-project");
     UUID task = insertTask(workspace, project, "before-edit", "todo", "high", "backend");
     LocalDate dueDate = LocalDate.of(2026, 9, 25);
     assign(task, null, dueDate);
@@ -341,7 +372,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
     mockMvc
         .perform(
             patch("/api/mobile/tasks/{taskId}", task)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -357,25 +388,27 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("워크스페이스 멤버가 아니면 403 AUTH_FORBIDDEN으로 응답한다")
   void returnsForbiddenWhenCallerIsNotWorkspaceMember() throws Exception {
-    UserProfile gyuil = userService.findOrCreate("tasks-it-owner@momens.works", "김규일", null);
-    UserProfile jinsu = userService.findOrCreate("tasks-it-stranger@momens.works", "신진수", null);
+    UserProfile gildong = userService.findOrCreate("tasks-it-owner@momens.works", "홍길동", null);
+    UserProfile cheolsu = userService.findOrCreate("tasks-it-stranger@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("tasks-forbidden");
-    addMember(workspace, gyuil.id(), "owner");
-    UUID project = insertProject(workspace, gyuil.id(), "tasks-forbidden-project");
+    addMember(workspace, gildong.id(), "owner");
+    UUID project = insertProject(workspace, gildong.id(), "tasks-forbidden-project");
 
     mockMvc
         .perform(
             get("/api/mobile/projects/{projectId}/tasks", project)
-                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(jinsu.id()))
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.error.code").value("AUTH_FORBIDDEN"));
   }
 
   @Test
+  @DisplayName("없는 프로젝트는 404 PROJECT_NOT_FOUND로 응답한다")
   void returnsNotFoundForUnknownProject() throws Exception {
-    UserProfile caller = userService.findOrCreate("tasks-it-404@momens.works", "신진수", null);
+    UserProfile caller = userService.findOrCreate("tasks-it-404@momens.works", "김철수", null);
 
     mockMvc
         .perform(
@@ -387,6 +420,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("토큰이 없으면 401 AUTH_UNAUTHORIZED로 응답한다")
   void returnsStandardUnauthorizedWithoutToken() throws Exception {
     mockMvc
         .perform(

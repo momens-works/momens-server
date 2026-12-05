@@ -14,6 +14,8 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -93,11 +95,20 @@ class Task extends BaseEntity {
   @BatchSize(size = 100)
   private SortedSet<TaskRole> roles = new TreeSet<>();
 
+  /** 본문이 멘션한 사용자 목록입니다. 사용자별 역방향 조회를 위해 본문과 별도로 저장합니다. */
+  @ElementCollection
+  @CollectionTable(name = "task_mentions", joinColumns = @JoinColumn(name = "task_id"))
+  @Column(name = "mentioned_user_id", nullable = false, columnDefinition = "uuid")
+  private Set<UUID> mentionedUserIds = new HashSet<>();
+
   @Column(name = "origin_type", nullable = false)
   private String originType;
 
   @Column(name = "origin_signal_id", columnDefinition = "uuid")
   private UUID originSignalId;
+
+  @Column(name = "creator_id", columnDefinition = "uuid", updatable = false)
+  private UUID creatorId;
 
   /**
    * 완료기준 항목. 자식 엔티티의 전체 생명주기를 이 aggregate가 소유하므로 cascade ALL과 orphanRemoval로 컬렉션 변경이 곧 저장 변경이 되게
@@ -134,12 +145,13 @@ class Task extends BaseEntity {
   @Column(name = "deleted_at")
   private Instant deletedAt;
 
-  private Task(CreateTaskCommand command, String label) {
+  private Task(CreateTaskCommand command, String label, Set<UUID> mentionedUserIds) {
     this.workspaceId = command.workspaceId();
     this.projectId = command.projectId();
     this.label = label;
     this.title = command.title();
     this.description = command.description();
+    this.mentionedUserIds.addAll(mentionedUserIds);
     this.status = command.status().value();
     this.priority = (command.priority() != null ? command.priority() : TaskPriority.MEDIUM).value();
     this.roles.addAll(command.roles());
@@ -148,16 +160,19 @@ class Task extends BaseEntity {
     this.dueDate = command.dueDate();
     this.originType = command.origin().value();
     this.originSignalId = command.originSignalId();
+    this.creatorId = command.creatorId();
   }
 
-  static Task create(CreateTaskCommand command, String label) {
-    return new Task(command, label);
+  /** 본문이 멘션한 사용자 목록은 본문({@code command.description()})에서 추출한 목록입니다. */
+  static Task create(CreateTaskCommand command, String label, Set<UUID> mentionedUserIds) {
+    return new Task(command, label, mentionedUserIds);
   }
 
   void patch(
       String title,
       boolean titleSet,
       String description,
+      Set<UUID> mentionedUserIds,
       boolean descriptionSet,
       TaskStatus status,
       boolean statusSet,
@@ -176,6 +191,7 @@ class Task extends BaseEntity {
     }
     if (descriptionSet) {
       this.description = description;
+      replaceMentions(mentionedUserIds);
     }
     if (statusSet) {
       this.status = status.value();
@@ -209,10 +225,18 @@ class Task extends BaseEntity {
     this.deletedAt = Instant.now();
   }
 
+  void restore() {
+    this.deletedAt = null;
+  }
+
+  boolean isDeleted() {
+    return deletedAt != null;
+  }
+
   /**
    * 수정 화면이 저장한 편집 상태 전체로 태스크를 갱신합니다. title, priority, status는 mobile에서 검증한 값이므로 항상 전달되며, roles는
    * mobile에서 최소 1개 이상 포함되어 있는지 검증한 목록입니다. description은 목적을 비운 경우 빈 문자열이나 null로 들어옵니다. assigneeId는
-   * 담당자를 지정하면 값이, 비우면 null이 들어옵니다.
+   * 담당자를 지정하면 값이, 비우면 null이 들어옵니다. mentionedUserIds는 description에서 추출한 목록입니다.
    */
   void update(
       String title,
@@ -220,6 +244,7 @@ class Task extends BaseEntity {
       TaskPriority priority,
       TaskStatus status,
       String description,
+      Set<UUID> mentionedUserIds,
       UUID assigneeId,
       LocalDate dueDate) {
     this.title = title;
@@ -227,6 +252,7 @@ class Task extends BaseEntity {
     this.priority = priority.value();
     this.status = status.value();
     this.description = description;
+    replaceMentions(mentionedUserIds);
     this.assigneeId = assigneeId;
     this.dueDate = dueDate;
   }
@@ -255,6 +281,19 @@ class Task extends BaseEntity {
   private void replaceRoles(Set<TaskRole> roles) {
     this.roles.retainAll(roles);
     this.roles.addAll(roles);
+  }
+
+  /** 전달받은 멘션 중 아직 관계가 저장되지 않은 사용자를 반환합니다. */
+  Set<UUID> newMentions(Set<UUID> userIds) {
+    return userIds.stream()
+        .filter(userId -> !mentionedUserIds.contains(userId))
+        .collect(Collectors.toCollection(LinkedHashSet::new));
+  }
+
+  /** 멘션 목록을 본문에서 추출한 목록으로 교체합니다. {@link #replaceRoles}와 같이 바뀐 행만 추가·삭제합니다. */
+  private void replaceMentions(Set<UUID> userIds) {
+    this.mentionedUserIds.retainAll(userIds);
+    this.mentionedUserIds.addAll(userIds);
   }
 
   /**

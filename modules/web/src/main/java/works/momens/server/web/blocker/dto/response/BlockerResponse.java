@@ -4,7 +4,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
+import works.momens.server.project.blocker.BlockedEntityType;
 import works.momens.server.project.blocker.BlockerDetail;
+import works.momens.server.project.blocker.BlockerStatus;
 
 @Schema(description = "차단 사유")
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -12,8 +14,8 @@ public record BlockerResponse(
     UUID id,
     UUID workspaceId,
     String description,
-    String status,
-    String blockedEntityType,
+    @Schema(implementation = BlockerStatus.class) String status,
+    @Schema(implementation = BlockedEntityType.class) String blockedEntityType,
     UUID blockedEntityId,
     Instant createdAt,
     Instant updatedAt,

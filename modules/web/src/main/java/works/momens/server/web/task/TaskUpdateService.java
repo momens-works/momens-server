@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.project.task.TaskErrorCode;
 import works.momens.server.project.task.TaskReader;
 import works.momens.server.project.task.TaskScope;
@@ -43,6 +44,10 @@ class TaskUpdateService {
   TaskUpdateDetail create(
       UUID taskId, UUID userId, String body, TaskUpdateKind kind, Map<String, Object> metadata) {
     TaskScope task = requireTaskMember(taskId, userId);
+    // 사용자가 작성하는 업데이트는 댓글뿐입니다. 활동 기록은 멘션 원천이 아니어서 이 경로로 받으면 멘션 검증을 거치지 않습니다.
+    if (kind == TaskUpdateKind.UPDATE) {
+      throw FieldValidationException.forField("kind");
+    }
     return taskUpdateWriter.create(
         new CreateTaskUpdateCommand(
             taskId, task.workspaceId(), task.projectId(), userId, body, kind, metadata));

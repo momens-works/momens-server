@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -27,16 +27,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.outbox.OutboxAppender;
+import works.momens.server.project.mention.MentionedMemberValidator;
 import works.momens.server.project.milestone.MilestoneDirectory;
 import works.momens.server.project.task.CreateTaskCommand;
 import works.momens.server.project.task.PatchTaskCommand;
-import works.momens.server.project.task.TaskErrorCode;
 import works.momens.server.project.task.TaskOrigin;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.task.TaskStatus;
-import works.momens.server.project.task.TaskWriteGate;
 import works.momens.server.project.task.UpdateTaskCommand;
 import works.momens.server.workspace.label.LabelAllocator;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
@@ -50,38 +49,11 @@ class TaskWriterImplTest {
   @Mock private WorkspaceMembershipReader workspaceMembershipReader;
   @Mock private LabelAllocator labelAllocator;
   @Mock private OutboxAppender outboxAppender;
-  @Mock private TaskWriteGate writeGate;
+  @Mock private MentionedMemberValidator mentionedMemberValidator;
   @InjectMocks private TaskWriterImpl taskWriter;
 
   @Test
-  void pausedWritesDoNotAllocateLabelsOrPersist() {
-    var pausedWriter =
-        new TaskWriterImpl(
-            taskRepository,
-            milestoneDirectory,
-            workspaceMembershipReader,
-            labelAllocator,
-            outboxAppender,
-            new TaskWriteGate(true));
-    var command =
-        CreateTaskCommand.manual(
-            UUID.randomUUID(),
-            UUID.randomUUID(),
-            "전환 중 신규 태스크",
-            TaskStatus.BACKLOG,
-            Set.of(TaskRole.BACKEND),
-            TaskPriority.MEDIUM,
-            null);
-
-    assertThatThrownBy(() -> pausedWriter.create(command))
-        .isInstanceOfSatisfying(
-            BusinessException.class,
-            exception ->
-                assertThat(exception.getErrorCode()).isEqualTo(TaskErrorCode.TASK_WRITES_PAUSED));
-    verifyNoInteractions(labelAllocator, taskRepository, outboxAppender);
-  }
-
-  @Test
+  @DisplayName("생성하면 명령의 상태·우선순위·역할로 저장하고 task.created 이벤트를 발행한다")
   void createUsesCommandPolicyAndAppendsCreatedEvent() {
     UUID projectId = UUID.randomUUID();
     UUID workspaceId = UUID.randomUUID();
@@ -96,7 +68,8 @@ class TaskWriterImplTest {
                 TaskStatus.BACKLOG,
                 Set.of(TaskRole.BACKEND),
                 TaskPriority.HIGH,
-                null));
+                null,
+                UUID.randomUUID()));
 
     ArgumentCaptor<Task> captor = ArgumentCaptor.forClass(Task.class);
     verify(taskRepository).save(captor.capture());
@@ -119,6 +92,7 @@ class TaskWriterImplTest {
   }
 
   @Test
+  @DisplayName("signal에서 생성하면 상태와 origin을 유지하고 priority가 없으면 medium으로 저장한다")
   void createKeepsSignalStatusAndOriginAndDefaultsMissingPriority() {
     UUID projectId = UUID.randomUUID();
     UUID workspaceId = UUID.randomUUID();
@@ -128,7 +102,14 @@ class TaskWriterImplTest {
     TaskSnapshot created =
         taskWriter.create(
             CreateTaskCommand.fromSignal(
-                projectId, workspaceId, "제목", TaskStatus.IN_PROGRESS, TaskRole.PM, null, signalId));
+                projectId,
+                workspaceId,
+                "제목",
+                TaskStatus.IN_PROGRESS,
+                TaskRole.PM,
+                null,
+                signalId,
+                UUID.randomUUID()));
 
     assertThat(created.status()).isEqualTo("in_progress");
     assertThat(created.priority()).isEqualTo("medium");
@@ -142,6 +123,7 @@ class TaskWriterImplTest {
   }
 
   @Test
+  @DisplayName("생성하면 설명·상태·마일스톤·담당자·마감일을 저장한다")
   void createStoresAllCanonicalFields() {
     UUID projectId = UUID.randomUUID();
     UUID workspaceId = UUID.randomUUID();
@@ -167,7 +149,8 @@ class TaskWriterImplTest {
                 assigneeId,
                 dueDate,
                 TaskOrigin.MANUAL,
-                null));
+                null,
+                UUID.randomUUID()));
 
     assertThat(created.description()).isEqualTo("설명");
     assertThat(created.status()).isEqualTo("backlog");
@@ -177,6 +160,7 @@ class TaskWriterImplTest {
   }
 
   @Test
+  @DisplayName("부분 수정은 지정한 필드만 반영한다")
   void patchAppliesOnlyFieldsMarkedAsSet() {
     UUID projectId = UUID.randomUUID();
     UUID workspaceId = UUID.randomUUID();
@@ -189,8 +173,10 @@ class TaskWriterImplTest {
                 TaskStatus.TODO,
                 Set.of(TaskRole.PM),
                 TaskPriority.HIGH,
-                null),
-            "MOM-0003");
+                null,
+                UUID.randomUUID()),
+            "MOM-0003",
+            Set.of());
     when(taskRepository.findForMutation(task.getId())).thenReturn(Optional.of(task));
 
     taskWriter.patch(
@@ -221,6 +207,7 @@ class TaskWriterImplTest {
   }
 
   @Test
+  @DisplayName("워크스페이스 멤버가 아닌 담당자로 바꾸면 COMMON_VALIDATION_FAILED로 거부한다")
   void updateRejectsChangedAssigneeWhoIsNotWorkspaceMember() {
     UUID projectId = UUID.randomUUID();
     UUID workspaceId = UUID.randomUUID();
@@ -234,8 +221,10 @@ class TaskWriterImplTest {
                 TaskStatus.TODO,
                 Set.of(TaskRole.PM),
                 TaskPriority.HIGH,
-                null),
-            "MOM-0004");
+                null,
+                UUID.randomUUID()),
+            "MOM-0004",
+            Set.of());
     when(taskRepository.findForMutation(task.getId())).thenReturn(Optional.of(task));
     when(workspaceMembershipReader.roleOf(workspaceId, assigneeId)).thenReturn(Optional.empty());
 
@@ -409,7 +398,13 @@ class TaskWriterImplTest {
         .isInstanceOf(BusinessException.class);
 
     verify(outboxAppender)
-        .append(task.getWorkspaceId(), "task", task.getId().toString(), "task.deleted", Map.of());
+        .appendWithIdempotencyKey(
+            eq(task.getWorkspaceId()),
+            eq("task"),
+            eq(task.getId().toString()),
+            eq("task.deleted"),
+            eq(Map.of()),
+            startsWith("task.deleted:" + task.getId() + ":"));
   }
 
   private Task newTask() {
@@ -421,8 +416,10 @@ class TaskWriterImplTest {
             TaskStatus.TODO,
             Set.of(TaskRole.PM),
             TaskPriority.HIGH,
-            null),
-        "MOM-0005");
+            null,
+            UUID.randomUUID()),
+        "MOM-0005",
+        Set.of());
   }
 
   private UpdateTaskCommand updateCommand(UUID taskId, String title) {

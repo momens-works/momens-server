@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtException;
@@ -39,6 +40,7 @@ class JwtTokenServiceTest {
   }
 
   @Test
+  @DisplayName("발급한 access token은 자체 decoder로 해석되고 subject가 사용자 id다")
   void ownDecoderAcceptsIssuedTokenWithUserIdSubject() {
     JwtConfig config = new JwtConfig(properties(SECRET));
     JwtTokenService service =
@@ -56,6 +58,7 @@ class JwtTokenServiceTest {
   }
 
   @Test
+  @DisplayName("만료된 access token은 자체 decoder가 거부한다")
   void ownDecoderRejectsExpiredToken() {
     Clock past = Clock.fixed(Instant.now().minus(Duration.ofHours(1)), ZoneOffset.UTC);
     JwtConfig config = new JwtConfig(properties(SECRET));
@@ -69,6 +72,7 @@ class JwtTokenServiceTest {
   }
 
   @Test
+  @DisplayName("다른 시크릿의 decoder는 발급한 access token을 거부한다")
   void decoderWithDifferentSecretRejectsToken() {
     JwtTokenService issuer = service(SECRET, Clock.systemUTC());
     JwtConfig attacker =
@@ -80,6 +84,7 @@ class JwtTokenServiceTest {
   }
 
   @Test
+  @DisplayName("refresh는 토큰을 회전하고 옛 토큰을 재사용하면 회전된 토큰까지 거부한다")
   void refreshRotatesTokenAndRejectsReusedRefreshToken() {
     JwtConfig config = new JwtConfig(properties(SECRET));
     InMemoryRefreshTokenStore store = new InMemoryRefreshTokenStore();
@@ -104,6 +109,7 @@ class JwtTokenServiceTest {
   }
 
   @Test
+  @DisplayName("이미 폐기됐거나 없거나 비어 있는 refresh token을 폐기해도 예외 없이 무시한다")
   void revokeTreatsMissingOrInactiveRefreshTokenAsNoOp() {
     JwtConfig config = new JwtConfig(properties(SECRET));
     InMemoryRefreshTokenStore store = new InMemoryRefreshTokenStore();
@@ -121,6 +127,7 @@ class JwtTokenServiceTest {
   }
 
   @Test
+  @DisplayName("device가 길면 코드 포인트 기준 255자로 잘라 저장한다")
   void issueTokenPairTruncatesDeviceToColumnLength() {
     JwtConfig config = new JwtConfig(properties(SECRET));
     InMemoryRefreshTokenStore store = new InMemoryRefreshTokenStore();

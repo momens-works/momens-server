@@ -10,6 +10,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 import works.momens.server.auth.AuthErrorCode;
@@ -31,6 +32,7 @@ class GoogleOAuthClientTest {
       "{\"email\":\"user@example.com\",\"email_verified\":true,\"name\":\"홍길동\"}";
 
   @Test
+  @DisplayName("code를 교환하면 Google access token을 반환한다")
   void exchangeCodeReturnsGoogleAccessToken() throws Exception {
     try (GoogleServer server = GoogleServer.start(TOKEN_BODY, VERIFIED_USERINFO)) {
       GoogleOAuthClient client = client(server);
@@ -42,6 +44,7 @@ class GoogleOAuthClientTest {
   }
 
   @Test
+  @DisplayName("이메일이 인증된 사용자 정보를 조회하면 프로필을 반환한다")
   void fetchUserInfoReturnsProfileForVerifiedEmail() throws Exception {
     try (GoogleServer server = GoogleServer.start(TOKEN_BODY, VERIFIED_USERINFO)) {
       GoogleOAuthClient client = client(server);
@@ -56,6 +59,7 @@ class GoogleOAuthClientTest {
   }
 
   @Test
+  @DisplayName("이메일이 인증되지 않은 사용자 정보는 AUTH_GOOGLE_EMAIL_NOT_VERIFIED로 거부한다")
   void fetchUserInfoRejectsUnverifiedEmail() throws Exception {
     try (GoogleServer server = GoogleServer.start(TOKEN_BODY, UNVERIFIED_USERINFO)) {
       GoogleOAuthClient client = client(server);
@@ -70,6 +74,7 @@ class GoogleOAuthClientTest {
   }
 
   @Test
+  @DisplayName("사용자 정보에 sub가 없으면 AUTH_OAUTH_EXCHANGE_FAILED로 거부한다")
   void fetchUserInfoTreatsMissingSubAsExchangeFailure() throws Exception {
     try (GoogleServer server = GoogleServer.start(TOKEN_BODY, MISSING_SUB_USERINFO)) {
       GoogleOAuthClient client = client(server);
@@ -83,6 +88,7 @@ class GoogleOAuthClientTest {
   }
 
   @Test
+  @DisplayName("사용자 정보에 email_verified가 없으면 AUTH_OAUTH_EXCHANGE_FAILED로 거부한다")
   void fetchUserInfoTreatsMissingEmailVerifiedAsExchangeFailure() throws Exception {
     try (GoogleServer server = GoogleServer.start(TOKEN_BODY, MISSING_VERIFIED_USERINFO)) {
       GoogleOAuthClient client = client(server);
@@ -96,6 +102,7 @@ class GoogleOAuthClientTest {
   }
 
   @Test
+  @DisplayName("Google이 code 교환에 오류를 응답하면 AUTH_OAUTH_EXCHANGE_FAILED로 실패한다")
   void exchangeCodeFailsWhenGoogleReturnsError() throws Exception {
     try (GoogleServer server = GoogleServer.startTokenError()) {
       GoogleOAuthClient client = client(server);
@@ -109,6 +116,7 @@ class GoogleOAuthClientTest {
   }
 
   @Test
+  @DisplayName("인가 URL에 client_id·state·PKCE challenge를 담는다")
   void authorizationUrlCarriesStateAndPkceChallenge() throws Exception {
     try (GoogleServer server = GoogleServer.start(TOKEN_BODY, VERIFIED_USERINFO)) {
       GoogleOAuthClient client = client(server);

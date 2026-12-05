@@ -4,7 +4,7 @@
 
 최초 조사일: 2026-08-14
 
-상태 갱신일: 2026-10-10 (현재 코드와 Momens 티켓 대조; 운영 전환 검증은 별도)
+상태 갱신일: 2026-11-20 (운영 전환 검증은 별도)
 
 레거시 기준선: `momens-works/momens-api@71bbd07614fd2aef4dec726bafdf86c1bd097ba6`
 
@@ -183,7 +183,7 @@ MCP grants UI(H035·H036)는 실사용이다.
 - H081도 legacy 종료와 함께 폐기한다. `sync_states` 테이블·데이터·migration·proto와 공유 source
   인가·저장소·worker 수집/재동기화를 보존한다. FE 미사용 메서드·타입과 전용 조회 테스트는 실제
   제거 때 참조를 다시 확인한다. 정적 조사만 했으므로 운영 요청 0건이나 DB 데이터 부재를 주장하지 않는다.
-- MOM-1022는 폐기 API의 새 소비 의존이 없는지, MOM-1023은 종료 직전 소비자와 route 도달 차단을
+- E2E에는 폐기 API 호출이 남아 있지 않다(MOM-1022). MOM-1023은 종료 직전 소비자와 route 도달 차단을
   확인한다. 실행 증거 전까지 상태는 `traced`이며 `retired`로 올리지 않는다.
 
 조사 기준 SHA·로그 범위·판단 변경의 상세는 MOM-0975·1019 및 MOM-1057에 보존한 원문을 따른다.
@@ -199,9 +199,8 @@ H020·H022·H023 구현과 응답은
 - H023 snapshot의 task·milestone과 H050 마일스톤 생성 응답은 레거시에 없는 `version`을
   추가한다(MOM-1006). 조회 이후 수정 충돌을 검사하기 위한 의도된 차이이며
   [수정 충돌 계약](../../spec/api-response-error-codes.md#태스크마일스톤-수정-충돌)을 따른다.
-  차등 비교는 `H023-owner`·`H050-member` golden으로 이 차이를 검증한다.
   H023 snapshot의 task에는 레거시에 없는 `roles` 필드도 추가합니다(MOM-1128). 웹에서 태스크의
-  role을 조회할 수 있도록 의도적으로 추가한 필드이며, `H023-owner` golden을 통해 해당 차이를 검증합니다.
+  role을 조회할 수 있도록 의도적으로 추가한 필드입니다.
 - snapshot의 최상위 목록과 context 번들 목록은 비어도 `[]`다. 다른 nullable/빈 컬렉션의 생략은
   `WorkspaceSnapshotResponse`가 소유한다. project progress는 생략하고 milestone progress는 유지한다.
 - context는 살아 있는 응답 task와 교집합을 취한다. edge가 없으면 번들 자체가 없고, edge만 남고
@@ -247,7 +246,7 @@ handler/service/repository를 뜻한다.
 
 | Profile | contract·auth/RBAC | writer·projection/external | gate·rollback·task |
 | --- | --- | --- | --- |
-| `OP` | 운영 계약. 공개 health | read-only, DB 없음 | 신규 `/actuator/health`는 구현됨. ingress/probe 전환과 routing rollback 필요. `MOM-0848` |
+| `OP` | 운영 계약. 공개 health | read-only, DB 없음 | 클러스터 내부 readiness·liveness probe는 신규 `/actuator/health`로 전환됐다. momens-server Ingress는 `/api`만 라우팅하므로 외부 공개 health 경로는 없다. 공개 `/health`는 레거시가 응답하며 k8s smoke·런북이 사용하므로, 이 의존 정리는 `MOM-1023`이다. `MOM-0848` |
 | `MOA-P` | OAuth metadata·등록·인가·token·revoke protocol 계약. endpoint별 client/token 검증 | `oauth_*` writer; OAuth client와 MCP client 외부 의존 | `:mcp`와 Spring Authorization Server 사용으로 결정([ADR-0023](../../adr/0023-mcp-oauth-migration-boundary-and-cutover.md)). metadata·등록·인가·token·revoke 구현 완료(`MOM-0988`·`MOM-0989`). 운영 전환은 `MOM-0992` |
 | `MOA-I` | authorization server session으로 interaction user/workspace 검증 | `oauth_interactions`, grant/code writer | 신규 `:mcp`가 소유한다([ADR-0023](../../adr/0023-mcp-oauth-migration-boundary-and-cutover.md)); 웹 컷오버 시점의 레거시 보호 endpoint 동작은 [ADR-0018](../../adr/0018-transitional-legacy-acceptance-of-new-access-token.md)으로 유지하고 이후 신규 UI/API로 전환 |
 | `MOA-G` | 현재 사용자·workspace membership·grant ownership | target `mcp_grants`와 OAuth token family 동시 폐기 (`MOM-0999`); legacy `oauth_grants`는 운영 전환 전 유지 | 기존 grant/client/token은 이전하지 않고 전부 재연결한다([ADR-0023](../../adr/0023-mcp-oauth-migration-boundary-and-cutover.md)); revoke·만료·재연결 runbook 필요 |
@@ -258,28 +257,26 @@ handler/service/repository를 뜻한다.
 | `WSP` | Product JSON 기본 규칙과 legacy 세션. H019~H021은 인증-only, H022·H025~H027은 member, H024·H028~H034는 admin/owner, H046은 인증 + invitation token·email 일치 | `workspaces`, member, invitation, label sequence writer; invitation email. H019 생성 경로는 `projects`, `project_owners`, `confirmed_memories`에도 함께 쓴다. | `MOM-0845` workspace scope 영향. read는 routing rollback, write는 schema/label/email 호환 확인 전 rollback 미보장 |
 | `SNP` | Product JSON 기본 규칙, workspace membership | read-only 합성; 여러 aggregate·relation 조회 | 응답·합성·query budget 계약은 `MOM-0856`, 구현은 `MOM-0862`에서 완료. read routing rollback 가능 |
 | `PRJ` | Product JSON 기본 규칙과 legacy 세션. H038·H047은 member, H037·H048~H049는 workspace admin/owner | `projects`, `project_owners`; projection 없음. 워크스페이스 생성(H019)도 `projects`와 `project_owners`에 쓴다. | `MOM-0845`와 legacy 전용 field/owner/progress 정책 확인. read routing rollback, write rollback 미확정 |
-| `MIL` | Product JSON 기본 규칙, project workspace membership | `milestones`, `milestone_owners`; projection 없음 | read 기반(`MOM-0858`), 생성 API(`MOM-0866`), 수정·삭제 public writer(`MOM-0972`)와 MCP 도구(`MOM-0993`) 구현 완료. 목록·상세 및 수정·삭제 HTTP endpoint는 이관하지 않는다. `milestones`에 `workspace_id`가 없어 조회가 project id 목록을 기준으로 하고, 소유 모듈이 `project`인 이유도 이것이다. read routing rollback, write rollback 미확정. 레거시 수정은 DB 트리거가 `version`을 올리며, 레거시 writer를 영구 종료하면 트리거를 제거한다(`MOM-0967`) |
-| `TSK` | Product JSON 기본 규칙, project workspace membership | 현재 legacy REST·MCP·Slack writer가 `tasks`, `task_updates`를 변경. target에는 모바일 생성·수정·체크리스트, Signal 전환, Minsu background draft 반영 writer가 구현되어 같은 `tasks`를 사용하며 task write는 retrieval projection 동반 | `MOM-0773`, 공통 outbox consumer(`MOM-0898`)와 task projector·prod E2E 검증(`MOM-0956`)이 `cutover_ready` gate. prod 프로필은 target writer를 닫은 채 기동하며(`MOMENS_PROJECT_TASK_WRITES_PAUSED`) aggregate 전체를 한 번에 전환. write rollback 미확정. 레거시 수정은 DB 트리거가 `version`을 올리며, 레거시 writer를 영구 종료하면 트리거를 제거한다(`MOM-0967`) |
-| `DEC` | Product JSON 기본 규칙, project workspace membership | `decisions`; write는 retrieval projection 동반 | 서버 구현은 `MOM-1017`에서 완료. worker decision projector `MOM-1020`과 E2E `MOM-1022`가 운영 전환 gate |
-| `BLK` | Product JSON 기본 규칙과 legacy 세션. H039·H059·H066·H074는 member, H075 삭제는 admin/owner | `blockers`; write는 retrieval projection 동반 | 서버 구현은 `MOM-1018`에서 완료. worker blocker projector `MOM-1021`과 E2E `MOM-1022`가 운영 전환 gate |
+| `MIL` | Product JSON 기본 규칙, project workspace membership | `milestones`, `milestone_owners`; projection 없음 | read 기반(`MOM-0858`), 생성 API(`MOM-0866`), 수정·삭제 public writer(`MOM-0972`)와 MCP 도구(`MOM-0993`) 구현 완료. 목록·상세 및 수정·삭제 HTTP endpoint는 이관하지 않는다. `milestones`에 `workspace_id`가 없어 조회가 project id 목록을 기준으로 하고, 소유 모듈이 `project`인 이유도 이것이다. read routing rollback 미확정. 2단계 write는 되돌리지 않는다([컷오버 7.2](cutover.md#72-2단계)). |
+| `TSK` | Product JSON 기본 규칙, project workspace membership | 현재 legacy REST·MCP·Slack writer가 `tasks`, `task_updates`를 변경. target에는 모바일 생성·수정·체크리스트, Signal 전환, Minsu background draft 반영 writer가 구현되어 같은 `tasks`를 사용하며 task write는 retrieval projection 동반 | `MOM-0773`, 공통 outbox consumer(`MOM-0898`)와 task projector·prod E2E 검증(`MOM-0956`)이 `cutover_ready` gate. aggregate 전체를 한 번에 전환. write는 되돌리지 않는다([컷오버 7.2](cutover.md#72-2단계)). |
+| `DEC` | Product JSON 기본 규칙, project workspace membership | `decisions`; write는 retrieval projection 동반 | 서버 구현은 `MOM-1017`, 신규 경로 E2E 추가는 `MOM-1022`. worker decision projector의 운영 투영 확인(`MOM-1020`)이 운영 전환 gate |
+| `BLK` | Product JSON 기본 규칙과 legacy 세션. H039·H059·H066·H074는 member, H075 삭제는 admin/owner | `blockers`; write는 retrieval projection 동반 | 서버 구현은 `MOM-1018`, 신규 경로 E2E 추가는 `MOM-1022`. worker blocker projector의 운영 투영 확인(`MOM-1021`)이 운영 전환 gate |
 | `SRC` | Product JSON 또는 provider callback 계약. H040·H076·H081·H096은 member, H041·H077~H080은 admin/owner, H082 callback은 공개 transport + signed state | source connection/credential/sync state/source-ref writer; GitHub·Slack·Notion·Figma | provider redirect URI·secret·webhook·worker 호환 필요. `MOM-0774`는 설명 노후화로 보류하며 현재 이관 선행 조건에서 제외(2026-10-08) |
 | `MEM` | Product JSON 기본 규칙, workspace membership | candidate/memory/review action writer(`review_actions` 미러 신설, `MOM-0869`); confirmed memory write는 retrieval projection 동반이라 신규는 outbox 이벤트로 남긴다. 워크스페이스 생성(H019)은 `confirmed_memories`에 쓰지만, 레거시가 해당 경로에서 검색 문서를 생성하지 않으므로 이벤트도 남기지 않는다. | 공통 outbox consumer(`MOM-0898`)와 memory projector·prod E2E 검증(`MOM-0957`)이 write gate. read routing rollback, write rollback 미확정 |
 | `CTX` | Product JSON 기본 규칙, task workspace membership | `entity_relations`, 일부 `source_refs` writer | source-ref 생산자·relation 호환 확인. `MOM-0774`는 보류하며 현재 이관 선행 조건에서 제외. read routing rollback, write rollback 미확정 |
-| `MIN` | Product JSON 기본 규칙, workspace membership | domain write 없음; retrieval gRPC, Vertex AI | H045 폐기 시 전용 E2E 처리는 `MOM-1022`, 레거시 종료는 `MOM-1023`. 신규 query endpoint는 구현하지 않는다 |
+| `MIN` | Product JSON 기본 규칙, workspace membership | domain write 없음; retrieval gRPC, Vertex AI | H045 전용 E2E는 `MOM-1022`에서 제거했다. 레거시 종료는 `MOM-1023`. 신규 query endpoint는 구현하지 않는다 |
 
 ### `users` writer 한시적 예외
 
 `AUT`와 `USR`의 `users` aggregate는 [ADR-0016](../../adr/0016-user-identity-key-google-sub.md)에 따른
-단일 writer 원칙의 한시적 예외다. 현재 writer는 레거시 웹 로그인·프로필 수정의 `momens-api`와 신규
-모바일·웹 로그인·`/api/me`의 `momens-server` 두 곳이다. 한 요청을 복제하는 dual-write가 아니라
-클라이언트 경로별 writer가 같은 `users` 행에 공존하는 상태다.
+단일 writer 원칙의 한시적 예외였다. 레거시 웹 로그인·프로필 수정의 `momens-api`와 신규
+모바일·웹 로그인·`/api/me`의 `momens-server`가 클라이언트 경로별로 같은 `users` 행에 썼다.
 
-- 레거시 H014~H015 로그인과 H018 프로필 수정 트래픽이 중단되고 신규 인증·`/api/me` 전환이
-  확인될 때까지 이 예외를 유지한다.
-- 전환 중에는 `users.email` UNIQUE가 레거시 read-then-insert 동시성 장치이므로 유지한다.
-- `momens-server`가 `users`의 유일한 writer가 된 뒤에만 `MOM-0836`으로 UNIQUE 제거를 실행한다.
-- 이 기간의 writer rollback은 레거시가 신규 identity를 이해하지 못하므로 단순 DB rollback이 아니다.
-  신규 로그인 트래픽을 중단하고 레거시 세션 경로로 되돌릴 수 있는지 별도 runbook에서 확인한다.
+- 2026-11-26 레거시 `momens-api`를 종료해 `momens-server`가 `users`의 유일한 writer가 됐고, 이 예외는
+  끝났다.
+- `MOM-0836`에서 이메일 fallback과 `users.email` UNIQUE 제약을 제거했다.
+- 레거시 writer는 다시 켜지 않는다. 레거시의 사용자 생성은 조회 후 삽입이라 UNIQUE 제약이 없으면
+  같은 이메일의 사용자를 중복 생성한다.
 
 ### `workspace_members` 전환 단위
 
@@ -311,7 +308,7 @@ Standard 모드**이며, 모두 `MOM-0848`에서 `traced`됐다.
 
 | ID | surface | legacy entry point | handler | profile | mode | status·메모 |
 | --- | --- | --- | --- | --- | --- | --- |
-| H001 | operational | `GET /health` | inline | `OP` | R | `implemented`: target은 `/actuator/health`, 아직 probe 전환 아님 |
+| H001 | operational | `GET /health` | inline | `OP` | R | `implemented`: target은 `/actuator/health`(클러스터 내부 probe 전용). 외부 공개 경로와 `/health` 의존 정리는 `OP` 프로파일을 따른다 |
 | H002 | OAuth | `GET /.well-known/oauth-authorization-server` | `AuthorizationServerMetadata` | `MOA-P` | R | `implemented` (`MOM-0988`): target `/.well-known/oauth-authorization-server/api`, issuer `https://api.momens.works/api`. `/.well-known` ingress 라우팅은 전환(`MOM-0992`)에서 연다 |
 | H003 | OAuth | `GET /.well-known/oauth-protected-resource` | `ProtectedResourceMetadata` | `MOA-P` | R | `implemented` (`MOM-0988`): root 문서는 두지 않고 H004 target으로 통합한다 |
 | H004 | OAuth | `GET /.well-known/oauth-protected-resource/mcp` | `ProtectedResourceMetadata` | `MOA-P` | R | `implemented` (`MOM-0987`, `MOM-0988`): target `/.well-known/oauth-protected-resource/api/mcp` |
@@ -338,8 +335,8 @@ Standard 모드**이며, 모두 `MOM-0848`에서 `traced`됐다.
 | H025 | Product JSON | `GET /workspaces/:id/onboarding` | `workspace.GetOnboarding` | `WSP` | R | `traced`; **웹 미호출**(`MOM-0856`). `MOM-0863` 범위에서 **제외 확정**(PR #156). 이관 대상이 아니라 retire 후보 |
 | H026 | Product JSON | `PATCH /workspaces/:id/onboarding` | `workspace.PatchOnboarding` | `WSP` | W | `traced`; **웹 미호출**(`MOM-0856`). `MOM-0863` 범위에서 **제외 확정**(PR #156). 이관 대상이 아니라 retire 후보 |
 | H027 | Product JSON | `GET /workspaces/:id/members` | `workspace.ListMembers` | `WSP` | R | `implemented`: target `GET /api/workspaces/{workspaceId}/members`. 구현 완료(`MOM-0864`), 전환 전. 레거시는 쿼리에 정렬 조건이 없어 응답 순서를 보장하지 않습니다. 신규 서버는 MOM-0856에서 H023의 `members`와 함께 확정한 `workspace_members.created_at ASC, user_id ASC`를 정렬 기준으로 사용합니다. `MOM-0895`에서 해당 기준을 적용했습니다. 두 endpoint가 같은 조회 서비스를 사용하므로 동일한 순서를 유지합니다. 정렬은 SQL에서 처리합니다. 사용자 식별자를 애플리케이션에서 비교하면 Java의 `UUID` 비교 결과가 PostgreSQL의 `uuid` 정렬 결과와 달라 확정된 기준을 보장할 수 없기 때문입니다. 레거시에서 워크스페이스 미존재와 비멤버를 모두 403으로 응답하던 동작은 공통 전환 규칙에 따라 각각 404와 403으로 구분한다 |
-| H028 | Product JSON | `POST /workspaces/:id/invite` | `workspace.Invite` | `WSP` | W | `implemented`: target `POST /api/workspaces/{workspaceId}/invite`. 구현 완료(`MOM-0865`), 전환 전. 웹에서 호출하지 않는 경로지만 `workspace_members` 전환 단위에 포함되어 함께 이관했다. 레거시 `momens-api`는 해당 경로의 실패를 모두 HTTP 403으로 처리하지만, 신규 서버는 오류 유형에 따라 HTTP status를 구분합니다(`MOM-1049`). 이메일에 해당하는 사용자가 없으면 404(`WORKSPACE_INVITEE_NOT_FOUND`), 사용자가 이미 다른 role로 참여 중이면 409(`WORKSPACE_MEMBER_ROLE_CONFLICT`)를 반환합니다. 이메일은 레거시와 동일하게 대소문자까지 정확히 일치할 때만 사용자를 찾는다. 요청의 `role`이 `admin`이나 `member`가 아니면 400 `COMMON_VALIDATION_FAILED`로 응답합니다(`MOM-0949`). |
-| H029 | Product JSON | `POST /workspaces/:id/invitations` | `workspace.CreateInvitation` | `WSP` | W | `implemented`: target `POST /api/workspaces/{workspaceId}/invitations`. 구현 완료(`MOM-0865`), 전환 전. 같은 워크스페이스에 같은 이메일로 대기 중인 초대가 있으면 새 행을 생성하지 않고 기존 행을 갱신한다. 해당 이메일의 사용자가 이미 워크스페이스 멤버이면 409 `WORKSPACE_MEMBER_ALREADY_EXISTS`로 응답하며, 이 판정은 레거시와 동일하게 이메일의 대소문자를 구분하지 않는다. 이메일 발송에 실패하면 502 `INVITATION_EMAIL_SEND_FAILED`로 응답하지만 생성하거나 갱신한 초대 행은 유지한다. 요청의 `role`이 `admin`이나 `member`가 아니면 400 `COMMON_VALIDATION_FAILED`로 응답합니다(`MOM-0949`). |
+| H028 | Product JSON | `POST /workspaces/:id/invite` | `workspace.Invite` | `WSP` | W | `implemented`: target `POST /api/workspaces/{workspaceId}/invite`. 구현 완료(`MOM-0865`), 전환 전. 웹에서 호출하지 않는 경로지만 `workspace_members` 전환 단위에 포함되어 함께 이관했다. 레거시 `momens-api`는 해당 경로의 실패를 모두 HTTP 403으로 처리하지만, 신규 서버는 오류 유형에 따라 HTTP status를 구분합니다(`MOM-1049`). 이메일에 해당하는 사용자가 없으면 404(`WORKSPACE_INVITEE_NOT_FOUND`), 같은 이메일의 사용자가 여러 명이면 409(`USER_EMAIL_AMBIGUOUS`), 사용자가 이미 다른 role로 참여 중이면 409(`WORKSPACE_MEMBER_ROLE_CONFLICT`)를 반환합니다. 이메일은 레거시와 동일하게 대소문자까지 정확히 일치할 때만 사용자를 찾는다. 요청의 `role`이 `admin`이나 `member`가 아니면 400 `COMMON_VALIDATION_FAILED`로 응답합니다(`MOM-0949`). |
+| H029 | Product JSON | `POST /workspaces/:id/invitations` | `workspace.CreateInvitation` | `WSP` | W | `implemented`: target `POST /api/workspaces/{workspaceId}/invitations`. 구현 완료(`MOM-0865`), 전환 전. 같은 워크스페이스에 같은 이메일로 대기 중인 초대가 있으면 새 행을 생성하지 않고 기존 행을 갱신한다. 레거시는 생성 시점에 이메일이 같은 멤버가 있으면 409 `WORKSPACE_MEMBER_ALREADY_EXISTS`로 응답하지만, 신규 서버는 생성 시점에 기존 멤버 여부를 판정하지 않는다. 받는 사람이 아직 로그인하지 않았을 수 있어 생성 시점에는 사용자를 식별할 수 없으므로, 수락 시점에 사용자 ID로 판정한다(`MOM-1202`). 이메일 발송에 실패하면 502 `INVITATION_EMAIL_SEND_FAILED`로 응답하지만 생성하거나 갱신한 초대 행은 유지한다. 요청의 `role`이 `admin`이나 `member`가 아니면 400 `COMMON_VALIDATION_FAILED`로 응답합니다(`MOM-0949`). |
 | H030 | Product JSON | `GET /workspaces/:id/invitations` | `workspace.ListInvitations` | `WSP` | R | `implemented`: target `GET /api/workspaces/{workspaceId}/invitations`. 구현 완료(`MOM-0865`), 전환 전. 만료 상태는 DB에 저장하지 않고 조회 시점에 계산한다 |
 | H031 | Product JSON | `POST /workspaces/:id/invitations/:invitationId/resend` | `workspace.ResendInvitation` | `WSP` | W | `implemented`: target `POST /api/workspaces/{workspaceId}/invitations/{invitationId}/resend`. 구현 완료(`MOM-0865`), 전환 전. 토큰과 만료 시각을 새로 발급하며, 폐기된 초대도 대기 상태로 되돌린다. 이미 수락된 초대만 409 `INVITATION_ALREADY_ACCEPTED`로 거부한다. 수락 여부를 조건에 포함한 단일 UPDATE 쿼리로 처리해 조회와 갱신 사이에 초대 수락이 완료되는 동시성 문제를 방지한다 |
 | H032 | Product JSON | `POST /workspaces/:id/invitations/:invitationId/revoke` | `workspace.RevokeInvitation` | `WSP` | W | `implemented`: target `POST /api/workspaces/{workspaceId}/invitations/{invitationId}/revoke`. 구현 완료(`MOM-0865`), 전환 전. 이미 수락된 초대는 폐기할 수 없으며 409 `INVITATION_ALREADY_ACCEPTED`로 응답한다 |
@@ -348,23 +345,23 @@ Standard 모드**이며, 모두 `MOM-0848`에서 `traced`됐다.
 | H035 | OAuth | `GET /workspaces/:id/mcp-grants` | `mcpauth.ListGrants` | `MOA-G` | R | `implemented` (`MOM-0999`): target `/api/workspaces/{workspaceId}/mcp-grants`. `web` 표면에서 membership 검증 후 본인의 활성 연결·client 이름·사용 시각 조회. [계약](../../spec/mcp-grants.md). FE·운영 전환은 `MOM-0967`·`MOM-0992` |
 | H036 | OAuth | `DELETE /workspaces/:id/mcp-grants/:grantId` | `mcpauth.RevokeGrant` | `MOA-G` | W | `implemented` (`MOM-0999`): target `/api/workspaces/{workspaceId}/mcp-grants/{grantId}`. membership·grant 소유자·workspace 검증 후 grant와 token family 동시 폐기. 204 유지. [계약](../../spec/mcp-grants.md). 운영 전환 전까지 ADR-0018 브리지 유지 |
 | H037 | Product JSON | `POST /workspaces/:id/projects` | `project.Create` | `PRJ` | W | `implemented`: target `POST /api/workspaces/{workspaceId}/projects`. 구현 완료(`MOM-0866`), 전환 전. 프로젝트 라벨은 `LabelAllocator`에서 발급해 INSERT 문에 포함한다. 레거시는 라벨이 없는 INSERT에 대해 트리거가 값을 채우지만 신규 서버에는 해당 트리거가 없다. 레거시는 워크스페이스가 없는 경우와 요청자의 권한이 부족한 경우를 모두 403으로 응답한다. 신규 서버는 공통 전환 규칙에 따라 워크스페이스 미존재는 404, 권한 부족은 403으로 구분한다. 소유자 목록에 같은 사용자 식별자가 중복되면 레거시가 멤버 수를 `COUNT(DISTINCT user_id)`로 계산해 요청한 소유자 수와 비교하므로 검증에 실패한다. 신규 서버도 동일한 동작을 유지한다. 응답에서 `progress`를 제외한 것은 [완료된 workspace read 계약](#완료된-workspace-read-계약의-확인-위치)의 결정을 생성 응답에도 적용한 것이다. 레거시는 프로젝트 이름을 권한보다 먼저 검증하지만 신규 서버는 권한을 먼저 확인한다. 따라서 이름이 비어 있으면서 권한도 없는 요청에 레거시는 400, 신규 서버는 403으로 응답한다. H052와 동일한 차이를 가진다. `health_status`가 허용하지 않는 값이면 요청 본문을 읽는 단계에서 400 `COMMON_VALIDATION_FAILED`로 응답하므로 다른 필드 검증이나 권한 확인보다 먼저 응답합니다(`MOM-0949`). 레거시는 빈 문자열 `health_status`를 기본값(`open`)으로 처리했지만, 신규 서버는 400 `COMMON_VALIDATION_FAILED`로 거부합니다(`MOM-0949`). 레거시는 빈 문자열 `target_date`를 값이 없는 것으로 처리하지만, 신규 서버는 `400 COMMON_VALIDATION_FAILED`로 거부합니다(`MOM-1124`). |
-| H038 | Product JSON | `GET /workspaces/:id/projects` | `project.List` | `PRJ` | R | `traced`. 구현 `MOM-0857` |
+| H038 | Product JSON | `GET /workspaces/:id/projects` | `project.List` | `PRJ` | R | `traced`. read 기반만 구현(`MOM-0857`), endpoint는 전환 대상이 아니다. 웹 소비자가 snapshot 폴백(`workspaceSnapshot.ts:118`)뿐임이 FE 기준선에서 확인됐다. 프로젝트 데이터는 H023으로 소비된다 |
 | H039 | Product JSON | `GET /workspaces/:id/blockers` | `blocker.List` | `BLK` | R | `traced`. blocker read 기반만 구현(`MOM-0859`), endpoint는 전환 대상이 아니다. 웹 소비자가 snapshot 폴백뿐이며 blocker 데이터는 H023으로 소비된다 |
 | H040 | Product JSON | `GET /workspaces/:id/source-connections` | `source.List` | `SRC` | R | `implemented`: target `GET /api/workspaces/{workspaceId}/source-connections`. 구현 완료(`MOM-0870`), 전환 전. 레거시는 워크스페이스가 없는 경우와 요청자가 멤버가 아닌 경우를 모두 403으로 응답하지만, 신규 서버는 공통 전환 규칙에 따라 워크스페이스 미존재는 404, 권한 부족은 403으로 구분한다. 정렬 기준은 레거시 쿼리와 동일한 생성 시각 내림차순이다 |
 | H041 | Product JSON | `GET /workspaces/:id/source-connections/install` | `source.Install` | `SRC` | W | `implemented`: target `GET /api/workspaces/{workspaceId}/source-connections/install`. provider 승인 화면으로 redirect하는 흐름을 시작한다. 구현 완료(`MOM-0870`), 전환 전. 승인 URL의 쿼리 파라미터 이름과 순서, scope 조합 방식은 레거시 실행 결과와 문자 단위로 대조해 확정했다. provider 설정이 없으면 레거시는 501로 응답하지만, 신규 서버의 status 목록에는 501이 없어 500 `SOURCE_PROVIDER_UNCONFIGURED`로 응답한다 |
 | H042 | Product JSON | `GET /workspaces/:id/memory-candidates` | `candidate.List` | `MEM` | R | `traced`. read 기반만 구현(`MOM-0860`), endpoint는 전환 대상이 아니다. 웹 소비자가 snapshot 폴백(`workspaceSnapshot.ts:120`)뿐임이 FE 기준선에서 확인됐다. 후보 데이터는 H023으로 소비된다 |
 | H043 | Product JSON | `POST /workspaces/:id/memories` | `memory.Create` | `MEM` | W | `traced`; projection 동반. **웹 미호출**(`MOM-0856`). 소비자 전수 검증에서 호출처가 없어 **retire 후보로 확정**(`MOM-0901`). 기존 클라이언트가 없어 레거시 계약을 보존할 이유가 없다. 필요해지면 신규 서버에서 새로 설계한다 |
 | H044 | Product JSON | `GET /workspaces/:id/memories` | `memory.List` | `MEM` | R | `traced`. read 기반만 구현(`MOM-0860`), endpoint는 전환 대상이 아니다. 웹 소비자가 snapshot 폴백(`workspaceSnapshot.ts:121`)뿐임이 FE 기준선에서 확인됐다. 메모리 데이터는 H023으로 소비된다 |
-| H045 | Product JSON | `POST /workspaces/:id/minsu/query` | `minsu.Query` | `MIN` | R | `traced`; retrieval·LLM 외부 호출. **웹 미호출**이고 제품 클라이언트가 없어 **retire 후보로 확정**(`MOM-0971`). `momens-fe`·`momens-android`·`momens-worker`·`teams`에 호출처가 없다. FE의 민수 UI는 시그널·후보 데이터로 그려지며 이 endpoint를 부르지 않는다. 다만 **E2E 소비자는 남아 있다**. `e2e@eac954dd`의 `MinsuQueryE2eTest`·`WorkerWebhookToRetrievalE2eTest`·`PermissionFilteringE2eTest`·`SlackWebhookE2eTest`가 `ApiClient.minsuQuery`로 호출한다(2026-10-08 재확인). `MOM-1022`에서 민수 전용 검증의 폐기를 반영하고, 유지할 수집·검색·권한 검증은 레거시 API 의존 없이 이어지도록 정리한다. H013과 달리 잔류가 아니라 폐기다 — 레거시에 남길 소비자가 없다 |
+| H045 | Product JSON | `POST /workspaces/:id/minsu/query` | `minsu.Query` | `MIN` | R | `traced`; retrieval·LLM 외부 호출. **웹 미호출**이고 제품 클라이언트가 없어 **retire 후보로 확정**(`MOM-0971`). `momens-fe`·`momens-android`·`momens-worker`·`teams`에 호출처가 없다. FE의 민수 UI는 시그널·후보 데이터로 그려지며 이 endpoint를 부르지 않는다. E2E의 민수 전용 검증은 `MOM-1022`에서 제거했다(`e2e@26aa4e0`). 남은 권한 필터링 E2E는 제품 경로가 아니라 retrieval 경계에 권한 케이스를 직접 넣어 검증한다. H013과 달리 잔류가 아니라 폐기다 — 레거시에 남길 소비자가 없다 |
 | H046 | Product JSON | `POST /invitations/accept` | `workspace.AcceptInvitation` | `WSP` | W | `implemented`: target `POST /api/invitations/accept`. 구현 완료(`MOM-0865`), 전환 전. 토큰 조회부터 멤버십 생성과 초대 수락 상태 반영까지 하나의 트랜잭션으로 처리하며, 같은 토큰을 사용한 동시 요청이 모두 통과하지 않도록 초대 행에 lock을 건다. 검증 순서는 레거시와 동일하게 초대 상태, 만료 여부, 이메일 일치 여부 순이다. 토큰은 레거시와 같은 방식으로 SHA-256 해시하므로 전환 전에 이미 발송된 초대 링크도 사용할 수 있다 |
 | H047 | Product JSON | `GET /projects/:projectId` | `project.Get` | `PRJ` | R | `traced`; **HTTP 경로 폐기 결정·실행 대기**(`MOM-0975`, 2026-09-26). 제품 호출처가 없고 관측한 운영 로그에서도 0건이다. 신규 서버로 이관하지 않는다. 수정 기능에서 쓰는 `Repository.GetByID`는 유지한다. 전용 handler/service 테스트는 실제 제거 범위에 맞춰 정리한다 |
-| H048 | Product JSON | `PATCH /projects/:projectId` | `project.Update` | `PRJ` | W | `traced`; **폐기 결정·실행 대기**(`MOM-1019`, 2026-10-08). 클라이언트·E2E 호출처와 MCP 도구가 없다. 사용자 결정으로 신규 REST/MCP에 이관하지 않는다. 프로젝트·소유자 데이터는 보존하며 종료 실행은 `MOM-1023`, E2E 범위 반영은 `MOM-1022`가 소유한다. 조사 기준과 한계는 위 MOM-1019 절을 따른다 |
+| H048 | Product JSON | `PATCH /projects/:projectId` | `project.Update` | `PRJ` | W | `traced`; **폐기 결정·실행 대기**(`MOM-1019`, 2026-10-08). 클라이언트·E2E 호출처와 MCP 도구가 없다. 사용자 결정으로 신규 REST/MCP에 이관하지 않는다. 프로젝트·소유자 데이터는 보존하며 종료 실행은 `MOM-1023`이 소유한다. 조사 기준과 한계는 위 MOM-1019 절을 따른다 |
 | H049 | Product JSON | `DELETE /projects/:projectId` | `project.Delete` | `PRJ` | W | `traced`; **폐기 결정·실행 대기**(`MOM-1019`, 2026-10-08). 소비자 확인과 실행 담당은 H048과 같다. 기존 프로젝트·연관 행·검색 문서를 보존하며 신규 삭제 API는 구현하지 않는다. 이미 삭제된 프로젝트의 작업 처리 보완은 `MOM-1000`으로 유지한다 |
-| H050 | Product JSON | `POST /projects/:projectId/milestones` | `milestone.Create` | `MIL` | W | `implemented`: target `POST /api/projects/{projectId}/milestones`. 구현 완료(`MOM-0866`), 전환 전. 소유자를 지정하지 않으면 요청자를 소유자로 지정합니다. 레거시는 프로젝트 소유자를 우선 사용하고, 프로젝트 소유자가 없을 때만 요청자를 사용합니다. 신규 서버는 프로젝트 소유자를 사용하지 않습니다(`MOM-1038`). 따라서 프로젝트 소유자가 현재 워크스페이스 멤버가 아닌 경우 레거시는 400으로 실패하지만 신규 서버는 성공합니다. `scripts/legacy-diff`의 비교 데이터에는 프로젝트 소유자 행이 없어 이 차이는 비교 결과에 나타나지 않습니다. 프로젝트 생성과 달리 member 이상의 권한으로 호출할 수 있다. 프로젝트가 없으면 404로 응답한다. 마일스톤 이름과 권한의 검증 순서 차이는 H037과 같다. `health_status`가 허용하지 않는 값이면 요청 본문을 읽는 단계에서 400 `COMMON_VALIDATION_FAILED`로 응답하므로 다른 필드 검증이나 권한 확인보다 먼저 응답합니다(`MOM-0949`). 레거시는 빈 문자열 `health_status`를 기본값(`planned`)으로 처리했지만, 신규 서버는 400 `COMMON_VALIDATION_FAILED`로 거부합니다(`MOM-0949`). 레거시는 빈 문자열 `target_date`를 값이 없는 것으로 처리하지만, 신규 서버는 `400 COMMON_VALIDATION_FAILED`로 거부합니다(`MOM-1124`). |
+| H050 | Product JSON | `POST /projects/:projectId/milestones` | `milestone.Create` | `MIL` | W | `implemented`: target `POST /api/projects/{projectId}/milestones`. 구현 완료(`MOM-0866`), 전환 전. 소유자를 지정하지 않으면 요청자를 소유자로 지정합니다. 레거시는 프로젝트 소유자를 우선 사용하고, 프로젝트 소유자가 없을 때만 요청자를 사용합니다. 신규 서버는 프로젝트 소유자를 사용하지 않습니다(`MOM-1038`). 따라서 프로젝트 소유자가 현재 워크스페이스 멤버가 아닌 경우 레거시는 400으로 실패하지만 신규 서버는 성공합니다. 프로젝트 생성과 달리 member 이상의 권한으로 호출할 수 있다. 프로젝트가 없으면 404로 응답한다. 마일스톤 이름과 권한의 검증 순서 차이는 H037과 같다. `health_status`가 허용하지 않는 값이면 요청 본문을 읽는 단계에서 400 `COMMON_VALIDATION_FAILED`로 응답하므로 다른 필드 검증이나 권한 확인보다 먼저 응답합니다(`MOM-0949`). 레거시는 빈 문자열 `health_status`를 기본값(`planned`)으로 처리했지만, 신규 서버는 400 `COMMON_VALIDATION_FAILED`로 거부합니다(`MOM-0949`). 레거시는 빈 문자열 `target_date`를 값이 없는 것으로 처리하지만, 신규 서버는 `400 COMMON_VALIDATION_FAILED`로 거부합니다(`MOM-1124`). |
 | H051 | Product JSON | `GET /projects/:projectId/milestones` | `milestone.List` | `MIL` | R | `traced`. read 기반만 구현(`MOM-0858`), endpoint는 전환 대상이 아니다. 웹 소비자가 snapshot 폴백(`workspaceSnapshot.ts:130`)뿐임이 FE 기준선에서 확인됐다. 마일스톤 데이터는 H023으로 소비된다 |
 | H052 | Product JSON | `POST /projects/:projectId/tasks` | `task.Create` | `TSK` | W | `implemented` (`MOM-0867`); `task.created` outbox 계약을 따른다. worker task projector·legacy MCP·Slack을 포함한 aggregate writer 단일화가 cutover gate. `status`와 `priority`는 정식 값만 받습니다. 레거시에서 허용하던 기존 입력값(`progress`, `in-progress`, `med`), 대소문자가 다른 값, 앞뒤에 공백이 있는 값, 빈 문자열은 400 `COMMON_VALIDATION_FAILED`로 거부합니다(`MOM-0949`). 레거시는 빈 문자열 `due_date`를 값이 없는 것으로 처리하지만, 신규 서버는 `400 COMMON_VALIDATION_FAILED`로 거부합니다(`MOM-1124`). |
 | H053 | Product JSON | `GET /projects/:projectId/tasks` | `task.List` | `TSK` | R | `implemented` (`MOM-0861`); 모바일 보드 계약과 별도 |
-| H054 | Product JSON | `POST /projects/:projectId/decisions` | `decision.Create` | `DEC` | W | `implemented` (`MOM-1017`); 신규 서버의 Decision 생성과 `decision.created` outbox 원자 발행을 구현했다. worker projector `MOM-1020`, 검색 E2E `MOM-1022`, 권한 확인과 legacy writer 중단·신규 writer 활성화가 전환 gate다. 운영 writer는 전환 전까지 `momens-api`로 유지한다. 목록·단건 HTTP 조회의 폐기 결정은 유지한다 |
+| H054 | Product JSON | `POST /projects/:projectId/decisions` | `decision.Create` | `DEC` | W | `implemented` (`MOM-1017`); 신규 서버의 Decision 생성과 `decision.created` outbox 원자 발행을 구현했고 신규 경로 검색 E2E를 추가했다(`MOM-1022`). worker projector의 운영 투영 확인(`MOM-1020`), 권한 확인과 legacy writer 중단·신규 writer 활성화가 전환 gate다. 운영 writer는 전환 전까지 `momens-api`로 유지한다. 목록·단건 HTTP 조회의 폐기 결정은 유지한다 |
 | H055 | Product JSON | `GET /projects/:projectId/decisions` | `decision.List` | `DEC` | R | `traced`; **폐기 결정·실행 대기**(`MOM-0975`, 2026-09-26). 제품·E2E 소비자가 없고 전용 목록 조회 service/repository의 다른 소비자도 없다. 신규 서버로 이관하지 않는다. decision 데이터와 기존 검색 문서는 유지한다. 생성 API의 처분은 H054 행을 따른다 |
 | H056 | Product JSON | `GET /milestones/:milestoneId` | `milestone.Get` | `MIL` | R | `traced`. 전환 대상이 아니다. 웹 클라이언트에 호출 코드가 없다(FE 기준선 `src/api/client.ts`에 대응 메서드 없음). `MOM-0858`은 단건 조회 public API를 두지 않았다 |
 | H057 | Product JSON | `PATCH /milestones/:milestoneId` | `milestone.Update` | `MIL` | W | `traced`: 웹 미호출. `momens-fe`에 호출 코드가 없어 HTTP endpoint는 이관하지 않는다. MCP 도구 `update_milestone`이 사용할 수 있도록 `:project`의 `MilestoneWriter` public contract와 구현을 추가했다(`MOM-0972`). MCP 도구 자체 이관은 N013에서 추적한다 |
@@ -376,7 +373,7 @@ Standard 모드**이며, 모두 `MOM-0848`에서 `traced`됐다.
 | H063 | Product JSON | `GET /tasks/:taskId/updates` | `task.ListUpdates` | `TSK` | R | `implemented` (`MOM-0861`) |
 | H064 | Product JSON | `POST /tasks/:taskId/updates` | `task.CreateUpdate` | `TSK` | W | `implemented` (`MOM-0867`); worker task projector와 aggregate writer 단일화가 cutover gate. `kind`는 정식 값만 받습니다. 대소문자가 다른 값, 앞뒤에 공백이 있는 값, 빈 문자열은 400 `COMMON_VALIDATION_FAILED`로 거부합니다(`MOM-0949`). |
 | H065 | Product JSON | `DELETE /tasks/:taskId/updates/:updateId` | `task.DeleteUpdate` | `TSK` | W | `implemented` (`MOM-0867`); soft delete. worker task projector와 aggregate writer 단일화가 cutover gate |
-| H066 | Product JSON | `POST /tasks/:taskId/blockers` | `blocker.CreateForTask` | `BLK` | W | `implemented` (`MOM-1018`); target `POST /api/tasks/{taskId}/blockers`. member 인가·active 생성과 `blocker.created` 원자 발행. 운영 writer는 전환 전까지 legacy. [계약](../../spec/blocker-write.md), worker `MOM-1021`·E2E `MOM-1022` gate |
+| H066 | Product JSON | `POST /tasks/:taskId/blockers` | `blocker.CreateForTask` | `BLK` | W | `implemented` (`MOM-1018`); target `POST /api/tasks/{taskId}/blockers`. member 인가·active 생성과 `blocker.created` 원자 발행. 운영 writer는 전환 전까지 legacy. [계약](../../spec/blocker-write.md), worker 운영 투영 확인 `MOM-1021` gate |
 | H067 | Product JSON | `POST /tasks/:taskId/memories/:memoryId` | `relation.LinkTaskMemory` | `CTX` | W | `implemented` (`MOM-0868`): target `POST /api/tasks/{taskId}/memories/{memoryId}`. 이미 연결되어 있으면 변경하지 않고 같은 응답을 반환한다. 두 대상이 서로 다른 워크스페이스에 속하면 400 `CONTEXT_CROSS_WORKSPACE_LINK_NOT_ALLOWED`로 응답한다. |
 | H068 | Product JSON | `DELETE /tasks/:taskId/memories/:memoryId` | `relation.UnlinkTaskMemory` | `CTX` | W | `implemented` (`MOM-0868`): target `DELETE /api/tasks/{taskId}/memories/{memoryId}`. 연결을 소프트 삭제한다. 해제할 연결이 없으면 404 `CONTEXT_LINK_NOT_FOUND`로 응답한다. 타깃 메모리가 존재하는지는 레거시와 동일하게 확인하지 않는다. |
 | H069 | Product JSON | `POST /tasks/:taskId/source-refs` | `relation.CreateTaskSourceRef` | `CTX` | W | `implemented` (`MOM-0868`): target `POST /api/tasks/{taskId}/source-refs`. source-ref 생성과 연결을 하나의 트랜잭션으로 처리한다. 레거시는 두 SQL 문을 트랜잭션 없이 실행한다. `content_hash`는 저장하지 않으며, 같은 주소를 두 번 첨부하면 레거시와 동일하게 행이 두 건 생성된다. |
@@ -384,15 +381,15 @@ Standard 모드**이며, 모두 `MOM-0848`에서 `traced`됐다.
 | H071 | Product JSON | `DELETE /tasks/:taskId/source-refs/:sourceRefId` | `relation.UnlinkTaskSourceRef` | `CTX` | W | `implemented` (`MOM-0868`): target `DELETE /api/tasks/{taskId}/source-refs/{sourceRefId}`. 연결만 소프트 삭제하고 source-ref 행은 삭제하지 않는다. H068과 같은 기준으로 해제 여부를 판정한다. |
 | H072 | Product JSON | `GET /tasks/:taskId/context` | `relation.TaskContext` | `CTX` | R | `implemented` (`MOM-0861`); memory·source-ref hydrate. 링크가 없을 때는 레거시 단건 응답의 `null` 대신 빈 배열로 정규화. hydrate는 대상 memory/source-ref의 workspace가 relation workspace와 같은지도 확인한다(레거시보다 방어적) |
 | H073 | Product JSON | `GET /decisions/:decisionId` | `decision.Get` | `DEC` | R | `traced`; **폐기 결정·실행 대기**(`MOM-0975`, 2026-09-26). 제품·E2E 소비자가 없고 전용 단건 조회 service/repository의 다른 소비자도 없다. 신규 서버로 이관하지 않는다. decision 데이터와 기존 검색 문서는 유지한다. 생성 API의 처분은 H054 행을 따른다 |
-| H074 | Product JSON | `PATCH /blockers/:blockerId/resolve` | `blocker.Resolve` | `BLK` | W | `implemented` (`MOM-1018`); target `PATCH /api/blockers/{blockerId}/resolve`. member 인가·반복 해결 시각 갱신과 `blocker.resolved` 원자 발행. 기존 milestone blocker 포함. [계약](../../spec/blocker-write.md), worker `MOM-1021`·E2E `MOM-1022` gate |
-| H075 | Product JSON | `DELETE /blockers/:blockerId` | `blocker.Delete` | `BLK` | W | `implemented` (`MOM-1018`); target `DELETE /api/blockers/{blockerId}`. admin/owner 인가·물리 삭제와 `blocker.deleted` 원자 발행. 검색 문서·source-ref 정리는 envelope ID로 worker가 수행. [계약](../../spec/blocker-write.md), worker `MOM-1021`·E2E `MOM-1022` gate |
+| H074 | Product JSON | `PATCH /blockers/:blockerId/resolve` | `blocker.Resolve` | `BLK` | W | `implemented` (`MOM-1018`); target `PATCH /api/blockers/{blockerId}/resolve`. member 인가·반복 해결 시각 갱신과 `blocker.resolved` 원자 발행. 기존 milestone blocker 포함. [계약](../../spec/blocker-write.md), worker 운영 투영 확인 `MOM-1021` gate |
+| H075 | Product JSON | `DELETE /blockers/:blockerId` | `blocker.Delete` | `BLK` | W | `implemented` (`MOM-1018`); target `DELETE /api/blockers/{blockerId}`. admin/owner 인가·물리 삭제와 `blocker.deleted` 원자 발행. 검색 문서·source-ref 정리는 envelope ID로 worker가 수행. [계약](../../spec/blocker-write.md), worker 운영 투영 확인 `MOM-1021` gate |
 | H076 | Product JSON | `GET /source-connections/:id` | `source.Get` | `SRC` | R | `traced`; **HTTP 경로 폐기 결정·실행 대기**(`MOM-0975`, 2026-09-26). 제품 호출처가 없고 관측한 운영 로그에서도 0건이다. 신규 서버로 이관하지 않는다. Disable·ConfigureFigma 등 다른 연결 관리 기능에서 쓰는 공용 `Repository.GetByID`는 유지한다 |
 | H077 | Product JSON | `PATCH /source-connections/:id` | `source.Update` | `SRC` | W | `traced`; **HTTP 경로 폐기 결정·실행 대기**(`MOM-0975`, 2026-09-26). 제품 호출처가 없고 관측한 운영 로그에서도 0건이다. 신규 서버로 이관하지 않는다. 이름 변경 HTTP 경로를 폐기한다. 다른 연결 관리 기능에서 쓰는 공용 `Repository.GetByID`는 유지한다 |
-| H078 | Product JSON | `POST /source-connections/:id/disable` | `source.Disable` | `SRC` | W | `implemented` (`MOM-1015`): target `POST /api/source-connections/{connectionId}/disable`. admin/owner 인가, 비활성화 저장과 Figma webhook 삭제 시도 구현 완료. worker 수집 중단·실제 provider 검증은 `MOM-0954`·`MOM-1022`, 종료는 `MOM-1023` |
-| H079 | Product JSON | `POST /source-connections/:id/resync` | `source.Resync` | `SRC` | W | `implemented` (`MOM-1014`): target `POST /api/source-connections/{connectionId}/resync`. 재동기화 요청 저장 구현 완료. 요청별 식별·소비 보완은 `MOM-1026`, worker E2E는 `MOM-1022`, 종료는 `MOM-1023`. 응답 성공은 수집 완료를 뜻하지 않는다 |
-| H080 | Product JSON | `POST /source-connections/:id/figma/configure` | `source.ConfigureFigma` | `SRC` | W | `implemented` (`MOM-1016`); target `POST /api/source-connections/{id}/figma/configure`. webhook 등록·재설정, PENDING → ACTIVE 전환과 worker용 metadata 저장을 포함한다. 실제 설정·provider 검증은 `MOM-0954`, E2E는 `MOM-1022`, 종료는 `MOM-1023` |
-| H081 | Product JSON | `GET /source-connections/:id/sync-states` | `source.ListSyncStates` | `SRC` | R | `traced`; **폐기 결정·실행 대기**(사용자 확정, 2026-10-08). 신규 REST/MCP로 이관하지 않는다. FE 메서드·proto 선언은 있으나 제품 소비자는 미발견이며 worker는 별도 backfill_runs를 사용한다. 기존 테이블·데이터·proto는 보존. E2E 범위 반영은 `MOM-1022`, 실제 종료는 `MOM-1023`. 위 H081 처분 절의 조사 한계를 따른다 |
-| H082 | provider callback | `GET /source-connections/oauth/callback` | `source.OAuthCallback` | `SRC` | W | `implemented`: target `GET /api/source-connections/oauth/callback`. 구현 완료(`MOM-0870`), 전환 전. provider가 호출하는 공개 경로이며, 요청자의 신원과 연결 대상은 서명된 state만으로 판정한다. 서명 비밀, 발급자, 대상, claim 이름을 레거시와 동일하게 유지해 전환 기간에도 한쪽 서버가 발급한 state를 다른 서버가 검증할 수 있도록 했다. 저장하는 토큰의 암호화 형식도 레거시 및 `momens-worker`와 동일하다. **신규 경로에는 레거시와 달리 `/api` 접두사가 있으므로, 이관 시점에 provider 관리 화면에 등록된 redirect URI도 함께 변경해야 한다**. 재연결은 레거시와 달리 Figma·Notion 연결의 기존 metadata를 보존하고 OAuth identity 값만 덮어쓴다. Notion 수집 대상 목록(`page_ids`·`root_page_ids`·`data_source_ids`)은 빈 목록도 재승인 후 유지된다(`MOM-1152`) |
+| H078 | Product JSON | `POST /source-connections/:id/disable` | `source.Disable` | `SRC` | W | `implemented` (`MOM-1015`): target `POST /api/source-connections/{connectionId}/disable`. admin/owner 인가, 비활성화 저장과 Figma webhook 삭제 시도 구현 완료. 비활성화 저장·권한 E2E를 추가했다(`MOM-1022`). 비활성 연결의 webhook·backfill이 worker에서 수집되지 않는지는 E2E로 검증하지 않았으며, 실제 provider 검증과 함께 `MOM-0954`에서 확인한다. 종료는 `MOM-1023` |
+| H079 | Product JSON | `POST /source-connections/:id/resync` | `source.Resync` | `SRC` | W | `implemented` (`MOM-1014`): target `POST /api/source-connections/{connectionId}/resync`. 재동기화 요청 저장 구현 완료. 요청별 식별·소비는 worker가 보완했고(`MOM-1026`) worker E2E를 추가했다(`MOM-1022`). 종료는 `MOM-1023`. 응답 성공은 수집 완료를 뜻하지 않는다 |
+| H080 | Product JSON | `POST /source-connections/:id/figma/configure` | `source.ConfigureFigma` | `SRC` | W | `implemented` (`MOM-1016`); target `POST /api/source-connections/{id}/figma/configure`. webhook 등록·재설정, PENDING → ACTIVE 전환과 worker용 metadata 저장을 포함한다. 입력 검증·권한 E2E를 추가했다(`MOM-1022`). 같은 파일을 여러 워크스페이스가 등록할 때 worker가 `webhook_id`가 아닌 첫 `file_keys` 일치 연결로 수집하는 문제는 `MOM-1170`이다. 실제 설정·provider 검증은 `MOM-0954`, 종료는 `MOM-1023` |
+| H081 | Product JSON | `GET /source-connections/:id/sync-states` | `source.ListSyncStates` | `SRC` | R | `traced`; **폐기 결정·실행 대기**(사용자 확정, 2026-10-08). 신규 REST/MCP로 이관하지 않는다. FE 메서드·proto 선언은 있으나 제품 소비자는 미발견이며 worker는 별도 backfill_runs를 사용한다. 기존 테이블·데이터·proto는 보존. 실제 종료는 `MOM-1023`. 위 H081 처분 절의 조사 한계를 따른다 |
+| H082 | provider callback | `GET /source-connections/oauth/callback` | `source.OAuthCallback` | `SRC` | W | `implemented`: target `GET /api/source-connections/oauth/callback`. 구현 완료(`MOM-0870`), 전환 전. provider가 호출하는 공개 경로이며, 요청자의 신원과 연결 대상은 서명된 state만으로 판정한다. 서명 비밀, 발급자, 대상, claim 이름을 레거시와 동일하게 유지해 전환 기간에도 한쪽 서버가 발급한 state를 다른 서버가 검증할 수 있도록 했다. 저장하는 토큰의 암호화 형식도 레거시 및 `momens-worker`와 동일하다. **신규 경로에는 레거시와 달리 `/api` 접두사가 있으므로, 이관 시점에 provider 관리 화면에 등록된 redirect URI도 함께 변경해야 한다**. 재연결은 레거시와 달리 provider와 관계없이 기존 metadata를 행 잠금 아래에서 보존하고 OAuth identity 값만 덮어쓴다. 비활성화된 연결을 다시 연결할 때도 같다. 빈 수집 대상 목록도 지정된 설정으로 유지된다(`MOM-1152`·`MOM-1153`) |
 | H083 | Product JSON | `GET /memory-candidates/:id` | `candidate.Get` | `MEM` | R | `traced`; **폐기 결정·실행 대기**(`MOM-0975`, 2026-09-26). 제품·E2E 소비자가 없고 전용 `GetCandidate` 조회의 다른 소비자도 없다. 신규 서버로 이관하지 않는다. 후보 목록·review 액션 및 해당 액션의 `GetCandidateForUpdate`는 유지한다 |
 | H084 | Product JSON | `POST /memory-candidates/:id/confirm` | `candidate.Confirm` | `MEM` | W | `implemented` (`MOM-0869`): target `POST /api/memory-candidates/{candidateId}/confirm`. confirmed memory·review action을 한 트랜잭션에 남기고 projection은 `memory.confirmed` outbox로 대신한다. 공통 consumer(`MOM-0898`)와 memory projector·prod E2E 검증(`MOM-0957`)이 cutover gate |
 | H085 | Product JSON | `POST /memory-candidates/:id/reject` | `candidate.Reject` | `MEM` | W | `implemented` (`MOM-0869`): target `POST /api/memory-candidates/{candidateId}/reject`. review action만 남기고 projection 없음 |
@@ -461,10 +458,15 @@ eval set·retrieval 주소·접근 권한과 선택적 Vertex ADC가 필요하�
 
 ## 남은 작업
 
-- worker 공통 소비는 MOM-0898, task·memory·decision·blocker projector는 각각
-  MOM-0956·0957·1020·1021이다. 서버 구현 완료와 prod 소비·E2E는 구별한다.
+- worker 공통 소비(MOM-0898)와 task·memory·decision·blocker projector(MOM-0956·0957·1020·1021)는
+  구현이 머지됐다(dev 확인 기록은 MOM-1156). 남은 일은 운영 활성화와 소비·투영 증거다. consumer는
+  기본 비활성(`WORKER_ENABLE_OUTBOX_CONSUMER=false`)이고, 활성화 전에 운영 규모·DML 권한(MOM-0898)과
+  기존 이벤트의 시작 범위(MOM-1020 등 projector별)를 확인한다.
+- 운영 증거는 검증 워크스페이스 승인(MOM-1162) 뒤 확보한다. 전환 전 준비는 retrieval readiness
+  MOM-1159, 운영 worker 배포·backfill lease 인계 MOM-1160, 신규·레거시 writer 차단 이미지와 배포
+  순서 MOM-1161이다.
 - Product API·OAuth/MCP UI·MCP 공동 전환과 writer 검증은 MOM-0967·0992,
-  source 운영 배선은 MOM-0954, 전체 E2E는 MOM-1022, legacy 종료는 MOM-1023이다.
+  source 운영 배선은 MOM-0954, legacy 종료는 MOM-1023이다.
 - MCP는 [ADR-0023](../../adr/0023-mcp-oauth-migration-boundary-and-cutover.md)에 따라 기존
   grant/client/token을 이전하지 않고 `/api/mcp`로 재연결한다. bridge 제거는 별도 조건을 확인한다.
 - 전환기 코드 제거의 관찰 기간은 MOM-0875가 MOM-0834 이후 정한다.

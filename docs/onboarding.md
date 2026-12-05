@@ -113,8 +113,7 @@ CRLF가 섞인 상태로 두면 워킹 트리를 검사하는 `spotlessCheck`가
 `momens-server`는 `momens-proto`의 생성 클래스를 사용하지 않아 서브모듈과 빌드 의존성을
 제거했습니다(MOM-1030). outbox payload는 JSON으로 직렬화하며, Firebase 등 외부 라이브러리가
 사용하는 protobuf/gRPC 전이 의존성은 유지합니다. 서버 빌드에는 JDK 21만 필요하고, CI checkout은
-기본 `GITHUB_TOKEN`을 사용합니다. 레거시 비교 스크립트가 별도 `momens-api` checkout에 준비하는
-proto 서브모듈은 레거시 빌드에 필요하므로 유지합니다.
+기본 `GITHUB_TOKEN`을 사용합니다.
 
 `.env` 키 설명과 프로필 구성은 [로컬 개발](local-development.md)을 참고하세요.
 
@@ -230,7 +229,6 @@ git push -u origin MOM-0680-feat/create-category
 | 작업 착수 | `start-work` | Momens 작업 중복 조회·생성, `in_progress` 전환, 작업 브랜치 생성 |
 | PR 전 | `diff-review` | Momens 작업 범위와 diff 정합성, 컨벤션, 테스트, 문서, 민감정보, API 계약 점검 |
 | PR 머지 후 | `finish-work` | 실제 머지 검증, Momens 작업 `done` 전환, 머지 정보 댓글 기록 |
-| 레거시 이관 전 | `migrate-slice` | Go API에서 Spring으로 옮길 최소 수직 슬라이스 계획 |
 
 ---
 

@@ -2,6 +2,7 @@ package works.momens.server.mobile.bootstrap;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -9,6 +10,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -34,6 +36,7 @@ class MobileBootstrapIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
+  @DisplayName("소속 워크스페이스의 삭제되지 않은 프로젝트를 최신순으로 반환하고 최신 프로젝트를 기본값으로 정한다")
   void returnsEntryContextWithNewestProjectAsDefault() throws Exception {
     UserProfile user = userService.findOrCreate("bootstrap-it@momens.works", "김민지", null);
     UUID ownedWorkspace = insertWorkspace("bootstrap-owned");
@@ -71,6 +74,7 @@ class MobileBootstrapIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("프로젝트가 없는 사용자는 default_project_id를 null로, projects를 빈 목록으로 반환한다")
   void returnsNullDefaultAndEmptyProjectsForUserWithoutProjects() throws Exception {
     UserProfile user = userService.findOrCreate("bootstrap-empty@momens.works", "혼자", null);
     String token = accessTokens.issueAccessToken(user.id());
@@ -87,6 +91,42 @@ class MobileBootstrapIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("온보딩 완료를 요청하면 onboarding_completed가 true로 바뀌고 반복 요청도 204로 응답한다")
+  void reportsOnboardingCompletedAfterCompletionRequest() throws Exception {
+    UserProfile user =
+        userService.findOrCreate("bootstrap-onboarding@momens.works", "onboarding", null);
+    String token = accessTokens.issueAccessToken(user.id());
+
+    mockMvc
+        .perform(
+            get("/api/mobile/bootstrap")
+                .header("Authorization", "Bearer " + token)
+                .header("API-Version", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.onboarding_completed").value(false));
+    mockMvc
+        .perform(
+            put("/api/mobile/me/onboarding-completion")
+                .header("Authorization", "Bearer " + token)
+                .header("API-Version", "1"))
+        .andExpect(status().isNoContent());
+    mockMvc
+        .perform(
+            put("/api/mobile/me/onboarding-completion")
+                .header("Authorization", "Bearer " + token)
+                .header("API-Version", "1"))
+        .andExpect(status().isNoContent());
+    mockMvc
+        .perform(
+            get("/api/mobile/bootstrap")
+                .header("Authorization", "Bearer " + token)
+                .header("API-Version", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.onboarding_completed").value(true));
+  }
+
+  @Test
+  @DisplayName("토큰이 없으면 401 AUTH_UNAUTHORIZED로 응답한다")
   void returnsStandardUnauthorizedWithoutToken() throws Exception {
     mockMvc
         .perform(get("/api/mobile/bootstrap").header("API-Version", "1"))

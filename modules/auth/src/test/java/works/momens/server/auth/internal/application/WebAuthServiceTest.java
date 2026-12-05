@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.internal.google.GoogleOAuthClient;
@@ -28,6 +29,7 @@ class WebAuthServiceTest {
       new WebAuthService(googleOAuthClient, userService, jwtTokenService);
 
   @Test
+  @DisplayName("handshake가 유효하면 Google 사용자로 web 토큰을 발급한다")
   void completeLoginValidatesHandshakeThenIssuesWebTokens() {
     UUID userId = UUID.randomUUID();
     UserProfile profile =
@@ -49,32 +51,38 @@ class WebAuthServiceTest {
   }
 
   @Test
+  @DisplayName("state와 state cookie가 다르면 AUTH_OAUTH_STATE_INVALID로 거부하고 외부 호출을 하지 않는다")
   void completeLoginRejectsWhenStateMismatch() {
     assertHandshakeRejected("auth-code", "state-a", "state-b", "verifier");
   }
 
   @Test
+  @DisplayName("state가 없으면 AUTH_OAUTH_STATE_INVALID로 거부하고 외부 호출을 하지 않는다")
   void completeLoginRejectsWhenStateMissing() {
     assertHandshakeRejected("auth-code", null, "state-xyz", "verifier");
   }
 
   @Test
+  @DisplayName("state cookie가 없으면 AUTH_OAUTH_STATE_INVALID로 거부하고 외부 호출을 하지 않는다")
   void completeLoginRejectsWhenStateCookieMissing() {
     assertHandshakeRejected("auth-code", "state-xyz", null, "verifier");
   }
 
   @Test
+  @DisplayName("code가 없으면 AUTH_OAUTH_STATE_INVALID로 거부하고 외부 호출을 하지 않는다")
   void completeLoginRejectsWhenCodeMissing() {
     assertHandshakeRejected(null, "state-xyz", "state-xyz", "verifier");
   }
 
   @Test
+  @DisplayName("code verifier가 없으면 AUTH_OAUTH_STATE_INVALID로 거부하고 외부 호출을 하지 않는다")
   void completeLoginRejectsWhenCodeVerifierMissing() {
     assertHandshakeRejected("auth-code", "state-xyz", "state-xyz", null);
   }
 
   @Test
-  void completeLoginRejectsWhenInputsBlank() {
+  @DisplayName("code가 공백이면 AUTH_OAUTH_STATE_INVALID로 거부하고 외부 호출을 하지 않는다")
+  void completeLoginRejectsBlankCode() {
     assertHandshakeRejected("  ", "state-xyz", "state-xyz", "verifier");
   }
 

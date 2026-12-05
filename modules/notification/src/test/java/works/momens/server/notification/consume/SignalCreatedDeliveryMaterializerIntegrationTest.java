@@ -90,7 +90,7 @@ class SignalCreatedDeliveryMaterializerIntegrationTest extends AbstractPostgresI
   }
 
   @Test
-  @DisplayName("같은 event replay는 같은 수신자로 다시 위임한다(중복 방지는 dispatch 소유)")
+  @DisplayName("같은 event replay는 중복 방지를 dispatch에 맡기고 같은 수신자로 다시 위임한다")
   void replayDelegatesSameRecipientsAgain() {
     stubSignalCreatedEvent();
     when(pushInstallationDirectory.findActiveAndroid(List.of(MEMBER_A, MEMBER_B)))
@@ -164,7 +164,8 @@ class SignalCreatedDeliveryMaterializerIntegrationTest extends AbstractPostgresI
                     "decision",
                     "결제 정책 결정 3일째 보류",
                     "설명",
-                    "전체 영향")));
+                    "전체 영향",
+                    Instant.EPOCH)));
     when(workspaceMembershipReader.listMemberUserIds(WORKSPACE_ID))
         .thenReturn(List.of(MEMBER_A, MEMBER_B));
   }

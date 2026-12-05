@@ -1,12 +1,14 @@
 # API 응답과 에러 코드
 
 이 문서는 `momens-server`의 HTTP JSON API 응답 규격을 정의합니다.
-`momens-retrieval`의 gRPC 계약, `momens-worker`의 내부 처리 결과, 외부 webhook payload는
+`momens-retrieval`의 gRPC 계약, `momens-worker`의 내부 처리 결과, 외부 webhook payload,
+해당 표준의 형식을 따르는 [외부 표준 protocol endpoint](api-versioning.md#외부-표준-protocol-예외)는
 이 문서의 범위가 아닙니다.
 
 ## 원칙
 
-- 기존 `momens-api`에서 이관하는 엔드포인트는 **HTTP status와 JSON body shape를 우선 보존**합니다.
+- 기존 엔드포인트의 **성공 응답 HTTP status와 JSON body shape는 클라이언트가 의존하는 계약**이므로
+  유지합니다. 실패 응답은 Legacy compatible 대상을 제외하고 Standard 모드를 사용합니다.
 - 성공 응답에는 전역 wrapper(`success`, `data`)를 두지 않습니다.
 - Standard 모드에서 클라이언트는 HTTP status와 안정적인 error `code`로 분기합니다.
   `message` 문자열을 파싱하지 않습니다.
@@ -15,15 +17,18 @@
 
 ## 응답 모드
 
-마이그레이션 기간에는 두 가지 응답 모드가 공존할 수 있습니다.
+실패 응답의 형식은 두 가지입니다.
 
 | 모드 | 사용 대상 | 실패 body |
 | --- | --- | --- |
-| Legacy compatible | 기존 Go API를 그대로 이관하는 엔드포인트 | `{ "error": "..." }` |
-| Standard | 신규 엔드포인트 또는 계약 변경이 합의된 개편 엔드포인트 | `{ "error": { "code": "...", "message": "...", "details": { ... } } }` |
+| Standard | Legacy compatible 대상을 제외한 모든 엔드포인트 | `{ "error": { "code": "...", "message": "...", "details": { ... } } }` |
+| Legacy compatible | MCP 접근 동의 API(`/api/oauth/interactions`)와 MCP 연결 관리 API(`/api/workspaces/{workspaceId}/mcp-grants`)의 일부 오류 | `{ "error": "..." }` |
 
-엔드포인트를 구현할 때는 어떤 모드인지 먼저 정하고, OpenAPI 예시에 명시합니다.
-기존 엔드포인트의 모드를 Standard로 바꿀 때는 프론트엔드와 별도 합의가 필요합니다.
+Legacy compatible 대상에서도 미인증·무효 토큰과 내부 장애는 Standard 형식입니다. 오류별 형식은 OpenAPI의
+해당 operation에서 확인합니다.
+
+새 엔드포인트는 Standard 모드를 사용합니다. 기존 엔드포인트의 모드를 Standard로 바꿀 때는 프론트엔드와
+별도 합의가 필요합니다.
 
 ## 성공 응답
 
@@ -31,7 +36,7 @@
 
 ### 단일 리소스
 
-레거시가 리소스를 직접 반환했다면 직접 반환합니다.
+단일 리소스는 직접 반환하거나 이름 있는 wrapper로 감쌉니다.
 
 ```json
 {
@@ -40,7 +45,7 @@
 }
 ```
 
-레거시가 이름 있는 wrapper를 사용했다면 같은 shape를 유지합니다.
+wrapper로 감싼 예입니다.
 
 ```json
 {
@@ -63,7 +68,7 @@
 
 ### 명령 성공
 
-반환할 리소스가 없는 성공 응답은 기존 Go API와 맞춰 `{ "message": "..." }`를 사용합니다.
+반환할 리소스가 없는 성공 응답은 `{ "message": "..." }`를 사용합니다.
 
 ```json
 {
@@ -71,8 +76,7 @@
 }
 ```
 
-새 엔드포인트에서 body가 정말 필요 없는 경우에만 `204 No Content`를 고려합니다. 기존 엔드포인트를
-이관할 때는 레거시 응답을 우선합니다.
+새 엔드포인트에서 body가 정말 필요 없는 경우에만 `204 No Content`를 고려합니다.
 
 ## 표준 에러 응답
 
@@ -100,11 +104,11 @@ Standard 모드의 에러 응답은 아래 형태를 사용합니다.
 
 ## Legacy compatible 에러 응답
 
-기존 Go API를 그대로 이관하는 엔드포인트는 아래 형태를 유지합니다.
+Legacy compatible 대상은 아래 형태를 사용합니다.
 
 ```json
 {
-  "error": "unauthorized"
+  "error": "forbidden"
 }
 ```
 
@@ -141,8 +145,6 @@ Standard 모드의 에러 응답은 아래 형태를 사용합니다.
 `GET /api/auth/google/login`·`GET /api/auth/google/callback`은 브라우저 리다이렉트(302)로 동작하므로
 JSON 에러 본문을 쓰지 않습니다. 실패 시 `?error=`에 실패 사유를 포함해 리다이렉트하며, 민감정보는 포함하지 않습니다. `?error=` 값 목록은 OpenAPI 스냅샷의 `completeGoogleLogin` 설명에서 확인합니다.
 
-성공 시 access/refresh를 HttpOnly 쿠키로 설정하고 `success-uri`로 리다이렉트합니다.
-
 ## 웹 쿠키 세션 갱신·로그아웃 계약
 
 웹은 access 만료 시 refresh 쿠키로 회전 재발급하고 로그아웃 시 세션 쿠키를 정리합니다. 두 경로 모두
@@ -150,11 +152,7 @@ JSON 에러 본문을 쓰지 않습니다. 실패 시 `?error=`에 실패 사유
 충족합니다(별도 토큰 없음). 토큰이 HttpOnly 쿠키에 있어 본문은 없습니다.
 
 갱신·로그아웃의 경로, 성공 status, 오류는 [OpenAPI 스냅샷](openapi.json)의
-`webRefreshSession`·`webLogout`에서 확인합니다. 로그아웃은 쿠키 유무·상태와 무관하게
-멱등하며 access·refresh·legacy session 쿠키를 모두 정리합니다.
-
-모바일 JSON 계약(`POST /api/auth/refresh`·`/api/auth/logout`, body의 `refresh_token`)은 그대로
-유지됩니다.
+`webRefreshSession`·`webLogout`에서 확인합니다.
 
 ## Validation details
 
@@ -192,7 +190,7 @@ Bean Validation과 `FieldValidationException`을 통한 필드 단위 검증 실
 `web`의 `WorkspaceAccessChecker`가 워크스페이스 권한 부족으로 `AUTH_FORBIDDEN`을 반환할 때는
 `details.required_role`에 요청을 처리하는 데 필요한 최소 권한을 포함합니다. 모든 403 응답에 이 필드가 있는 것은 아닙니다.
 
-현재 memory 쓰기의 도메인 인가 거부는 `details`를 포함하지 않고, Signal action의 멤버십 거부는
+memory 쓰기의 도메인 인가 거부는 `details`를 포함하지 않고, Signal action의 멤버십 거부는
 `details.signal_id`만 포함합니다. 이 경로들의 인가 위치와 응답 형식 통일은 별도 구현 작업이며,
 클라이언트는 `AUTH_FORBIDDEN` 코드만으로 `required_role`의 존재를 가정하면 안 됩니다.
 
@@ -225,15 +223,12 @@ Bean Validation과 `FieldValidationException`을 통한 필드 단위 검증 실
 - `409 Conflict`: 이미 존재함, 상태 전이 불가, 만료/이미 처리됨 등 충돌.
 - `500 Internal Server Error`: 서버 내부 오류.
 - `502 Bad Gateway`: 외부 API 또는 downstream 서비스 호출 실패.
-- `503 Service Unavailable`: 운영 설정으로 일시 중단한 쓰기. 설정이 바뀌기 전에는 재시도해도 같은 응답입니다.
 
 403은 요청자의 권한이 부족한 경우에 사용합니다. 요청에서 지정한 대상 리소스를 찾을 수 없으면 404를, 다른 리소스의 속성으로 전달한 참조 값이 유효하지 않으면 400을 사용합니다.
 
 ## 구현 시 체크리스트
 
-- 기존 Go API 이관인지, 신규/개편 API인지 먼저 결정합니다.
-- 기존 Go API 이관이면 status와 body shape를 기존과 맞춥니다.
-- 신규/개편 API이면 Standard 에러 응답을 사용합니다.
+- 실패 응답은 Standard 에러 응답을 사용합니다.
 - JSON 에러 응답으로 반환하는 새 에러 코드를 추가하면 해당 엔드포인트의 `@ApiException`에 선언하고, `./gradlew updateOpenApiSnapshot`으로 OpenAPI 스냅샷을 갱신합니다.
 - OpenAPI에 성공 예시와 주요 에러 예시를 함께 추가합니다.
 
@@ -259,9 +254,3 @@ HTTP JSON 버전은 정수 또는 `null`이어야 하며 소수·문자열은 �
 outbox 발행을 함께 롤백합니다. 서버는 자동 재시도하지 않습니다. 클라이언트는 최신 내용을
 조회하고 사용자가 변경 사항을 확인한 뒤 새 버전으로 요청해야 합니다. 삭제와 수정이 겹치면
 충돌로 실패할 수 있으며, 처음 조회할 때 이미 삭제된 항목은 기존 not-found 응답을 유지합니다.
-
-이 보장은 신규 서버 writer에 적용됩니다. 레거시 SQL이 태스크·마일스톤 내용을 바꾸면 DB
-트리거가 버전을 올리므로, 그 전에 조회한 버전으로 보낸 신규 서버 요청은 충돌로 실패합니다.
-레거시는 버전을 검사하지 않아 자신의 덮어쓰기를 막지 못하므로
-[컷오버의 legacy writer 차단·drain](../design/legacy-product-api-migration/cutover.md#1-전환-단위)
-조건을 유지합니다. AI 초안은 기존 baseline 검사와 행 잠금을 유지하면서 버전을 갱신합니다.

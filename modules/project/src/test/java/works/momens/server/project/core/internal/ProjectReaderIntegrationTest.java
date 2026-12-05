@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -32,6 +33,7 @@ class ProjectReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private TestEntityManager entityManager;
 
   @Test
+  @DisplayName("주어진 워크스페이스들의 삭제되지 않은 프로젝트만 최신순으로 반환한다")
   void listByWorkspaceIdsReturnsLiveProjectsOfGivenWorkspacesNewestFirst() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "reader-owner@momens.works");
     UUID firstWorkspace = ProjectSeedSql.insertWorkspace(entityManager, "reader-first");
@@ -51,11 +53,13 @@ class ProjectReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("workspace id 목록이 비면 빈 목록을 반환한다")
   void listByWorkspaceIdsIsEmptyForEmptyWorkspaceIds() {
     assertThat(projectReader.listByWorkspaceIds(List.of())).isEmpty();
   }
 
   @Test
+  @DisplayName("삭제되지 않은 프로젝트만 workspace id를 반환하고 삭제되거나 없는 프로젝트는 빈 값을 반환한다")
   void workspaceIdOfResolvesLiveProjectOnly() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "resolve-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "resolve");
@@ -69,6 +73,7 @@ class ProjectReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("스냅숏 조회는 모바일 조회에 쓰는 필드를 매핑해 반환한다")
   void findSnapshotMapsMobileReadFields() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "snapshot-owner@momens.works");
     UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "snapshot");

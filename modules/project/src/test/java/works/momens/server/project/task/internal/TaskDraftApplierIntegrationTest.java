@@ -81,7 +81,14 @@ class TaskDraftApplierIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID taskId = newTask();
     reload(taskId)
         .update(
-            "초기 제목", Set.of(TaskRole.PM), TaskPriority.HIGH, TaskStatus.TODO, "초기 목적", null, null);
+            "초기 제목",
+            Set.of(TaskRole.PM),
+            TaskPriority.HIGH,
+            TaskStatus.TODO,
+            "초기 목적",
+            Set.of(),
+            null,
+            null);
     entityManager.flush();
 
     TaskDraftApplyResult result =
@@ -148,11 +155,20 @@ class TaskDraftApplierIntegrationTest extends AbstractPostgresIntegrationTest {
                     TaskStatus.TODO,
                     Set.of(TaskRole.PM),
                     TaskPriority.MEDIUM,
-                    null),
-                null));
+                    null,
+                    ownerId),
+                null,
+                Set.of()));
     // description은 builder에 없어 수정 경로로 채운다. 반영이 건드리지 않는 필드를 확인하려면 값이 있어야 한다.
     task.update(
-        "초기 제목", Set.of(TaskRole.PM), TaskPriority.MEDIUM, TaskStatus.TODO, "초기 목적", null, null);
+        "초기 제목",
+        Set.of(TaskRole.PM),
+        TaskPriority.MEDIUM,
+        TaskStatus.TODO,
+        "초기 목적",
+        Set.of(),
+        null,
+        null);
     entityManager.flush();
     return task.getId();
   }

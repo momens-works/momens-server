@@ -6,12 +6,14 @@ import com.google.genai.types.HttpOptions;
 import com.google.genai.types.Schema;
 import java.time.Duration;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.minsu.llm.LlmResponseField;
 
 class DefaultGoogleClientFactoryTest {
 
   @Test
+  @DisplayName("HTTP 옵션은 v1 API와 8초 timeout, 총 1회 시도를 쓴다")
   void usesStableV1WithEightSecondTimeoutAndOneTotalAttempt() {
     HttpOptions options = DefaultGoogleClientFactory.httpOptions(Duration.ofSeconds(8));
 
@@ -22,6 +24,7 @@ class DefaultGoogleClientFactoryTest {
   }
 
   @Test
+  @DisplayName("응답 schema는 필수 필드와 enum만 두고 지원하지 않는 maxLength는 넣지 않는다")
   void structuredOutputSchemaHasRequiredClosedFieldsWithoutUnsupportedMaxLength() {
     Schema schema =
         DefaultGoogleSdkClient.responseSchema(

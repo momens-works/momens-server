@@ -214,7 +214,7 @@ class McpReadToolService {
           UserProfile profile = profiles.get(member.userId());
           return (profile == null
                   ? member.userId().toString()
-                  : profile.name() + " <" + profile.email() + ">")
+                  : profile.name() + " <" + profile.email() + "> (" + member.userId() + ")")
               + " ["
               + member.role()
               + "]";
@@ -327,9 +327,12 @@ class McpReadToolService {
       return id.get();
     }
     // 사용자 정보는 user 공개 계약으로만 읽습니다. 후보는 종류별 두 개만 유지합니다.
+    // 이메일·이름은 Java 문자열 비교로 판정합니다. 이메일이 일치하는 멤버가 없으면 멤버를 100명씩
+    // 끝까지 순회하므로 총 조회량은 멤버 수에 비례합니다.
     List<UserProfile> candidates = new ArrayList<>();
     Instant after = null;
     UUID afterId = null;
+    int email = 0;
     int exact = 0;
     int partial = 0;
     while (true) {
@@ -341,9 +344,10 @@ class McpReadToolService {
       for (UserProfile profile :
           users.getProfiles(batch.stream().map(WorkspaceMembershipDetail::userId).toList())) {
         if (profile.email().strip().equalsIgnoreCase(reference)) {
-          return profile.id();
-        }
-        if (profile.name().strip().equalsIgnoreCase(reference)) {
+          if (email++ < 2) {
+            candidates.add(profile);
+          }
+        } else if (profile.name().strip().equalsIgnoreCase(reference)) {
           if (exact++ < 2) {
             candidates.add(profile);
           }

@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -18,12 +17,14 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
+import works.momens.server.minsu.SignalDigestReader;
 import works.momens.server.mobile.MobileClock;
 import works.momens.server.project.core.ProjectErrorCode;
 import works.momens.server.project.core.ProjectReader;
@@ -31,7 +32,6 @@ import works.momens.server.project.core.ProjectSnapshot;
 import works.momens.server.project.task.BoardTask;
 import works.momens.server.project.task.TaskProgressReader;
 import works.momens.server.project.task.TaskReader;
-import works.momens.server.signal.SignalDigestReader;
 import works.momens.server.signal.SignalListService;
 import works.momens.server.signal.SignalSummary;
 import works.momens.server.signal.SignalSummaryPage;
@@ -61,8 +61,8 @@ class ProjectBriefServiceTest {
   // 고정 시각 2026-07-10T05:00Z는 KST로 2026-07-10 14:00이다. 그날(KST)의 UTC 범위는 아래와 같다.
   private static final Clock FIXED_CLOCK =
       Clock.fixed(Instant.parse("2026-07-10T05:00:00Z"), ZoneOffset.UTC);
-  private static final Instant TODAY_FROM = Instant.parse("2026-07-09T15:00:00Z");
-  private static final Instant TODAY_TO = Instant.parse("2026-07-10T15:00:00Z");
+  private static final Instant TODAY_FROM = Instant.parse("2026-07-09T21:00:00Z");
+  private static final Instant TODAY_TO = Instant.parse("2026-07-10T21:00:00Z");
   // FIXED_CLOCK 기준 오늘(KST). 커서에 실리는 기준일 앵커다.
   private static final LocalDate TODAY = LocalDate.of(2026, 7, 10);
 
@@ -80,6 +80,7 @@ class ProjectBriefServiceTest {
   }
 
   @Test
+  @DisplayName("프로젝트가 없으면 브리프 조회는 PROJECT_NOT_FOUND를 던진다")
   void getBriefThrowsProjectNotFoundWhenProjectMissing() {
     when(projectReader.findSnapshot(PROJECT_ID)).thenReturn(Optional.empty());
 
@@ -90,6 +91,7 @@ class ProjectBriefServiceTest {
   }
 
   @Test
+  @DisplayName("호출자가 워크스페이스 멤버가 아니면 브리프 조회는 AUTH_FORBIDDEN을 던진다")
   void getBriefThrowsForbiddenWhenCallerIsNotWorkspaceMember() {
     when(projectReader.findSnapshot(PROJECT_ID)).thenReturn(Optional.of(snapshot()));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID)).thenReturn(Optional.empty());
@@ -101,6 +103,7 @@ class ProjectBriefServiceTest {
   }
 
   @Test
+  @DisplayName("브리프는 project와 진행률, 필터 칩, 당일 signal, 커서, 우선순위를 조합한다")
   void getBriefCombinesSnapshotFiltersItemsAndPriorities() {
     ProjectSnapshot snapshot = snapshot();
     UUID signalId = UUID.randomUUID();
@@ -150,9 +153,12 @@ class ProjectBriefServiceTest {
   }
 
   @Test
+  @DisplayName("브리프는 signal과 같은 하루 범위로 signal 요약 문단을 조회한다")
   void getBriefReadsDigestWithTheSameDayRangeAsSignals() {
     stubBriefBase();
-    when(signalDigestReader.findByCreatedRange(PROJECT_ID, CALLER_ID, TODAY_FROM, TODAY_TO))
+    when(signalListService.countByCreatedRange(PROJECT_ID, CALLER_ID, TODAY_FROM, TODAY_TO))
+        .thenReturn(Map.of("risk", 1L));
+    when(signalDigestReader.findByCoveredRange(WORKSPACE_ID, PROJECT_ID, TODAY_FROM, TODAY_TO))
         .thenReturn(Optional.of("오늘은 회원가입 권한 요청 이탈이 주요 신호로 올라왔습니다."));
 
     MobileBrief brief = projectBriefService.getBrief(PROJECT_ID, CALLER_ID);
@@ -160,13 +166,15 @@ class ProjectBriefServiceTest {
     assertThat(brief.signalDigest()).isEqualTo("오늘은 회원가입 권한 요청 이탈이 주요 신호로 올라왔습니다.");
     // 문단을 시그널과 같은 범위(TODAY_FROM, TODAY_TO)로 조회해야 어제 문단이 오늘 목록 위에 붙지 않는다.
     // 위 stub이 그 범위로 걸려 있어, 다른 범위로 조회하면 문단이 null이 되어 이 단언이 깨진다.
-    verify(signalDigestReader).findByCreatedRange(PROJECT_ID, CALLER_ID, TODAY_FROM, TODAY_TO);
   }
 
   @Test
+  @DisplayName("민수가 요약 문단을 만들지 않았으면 브리프의 signal 요약 문단은 null이다")
   void getBriefReturnsNullDigestWhenMinsuHasNotProducedOne() {
     stubBriefBase();
-    when(signalDigestReader.findByCreatedRange(PROJECT_ID, CALLER_ID, TODAY_FROM, TODAY_TO))
+    when(signalListService.countByCreatedRange(PROJECT_ID, CALLER_ID, TODAY_FROM, TODAY_TO))
+        .thenReturn(Map.of("risk", 1L));
+    when(signalDigestReader.findByCoveredRange(WORKSPACE_ID, PROJECT_ID, TODAY_FROM, TODAY_TO))
         .thenReturn(Optional.empty());
 
     MobileBrief brief = projectBriefService.getBrief(PROJECT_ID, CALLER_ID);
@@ -175,6 +183,20 @@ class ProjectBriefServiceTest {
   }
 
   @Test
+  @DisplayName("당일 시그널이 없으면 기존에 생성된 요약 문단이 있더라도 브리프의 시그널 요약 문단은 null로 반환한다")
+  void getBriefReturnsNullDigestWhenNoSignalsToday() {
+    stubBriefBase();
+    lenient()
+        .when(signalDigestReader.findByCoveredRange(WORKSPACE_ID, PROJECT_ID, TODAY_FROM, TODAY_TO))
+        .thenReturn(Optional.of("오늘은 회원가입 권한 요청 이탈이 주요 신호로 올라왔습니다."));
+
+    MobileBrief brief = projectBriefService.getBrief(PROJECT_ID, CALLER_ID);
+
+    assertThat(brief.signalDigest()).isNull();
+  }
+
+  @Test
+  @DisplayName("당일 signal이 없는 type은 필터 칩에서 뺀다")
   void getBriefOmitsChipsForTypesWithNoSignalsToday() {
     stubBriefBase();
     // 당일 목록에 decision만 있으면 칩은 All과 Decision 둘뿐이다(개수 0인 type은 칩이 없다).
@@ -190,6 +212,7 @@ class ProjectBriefServiceTest {
   }
 
   @Test
+  @DisplayName("우선순위는 priority 다음 오래된 생성순으로 정렬하고 상위 4개만 반환한다")
   void getBriefRanksPrioritiesByPriorityThenOldestCreationAndLimitsToFour() {
     stubBriefBase();
     UUID urgentOld = UUID.randomUUID();
@@ -219,6 +242,7 @@ class ProjectBriefServiceTest {
   }
 
   @Test
+  @DisplayName("urgent task는 생성 시각과 관계없이 high보다 앞에 둔다")
   void getBriefRanksUrgentAboveHigh() {
     stubBriefBase();
     UUID highOld = UUID.randomUUID();
@@ -240,6 +264,7 @@ class ProjectBriefServiceTest {
   }
 
   @Test
+  @DisplayName("type 필터면 그 type 하나와 커서 안쪽의 signal 커서로 조회한다")
   void getSignalSummaryPagePassesSingleTypeForTypeFilter() {
     UUID signalId = UUID.randomUUID();
     when(signalListService.listByCreatedRange(
@@ -265,11 +290,12 @@ class ProjectBriefServiceTest {
   }
 
   @Test
+  @DisplayName("signal 요약 페이지는 요청 시각이 아닌 커서의 기준일로 하루 범위를 잡는다")
   void getSignalSummaryPageUsesCursorAnchorRatherThanRequestTime() {
     // 커서에 실린 기준일(어제)로 창을 잡고 요청 시각의 오늘(FIXED_CLOCK)로 밀리지 않는다.
     LocalDate yesterday = LocalDate.of(2026, 7, 9);
-    Instant yesterdayFrom = Instant.parse("2026-07-08T15:00:00Z");
-    Instant yesterdayTo = Instant.parse("2026-07-09T15:00:00Z");
+    Instant yesterdayFrom = Instant.parse("2026-07-08T21:00:00Z");
+    Instant yesterdayTo = Instant.parse("2026-07-09T21:00:00Z");
     when(signalListService.listByCreatedRange(
             eq(PROJECT_ID),
             eq(CALLER_ID),
@@ -288,6 +314,7 @@ class ProjectBriefServiceTest {
   }
 
   @Test
+  @DisplayName("filter가 all이거나 비어 있으면 type 조건 없이 조회한다")
   void getSignalSummaryPagePassesNullTypesForAllFilter() {
     // filter=all이나 빈 값이면 type을 가리지 않으므로 null을 넘긴다.
     when(signalListService.listByCreatedRange(
@@ -307,6 +334,7 @@ class ProjectBriefServiceTest {
   }
 
   @Test
+  @DisplayName("limit이 0이면 기본값 20으로 조회한다")
   void getSignalSummaryPageTreatsZeroLimitAsDefault() {
     // AIP-158과 명세대로 0은 에러가 아니라 더보기 기본값 20으로 조회한다.
     when(signalListService.listByCreatedRange(
@@ -326,6 +354,7 @@ class ProjectBriefServiceTest {
   }
 
   @Test
+  @DisplayName("limit이 음수면 COMMON_VALIDATION_FAILED를 던진다")
   void getSignalSummaryPageThrowsValidationFailedForNegativeLimit() {
     assertThatThrownBy(
             () -> projectBriefService.getSignalSummaryPage(PROJECT_ID, CALLER_ID, "all", null, -1))

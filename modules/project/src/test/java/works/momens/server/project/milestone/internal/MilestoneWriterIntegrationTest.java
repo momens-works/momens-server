@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -15,8 +16,6 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import works.momens.server.common.api.BusinessException;
-import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
@@ -39,6 +38,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   @MockitoBean private WorkspaceMembershipReader workspaceMembershipReader;
 
   @Test
+  @DisplayName("MCP 수정 필드를 반영하고 기존 소유자는 유지한다")
   void updatesMcpFieldsAndKeepsExistingOwners() {
     Fixture fixture = newFixture("writer-update");
     Milestone milestone = saveMilestone(fixture.projectId(), "기존 마일스톤");
@@ -74,6 +74,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("알 수 없는 health_status나 100을 넘는 progress는 거부한다")
   void rejectsInvalidHealthStatusAndProgress() {
     Fixture fixture = newFixture("writer-validation");
     Milestone milestone = saveMilestone(fixture.projectId(), "마일스톤");
@@ -114,6 +115,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("알 수 없는 status는 거부한다")
   void rejectsInvalidStatus() {
     Fixture fixture = newFixture("writer-status-validation");
     Milestone milestone = saveMilestone(fixture.projectId(), "마일스톤");
@@ -137,6 +139,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @ParameterizedTest
+  @DisplayName("null이나 빈 문자열로 명시한 선택 필드는 비우고 progress 0을 허용한다")
   @NullAndEmptySource
   void clearsExplicitOptionalFieldsAndAcceptsZeroProgress(String clearedText) {
     Milestone milestone = savePopulatedMilestone("writer-clear");
@@ -172,6 +175,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("필드를 생략하거나 같은 값으로 수정하면 updated_at을 바꾸지 않는다")
   void omittedFieldsAndIdenticalValuesKeepUpdatedAt() {
     Milestone milestone = savePopulatedMilestone("writer-noop");
     Instant updatedAtBefore = milestone.getUpdatedAt();
@@ -214,6 +218,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("한 필드만 비우면 다른 선택 필드는 유지한다")
   void clearingOneFieldPreservesOtherOptionalFields() {
     Milestone milestone = savePopulatedMilestone("writer-partial");
     MilestoneDetail detail =
@@ -251,54 +256,7 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  void rejectsClientVersionFromBeforeLegacyUpdate() {
-    Fixture fixture = newFixture("writer-legacy-update");
-    Milestone milestone = saveMilestone(fixture.projectId(), "마일스톤");
-    long originalVersion = milestone.getVersion();
-
-    legacyUpdate(
-        "UPDATE milestones SET name = 'Legacy edit', updated_at = NOW() WHERE id = ?1",
-        milestone.getId());
-    assertThat(storedVersion(milestone.getId())).isEqualTo(originalVersion + 1);
-
-    assertThatThrownBy(() ->
-            milestoneWriter.update(
-                new UpdateMilestoneCommand(
-                    milestone.getId(),
-                    "Stale edit",
-                    null,
-                    false,
-                    null,
-                    null,
-                    false,
-                    null,
-                    null,
-                    null,
-                    false,
-                    originalVersion)))
-        .isInstanceOf(BusinessException.class)
-        .extracting("errorCode")
-        .isEqualTo(CommonErrorCode.COMMON_CONCURRENT_MODIFICATION);
-  }
-
-  @Test
-  void legacySqlAdvancesVersionOnlyWhenTrackedValuesChange() {
-    Fixture fixture = newFixture("writer-legacy-noop");
-    Milestone milestone = saveMilestone(fixture.projectId(), "마일스톤");
-    long originalVersion = milestone.getVersion();
-
-    legacyUpdate(
-        "UPDATE milestones SET name = name, status = status, updated_at = NOW() WHERE id = ?1",
-        milestone.getId());
-    assertThat(storedVersion(milestone.getId())).isEqualTo(originalVersion);
-
-    legacyUpdate(
-        "UPDATE milestones SET deleted_at = NOW(), updated_at = NOW() WHERE id = ?1",
-        milestone.getId());
-    assertThat(storedVersion(milestone.getId())).isEqualTo(originalVersion + 1);
-  }
-
-  @Test
+  @DisplayName("삭제하면 마일스톤을 소프트 삭제한다")
   void softDeletesMilestone() {
     Fixture fixture = newFixture("writer-delete");
     Milestone milestone = saveMilestone(fixture.projectId(), "삭제할 마일스톤");
@@ -324,19 +282,6 @@ class MilestoneWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   private Milestone saveMilestone(UUID projectId, String name) {
     Milestone milestone = Milestone.builder().projectId(projectId).name(name).build();
     return milestoneRepository.saveAndFlush(milestone);
-  }
-
-  private void legacyUpdate(String sql, UUID milestoneId) {
-    entityManager
-        .getEntityManager()
-        .createNativeQuery(sql)
-        .setParameter(1, milestoneId)
-        .executeUpdate();
-    entityManager.clear();
-  }
-
-  private long storedVersion(UUID milestoneId) {
-    return milestoneRepository.findById(milestoneId).orElseThrow().getVersion();
   }
 
   private record Fixture(UUID projectId) {}

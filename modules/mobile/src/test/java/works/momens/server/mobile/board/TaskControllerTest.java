@@ -7,8 +7,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,6 +19,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +59,7 @@ class TaskControllerTest {
   private final Principal principal = USER_ID::toString;
 
   @Test
+  @DisplayName("상세 조회는 snake_case 상세와 체크리스트에서 파생한 개수를 반환한다")
   void getTaskDetailReturnsSnakeCaseDetailWithDerivedChecklistCounts() throws Exception {
     UUID assigneeId = UUID.randomUUID();
     UUID doneItemId = UUID.randomUUID();
@@ -71,7 +75,7 @@ class TaskControllerTest {
                     "todo",
                     List.of("frontend"),
                     new MobileTaskDetail.Assignee(
-                        assigneeId, "김규일", "https://lh3.googleusercontent.com/a/gyuil"),
+                        assigneeId, "홍길동", "https://lh3.googleusercontent.com/a/gildong"),
                     "medium",
                     DUE_DATE,
                     "이번 범위의 화면 흐름을 정리한다",
@@ -88,6 +92,7 @@ class TaskControllerTest {
                             "https://figma.example/p")),
                     List.of(new TaskDetail.OpenQuestion(QUESTION_ID, "권한 거부 시 대체 흐름을 둘지 검토 필요")),
                     "권한 거부 흐름을 PM과 확정한 뒤 화면 카피를 수정하세요.",
+                    false,
                     0L)));
 
     mockMvc
@@ -99,9 +104,9 @@ class TaskControllerTest {
         .andExpect(jsonPath("$.status").value("todo"))
         .andExpect(jsonPath("$.role").value("frontend"))
         .andExpect(jsonPath("$.assignee.id").value(assigneeId.toString()))
-        .andExpect(jsonPath("$.assignee.name").value("김규일"))
+        .andExpect(jsonPath("$.assignee.name").value("홍길동"))
         .andExpect(
-            jsonPath("$.assignee.avatar_url").value("https://lh3.googleusercontent.com/a/gyuil"))
+            jsonPath("$.assignee.avatar_url").value("https://lh3.googleusercontent.com/a/gildong"))
         .andExpect(jsonPath("$.priority").value("medium"))
         .andExpect(jsonPath("$.due_date").value("2026-09-25"))
         .andExpect(jsonPath("$.purpose").value("이번 범위의 화면 흐름을 정리한다"))
@@ -126,6 +131,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("담당자와 purpose가 없으면 null을, 체크리스트가 없으면 0개와 빈 목록을 반환한다")
   void getTaskDetailReturnsNullAssigneePurposeAndEmptyChecklist() throws Exception {
     when(projectTaskService.getTaskDetail(TASK_ID, USER_ID))
         .thenReturn(
@@ -145,6 +151,7 @@ class TaskControllerTest {
                     List.of(),
                     List.of(),
                     null,
+                    false,
                     0L)));
 
     mockMvc
@@ -162,6 +169,30 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("삭제는 version을 서비스에 전달하고 204를 반환한다")
+  void deleteTaskPassesVersionAndReturnsNoContent() throws Exception {
+    mockMvc
+        .perform(
+            delete("/api/mobile/tasks/{taskId}", TASK_ID)
+                .param("version", "3")
+                .principal(principal))
+        .andExpect(status().isNoContent());
+
+    verify(projectTaskService).deleteTask(TASK_ID, USER_ID, 3L);
+  }
+
+  @Test
+  @DisplayName("복원은 서비스에 위임하고 204를 반환한다")
+  void restoreTaskReturnsNoContent() throws Exception {
+    mockMvc
+        .perform(post("/api/mobile/tasks/{taskId}/restore", TASK_ID).principal(principal))
+        .andExpect(status().isNoContent());
+
+    verify(projectTaskService).restoreTask(TASK_ID, USER_ID);
+  }
+
+  @Test
+  @DisplayName("유효한 수정 요청은 204를 반환한다")
   void updateTaskReturnsNoContent() throws Exception {
     mockMvc
         .perform(
@@ -176,6 +207,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("체크리스트 항목의 completed를 서비스에 전달하고 생략하면 false로 둔다")
   void updateTaskPassesChecklistCompletedToService() throws Exception {
     mockMvc
         .perform(
@@ -209,6 +241,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("빈 title로 수정해도 204를 반환한다")
   void updateTaskAllowsEmptyTitle() throws Exception {
     mockMvc
         .perform(
@@ -222,6 +255,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("다섯 가지 밖의 status로 수정하면 400으로 거부한다")
   void updateTaskRejectsStatusOutsideFiveValues() throws Exception {
     mockMvc
         .perform(
@@ -235,6 +269,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("체크리스트 항목이 다섯 개를 넘으면 400으로 거부한다")
   void updateTaskRejectsMoreThanFiveChecklistItems() throws Exception {
     mockMvc
         .perform(
@@ -249,6 +284,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("최대 길이를 넘는 title로 수정하면 400으로 거부한다")
   void updateTaskRejectsTitleOverMaxLength() throws Exception {
     String title = "가".repeat(TaskPolicy.TITLE_MAX_LENGTH + 1);
     mockMvc
@@ -265,6 +301,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("300자를 넘는 purpose로 수정하면 400으로 거부한다")
   void updateTaskRejectsPurposeLongerThan300() throws Exception {
     String purpose = "가".repeat(301);
     mockMvc
@@ -281,6 +318,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("50자를 넘는 체크리스트 항목 title로 수정하면 400으로 거부한다")
   void updateTaskRejectsChecklistTitleLongerThan50() throws Exception {
     String itemTitle = "가".repeat(51);
     mockMvc
@@ -297,6 +335,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("체크리스트 토글은 개수 요약과 바뀐 항목을 반환한다")
   void toggleChecklistItemReturnsChecklistSummary() throws Exception {
     UUID itemId = UUID.randomUUID();
     UUID otherId = UUID.randomUUID();
@@ -318,6 +357,7 @@ class TaskControllerTest {
                 List.of(),
                 List.of(),
                 null,
+                false,
                 0L));
 
     mockMvc
@@ -334,6 +374,7 @@ class TaskControllerTest {
   }
 
   @Test
+  @DisplayName("completed 없이 체크리스트를 토글하면 400으로 거부한다")
   void toggleChecklistItemRejectsMissingCompleted() throws Exception {
     mockMvc
         .perform(

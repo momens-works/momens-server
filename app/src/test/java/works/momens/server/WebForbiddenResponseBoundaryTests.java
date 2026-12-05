@@ -5,6 +5,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.common.api.CommonErrorCode;
 
@@ -25,6 +26,7 @@ class WebForbiddenResponseBoundaryTests {
           .importPackages(WEB_PACKAGE, COMMON_PACKAGE);
 
   @Test
+  @DisplayName("web 패키지에서는 WorkspaceAccessChecker만 AUTH_FORBIDDEN에 접근한다")
   void onlyWorkspaceAccessCheckerBuildsForbiddenResponse() {
     noClasses()
         .that()

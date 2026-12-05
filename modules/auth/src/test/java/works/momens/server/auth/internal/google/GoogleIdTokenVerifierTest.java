@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.internal.config.AuthProperties;
@@ -30,6 +31,7 @@ class GoogleIdTokenVerifierTest {
   private static final String SECRET = "unit-test-momens-auth-jwt-secret-0123456789abcdef";
 
   @Test
+  @DisplayName("유효한 Google ID 토큰을 검증하고 사용자 정보를 추출한다")
   void verifiesGoogleIdTokenAndExtractsUserInfo() throws Exception {
     RSAKey key = new RSAKeyGenerator(2048).keyID("test-key").generate();
     try (JwksServer jwks = JwksServer.start(key)) {
@@ -45,6 +47,7 @@ class GoogleIdTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("audience가 다르면 AUTH_GOOGLE_TOKEN_INVALID로 거부한다")
   void rejectsInvalidAudience() throws Exception {
     RSAKey key = new RSAKeyGenerator(2048).keyID("test-key").generate();
     try (JwksServer jwks = JwksServer.start(key)) {
@@ -58,6 +61,7 @@ class GoogleIdTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("audience가 없으면 AUTH_GOOGLE_TOKEN_INVALID로 거부한다")
   void rejectsMissingAudienceAsInvalidToken() throws Exception {
     RSAKey key = new RSAKeyGenerator(2048).keyID("test-key").generate();
     try (JwksServer jwks = JwksServer.start(key)) {
@@ -71,6 +75,7 @@ class GoogleIdTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("subject가 없으면 AUTH_GOOGLE_TOKEN_INVALID로 거부한다")
   void rejectsMissingSubjectAsInvalidToken() throws Exception {
     RSAKey key = new RSAKeyGenerator(2048).keyID("test-key").generate();
     try (JwksServer jwks = JwksServer.start(key)) {
@@ -84,6 +89,7 @@ class GoogleIdTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("이메일이 인증되지 않았으면 AUTH_GOOGLE_EMAIL_NOT_VERIFIED로 거부한다")
   void rejectsUnverifiedEmail() throws Exception {
     RSAKey key = new RSAKeyGenerator(2048).keyID("test-key").generate();
     try (JwksServer jwks = JwksServer.start(key)) {

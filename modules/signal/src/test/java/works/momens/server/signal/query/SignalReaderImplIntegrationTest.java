@@ -2,6 +2,8 @@ package works.momens.server.signal.query;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -26,6 +28,8 @@ import works.momens.server.signal.SignalReader;
 @Import(SignalReaderImpl.class)
 class SignalReaderImplIntegrationTest extends AbstractPostgresIntegrationTest {
 
+  private static final Instant CREATED_AT = Instant.parse("2026-12-03T00:00:00Z");
+
   @Autowired private SignalReader signalReader;
   @Autowired private JdbcClient jdbcClient;
 
@@ -47,7 +51,8 @@ class SignalReaderImplIntegrationTest extends AbstractPostgresIntegrationTest {
                 "decision",
                 "결제 정책 결정 3일째 보류",
                 "결제 수단 범위 합의가 지연되고 있습니다.",
-                "출시 일정에 영향을 줄 수 있습니다."));
+                "출시 일정에 영향을 줄 수 있습니다.",
+                CREATED_AT));
   }
 
   @Test
@@ -104,7 +109,7 @@ class SignalReaderImplIntegrationTest extends AbstractPostgresIntegrationTest {
     jdbcClient
         .sql(
             "INSERT INTO signals (id, workspace_id, project_id, type, title, description, impact,"
-                + " occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, now())")
+                + " occurred_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, now(), ?)")
         .params(
             List.of(
                 signalId,
@@ -113,7 +118,8 @@ class SignalReaderImplIntegrationTest extends AbstractPostgresIntegrationTest {
                 "decision",
                 "결제 정책 결정 3일째 보류",
                 "결제 수단 범위 합의가 지연되고 있습니다.",
-                "출시 일정에 영향을 줄 수 있습니다."))
+                "출시 일정에 영향을 줄 수 있습니다.",
+                Timestamp.from(CREATED_AT)))
         .update();
     return signalId;
   }

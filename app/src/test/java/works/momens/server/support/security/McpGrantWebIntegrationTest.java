@@ -43,7 +43,6 @@ import works.momens.server.mcp.grant.McpTokenFamilyRevoker;
 
 @SpringBootTest(properties = "momens.mcp.oauth.consent-uri=https://app.example.com/oauth/authorize")
 @AutoConfigureMockMvc
-@DisplayName("워크스페이스 MCP 연결 조회·폐기 통합 테스트")
 class McpGrantWebIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper mapper;

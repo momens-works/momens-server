@@ -23,9 +23,11 @@ import works.momens.server.project.task.BoardTask;
 import works.momens.server.project.task.CreateTaskCommand;
 import works.momens.server.project.task.TaskDetail;
 import works.momens.server.project.task.TaskErrorCode;
+import works.momens.server.project.task.TaskPolicy;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskReader;
 import works.momens.server.project.task.TaskRole;
+import works.momens.server.project.task.TaskScope;
 import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.task.TaskWriter;
@@ -93,7 +95,7 @@ class ProjectTaskService {
     UUID workspaceId = requireProjectMember(projectId, userId);
     return taskWriter.create(
         CreateTaskCommand.manual(
-            projectId, workspaceId, title, TaskStatus.TODO, roles, priority, dueDate));
+            projectId, workspaceId, title, TaskStatus.TODO, roles, priority, dueDate, userId));
   }
 
   /**
@@ -117,7 +119,7 @@ class ProjectTaskService {
             .orElseThrow(() ->
                 new BusinessException(
                     TaskErrorCode.TASK_NOT_FOUND, Map.of("task_id", taskId.toString())));
-    return new MobileTaskDetailView(draftStatus, toMobileDetail(detail));
+    return new MobileTaskDetailView(draftStatus, toMobileDetail(detail, userId));
   }
 
   @Transactional
@@ -146,7 +148,6 @@ class ProjectTaskService {
             .map(edit ->
                 new UpdateTaskCommand.ChecklistItemEdit(edit.id(), edit.title(), edit.completed()))
             .toList();
-    // 저장만 하고 상세는 반환하지 않는다. 저장 후 최신 상태는 클라이언트가 상세 조회로 다시 읽는다.
     taskWriter.update(
         new UpdateTaskCommand(
             taskId, title, roles, assigneeId, priority, dueDate, status, purpose, items, version));
@@ -157,13 +158,10 @@ class ProjectTaskService {
       UUID taskId, UUID userId, UUID itemId, boolean completed, Long version) {
     requireTaskMember(taskId, userId);
     TaskDetail updated = taskWriter.toggleChecklistItem(taskId, itemId, completed, version);
-    return toMobileDetail(updated);
+    return toMobileDetail(updated, userId);
   }
 
-  /**
-   * 구버전 앱은 단일 role만 전달합니다. 전달받은 role이 기존 목록에 포함되어 있으면 목록을 유지하고, 포함되어 있지 않으면 해당 role 하나로 교체합니다. 이를
-   * 통해 구버전 앱에서 태스크를 수정할 때 다른 role이 의도치 않게 삭제되는 것을 방지합니다.
-   */
+  /** {@code roles} 없이 {@code role}만 보낸 수정 요청이 기존의 다른 role을 지우지 않게 합니다. */
   private Set<TaskRole> rolesKeepingExisting(UUID taskId, TaskRole role) {
     Set<TaskRole> current =
         taskReader.findDetail(taskId).stream()
@@ -173,12 +171,26 @@ class ProjectTaskService {
     return current.contains(role) ? current : Set.of(role);
   }
 
-  /**
-   * 구버전 앱은 태스크 수정 요청에 {@code due_date}를 포함하지 않습니다. 따라서 해당 필드가 생략되면 기존 마감일을 조회해 유지합니다. 이를 통해 구버전 앱에서
-   * 태스크를 수정하더라도 웹에서 설정한 마감일이 삭제되지 않도록 합니다.
-   */
+  /** {@code due_date}를 보내지 않는 클라이언트가 수정해도 웹에서 설정한 마감일을 지우지 않게 합니다. */
   private LocalDate existingDueDate(UUID taskId) {
     return taskReader.findDetail(taskId).map(TaskDetail::dueDate).orElse(null);
+  }
+
+  @Transactional
+  public void deleteTask(UUID taskId, UUID userId, Long version) {
+    requireTaskMember(taskId, userId);
+    taskWriter.deleteAsCreator(taskId, userId, version);
+  }
+
+  @Transactional
+  public void restoreTask(UUID taskId, UUID userId) {
+    UUID workspaceId =
+        taskReader
+            .findScopeIncludingDeleted(taskId)
+            .map(TaskScope::workspaceId)
+            .orElseThrow(() -> taskNotFound(taskId));
+    requireMember(workspaceId, userId, taskId);
+    taskWriter.restoreAsCreator(taskId, userId);
   }
 
   private void requireTaskMember(UUID taskId, UUID userId) {
@@ -186,17 +198,24 @@ class ProjectTaskService {
     UUID workspaceId =
         taskReader
             .findScope(taskId)
-            .map(scope -> scope.workspaceId())
-            .orElseThrow(() ->
-                new BusinessException(
-                    TaskErrorCode.TASK_NOT_FOUND, Map.of("task_id", taskId.toString())));
+            .map(TaskScope::workspaceId)
+            .orElseThrow(() -> taskNotFound(taskId));
+    requireMember(workspaceId, userId, taskId);
+  }
+
+  private static BusinessException taskNotFound(UUID taskId) {
+    return new BusinessException(
+        TaskErrorCode.TASK_NOT_FOUND, Map.of("task_id", taskId.toString()));
+  }
+
+  private void requireMember(UUID workspaceId, UUID userId, UUID taskId) {
     if (workspaceMembershipReader.roleOf(workspaceId, userId).isEmpty()) {
       throw new BusinessException(
           CommonErrorCode.AUTH_FORBIDDEN, Map.of("task_id", taskId.toString()));
     }
   }
 
-  private MobileTaskDetail toMobileDetail(TaskDetail detail) {
+  private MobileTaskDetail toMobileDetail(TaskDetail detail, UUID userId) {
     return new MobileTaskDetail(
         detail.id(),
         detail.projectId(),
@@ -211,6 +230,7 @@ class ProjectTaskService {
         taskMaterialAssembler.getMaterials(detail.workspaceId(), detail.id()),
         detail.openQuestions(),
         detail.nextAction(),
+        TaskPolicy.canDelete(detail.creatorId(), userId),
         detail.version());
   }
 

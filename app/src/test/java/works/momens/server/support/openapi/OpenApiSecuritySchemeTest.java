@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,6 +38,7 @@ class OpenApiSecuritySchemeTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("bearerAuth 스킴을 http bearer JWT로 선언한다")
   void declaresBearerJwtSecurityScheme() throws Exception {
     JsonNode scheme = apiDocs().path("components").path("securitySchemes").path("bearerAuth");
 
@@ -47,6 +49,7 @@ class OpenApiSecuritySchemeTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("전역 security에 bearerAuth 요구를 적용한다")
   void appliesBearerRequirementGlobally() throws Exception {
     JsonNode security = apiDocs().path("security");
 
@@ -61,6 +64,7 @@ class OpenApiSecuritySchemeTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("공개 엔드포인트는 빈 security로 전역 요구를 덮어쓴다")
   void exemptsPublicAuthEndpointsFromSecurity() throws Exception {
     JsonNode paths = apiDocs().path("paths");
 
@@ -89,6 +93,7 @@ class OpenApiSecuritySchemeTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("보호 엔드포인트는 security를 덮어쓰지 않고 전역 요구를 상속한다")
   void protectedEndpointInheritsGlobalSecurity() throws Exception {
     JsonNode operation = apiDocs().path("paths").path("/api/me").path("get");
 

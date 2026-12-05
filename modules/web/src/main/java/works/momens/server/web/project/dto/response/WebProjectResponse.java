@@ -8,8 +8,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import works.momens.server.project.core.ProjectDetail;
+import works.momens.server.project.core.ProjectHealthStatus;
+import works.momens.server.project.core.ProjectStatus;
 
-@Schema(description = "웹 프로젝트 응답입니다. 필드 구성은 레거시 프로젝트 응답과 동일합니다.")
+@Schema(description = "웹 프로젝트 응답")
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record WebProjectResponse(
     UUID id,
@@ -17,11 +19,11 @@ public record WebProjectResponse(
     String label,
     String name,
     String description,
-    String status,
+    @Schema(implementation = ProjectStatus.class) String status,
     UUID ownerId,
     List<UUID> ownerUserIds,
     LocalDate targetDate,
-    String healthStatus,
+    @Schema(implementation = ProjectHealthStatus.class) String healthStatus,
     String summary,
     int unresolvedCount,
     int vocSignalCount,

@@ -1,13 +1,17 @@
 package works.momens.server.signal;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** action 모듈이 Signal 원본을 읽을 때 쓰는 공개 API. 소프트 삭제된 Signal은 없는 것으로 취급한다. */
+/** Signal 원본 조회를 위한 공개 API입니다. 소프트 삭제된 Signal은 조회 대상에서 제외합니다. */
 public interface SignalReader {
 
   Optional<Snapshot> findLive(UUID signalId);
+
+  /** 프로젝트 내에서 생성 시각이 {@code [from, toExclusive)} 범위에 속하는 삭제되지 않은 Signal을 생성 시각 내림차순으로 반환합니다. */
+  List<Snapshot> findLiveByCreatedRange(UUID projectId, Instant from, Instant toExclusive);
 
   /**
    * task draft 생성 입력으로 쓰는 의미 있는 근거를 {@code sort_order ASC, source_ref_id ASC}로 최대 10건 반환한다. 근거가 없으면
@@ -28,7 +32,8 @@ public interface SignalReader {
       String type,
       String title,
       String description,
-      String impact) {}
+      String impact,
+      Instant createdAt) {}
 
   record DraftEvidence(String target, String change, String impact) {}
 }

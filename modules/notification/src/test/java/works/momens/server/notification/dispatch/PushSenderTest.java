@@ -120,7 +120,8 @@ class PushSenderTest {
                     "decision",
                     "결제 정책 결정 3일째 보류",
                     "설명",
-                    "전체 영향")));
+                    "전체 영향",
+                    Instant.EPOCH)));
     when(projectReader.findSnapshot(PROJECT_ID))
         .thenReturn(
             Optional.of(

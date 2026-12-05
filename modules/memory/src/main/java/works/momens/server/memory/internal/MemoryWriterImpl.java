@@ -2,6 +2,7 @@ package works.momens.server.memory.internal;
 
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -11,10 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.context.EntityRelationCommand;
+import works.momens.server.context.EntityRelationReader;
 import works.momens.server.context.EntityRelationWriter;
 import works.momens.server.context.EntityType;
 import works.momens.server.context.RelationType;
 import works.momens.server.memory.ConfirmedMemoryDetail;
+import works.momens.server.memory.ConfirmedMemoryStatus;
+import works.momens.server.memory.MemoryCandidateStatus;
 import works.momens.server.memory.MemoryErrorCode;
 import works.momens.server.memory.MemoryWriter;
 import works.momens.server.outbox.OutboxAppender;
@@ -25,16 +29,14 @@ import works.momens.server.workspace.membership.WorkspaceMembershipReader;
  * 부분 UPDATE·후보 값 복사·행 잠금이 필요해 네이티브 SQL을 사용합니다. 새 행만 생성하는 {@link ConfirmedMemoryCreatorImpl}은 엔티티를
  * 사용합니다.
  *
- * <p>후보·메모리 존재 및 소속 조회(404) → 멤버십(403) → 잠금 → 상태(409) 순서를 지켜 비멤버에게 후보 상태를 노출하지 않습니다.
+ * <p>입력 검증(400) → 후보·메모리 존재 및 소속 조회(404) → 멤버십(403) → 잠금 → 상태(409) 순서를 지켜 비멤버에게 후보 상태를 노출하지 않습니다.
  *
- * <p>검색 반영은 outbox를 소비하는 worker가 담당합니다. 공통 소비 기반은 MOM-0898, memory 투영·운영 검증은 MOM-0957 범위입니다. 레거시와
- * 같이 reject·merge·expire는 이벤트를 발행하지 않습니다.
+ * <p>검색 반영은 outbox를 소비하는 worker가 담당합니다. reject·merge·expire는 이벤트를 발행하지 않습니다.
  */
 @Service
 @RequiredArgsConstructor
 class MemoryWriterImpl implements MemoryWriter {
 
-  private static final String STATUS_PROPOSED = "PROPOSED";
   private static final String ACTION_CONFIRM = "CONFIRM";
   private static final String ACTION_EDIT_AND_CONFIRM = "EDIT_AND_CONFIRM";
   private static final String ACTION_REJECT = "REJECT";
@@ -48,6 +50,7 @@ class MemoryWriterImpl implements MemoryWriter {
   private final WorkspaceMembershipReader workspaceMembershipReader;
   private final LabelAllocator labelAllocator;
   private final EntityRelationWriter relationWriter;
+  private final EntityRelationReader relationReader;
   private final ConfirmedMemoryRepository memoryRepository;
   private final OutboxAppender outboxAppender;
 
@@ -72,15 +75,13 @@ class MemoryWriterImpl implements MemoryWriter {
     UUID memoryId = UUID.randomUUID();
     Instant now = Instant.now();
 
-    // 레거시는 비어 있지 않은 편집 필드만 후보 값을 덮어쓰고, 덮어쓴 값만 review action에 남깁니다.
+    // 비어 있지 않은 편집 필드만 후보 값을 덮어쓰고, 덮어쓴 값만 review action에 남깁니다.
     String editedTitle = edits == null ? null : emptyToNull(edits.title());
     String editedSummary = edits == null ? null : emptyToNull(edits.summary());
     String editedBody = edits == null ? null : emptyToNull(edits.body());
 
-    markCandidateReviewed(candidateId, "CONFIRMED", userId, null, now);
-    // metadata는 담지 않습니다. 레거시는 확정 메모리를 만들 때 후보의 metadata를 옮기지 않고 항상 NULL로
-    // 둡니다(memory/repository.go InsertMemory가 세팅되지 않은 필드를 그대로 넣습니다). 후보 metadata는
-    // 워커가 남긴 추출 정보라 확정 메모리로 새어 나가면 안 됩니다.
+    markCandidateReviewed(candidateId, MemoryCandidateStatus.CONFIRMED, userId, null, now);
+    // metadata는 담지 않습니다. 후보 metadata는 워커가 남긴 추출 정보라 확정 메모리로 새어 나가면 안 됩니다.
     entityManager
         .createNativeQuery(
             """
@@ -92,7 +93,7 @@ class MemoryWriterImpl implements MemoryWriter {
                    COALESCE(CAST(:title AS TEXT), title),
                    COALESCE(CAST(:summary AS TEXT), summary),
                    COALESCE(CAST(:body AS TEXT), body),
-                   'ACTIVE', source_ref_ids, related_entity_ids, id,
+                   :status, source_ref_ids, related_entity_ids, id,
                    :userId, :now, :now, :now
             FROM memory_candidates WHERE id = :candidateId
             """)
@@ -101,6 +102,7 @@ class MemoryWriterImpl implements MemoryWriter {
         .setParameter("title", editedTitle)
         .setParameter("summary", editedSummary)
         .setParameter("body", editedBody)
+        .setParameter("status", ConfirmedMemoryStatus.ACTIVE.name())
         .setParameter("userId", userId)
         .setParameter("now", now)
         .setParameter("candidateId", candidateId)
@@ -134,7 +136,8 @@ class MemoryWriterImpl implements MemoryWriter {
     lockProposedCandidate(candidateId);
 
     String rejectionReason = emptyToNull(reason);
-    markCandidateReviewed(candidateId, "REJECTED", userId, rejectionReason, Instant.now());
+    markCandidateReviewed(
+        candidateId, MemoryCandidateStatus.REJECTED, userId, rejectionReason, Instant.now());
     insertReviewAction(
         workspaceId, candidateId, ACTION_REJECT, userId, null, null, null, rejectionReason, null);
   }
@@ -151,7 +154,7 @@ class MemoryWriterImpl implements MemoryWriter {
     lockProposedCandidate(candidateId);
     lockMemory(targetMemoryId);
 
-    markCandidateReviewed(candidateId, "MERGED", userId, null, Instant.now());
+    markCandidateReviewed(candidateId, MemoryCandidateStatus.MERGED, userId, null, Instant.now());
     insertReviewAction(
         candidateWorkspaceId,
         candidateId,
@@ -170,7 +173,7 @@ class MemoryWriterImpl implements MemoryWriter {
     UUID workspaceId = requireCandidateMembership(candidateId, userId);
     lockProposedCandidate(candidateId);
 
-    markCandidateReviewed(candidateId, "EXPIRED", userId, null, Instant.now());
+    markCandidateReviewed(candidateId, MemoryCandidateStatus.EXPIRED, userId, null, Instant.now());
     insertReviewAction(
         workspaceId, candidateId, ACTION_EXPIRE, userId, null, null, null, null, null);
   }
@@ -178,6 +181,9 @@ class MemoryWriterImpl implements MemoryWriter {
   @Override
   @Transactional
   public void resolve(UUID resolvedMemoryId, UUID resolvingMemoryId, UUID userId) {
+    if (resolvedMemoryId.equals(resolvingMemoryId)) {
+      throw new BusinessException(MemoryErrorCode.MEMORY_INVALID_INPUT);
+    }
     UUID workspaceId = findMemoryWorkspace(resolvedMemoryId);
     UUID resolvingWorkspaceId = findMemoryWorkspace(resolvingMemoryId);
     if (!workspaceId.equals(resolvingWorkspaceId)) {
@@ -185,22 +191,32 @@ class MemoryWriterImpl implements MemoryWriter {
     }
     requireMembership(workspaceId, userId);
 
-    // 레거시와 같은 순서로 잠급니다(해결 대상 먼저). 반대 방향 요청이 동시에 오면 교착할 수 있지만 그것은
-    // 레거시부터 있던 성질이라, 여기서 순서를 바꾸면 두 서버가 공유 DB에서 서로 다른 순서로 잠급니다.
-    lockMemory(resolvedMemoryId);
-    lockMemory(resolvingMemoryId);
-
-    relationWriter.link(
+    Map<UUID, String> statuses = lockMemoriesInIdOrder(resolvedMemoryId, resolvingMemoryId);
+    EntityRelationCommand relation =
         new EntityRelationCommand(
             workspaceId,
             EntityType.MEMORY,
             resolvingMemoryId,
             RelationType.RESOLVES,
             EntityType.MEMORY,
-            resolvedMemoryId));
+            resolvedMemoryId);
+    if (!ConfirmedMemoryStatus.ACTIVE.name().equals(statuses.get(resolvedMemoryId))) {
+      // 같은 요청의 재시도는 이미 반영된 결과이므로 성공으로 응답하고 이벤트를 다시 발행하지 않습니다.
+      if (ConfirmedMemoryStatus.ARCHIVED.name().equals(statuses.get(resolvedMemoryId))
+          && relationReader.isLinked(relation)) {
+        return;
+      }
+      throw new BusinessException(MemoryErrorCode.MEMORY_INVALID_STATE);
+    }
+    if (!ConfirmedMemoryStatus.ACTIVE.name().equals(statuses.get(resolvingMemoryId))) {
+      throw new BusinessException(MemoryErrorCode.MEMORY_INVALID_STATE);
+    }
+
+    relationWriter.link(relation);
     entityManager
         .createNativeQuery(
-            "UPDATE confirmed_memories SET status = 'ARCHIVED', updated_at = :now WHERE id = :id")
+            "UPDATE confirmed_memories SET status = :status, updated_at = :now WHERE id = :id")
+        .setParameter("status", ConfirmedMemoryStatus.ARCHIVED.name())
         .setParameter("now", Instant.now())
         .setParameter("id", resolvedMemoryId)
         .executeUpdate();
@@ -253,7 +269,7 @@ class MemoryWriterImpl implements MemoryWriter {
     if (rows.isEmpty()) {
       throw new BusinessException(MemoryErrorCode.MEMORY_CANDIDATE_NOT_FOUND);
     }
-    if (!STATUS_PROPOSED.equals(rows.getFirst())) {
+    if (!MemoryCandidateStatus.PROPOSED.name().equals(rows.getFirst())) {
       throw new BusinessException(MemoryErrorCode.MEMORY_INVALID_STATE);
     }
   }
@@ -270,12 +286,37 @@ class MemoryWriterImpl implements MemoryWriter {
     }
   }
 
-  /**
-   * 레거시 {@code MarkCandidateReviewed}와 같은 컬럼을 씁니다. {@code rejection_reason}은 reject가 아닌 액션에서도 함께
-   * 갱신되며 그때는 {@code NULL}입니다.
-   */
+  /** 반대 방향 요청이 동시에 와도 교착하지 않도록 요청 방향과 무관하게 id 순서로 잠그고, 메모리별 상태를 돌려줍니다. */
+  private Map<UUID, String> lockMemoriesInIdOrder(UUID first, UUID second) {
+    List<?> rows =
+        entityManager
+            .createNativeQuery(
+                """
+                SELECT id, status FROM confirmed_memories
+                WHERE id IN (:first, :second) AND deleted_at IS NULL
+                ORDER BY id FOR UPDATE
+                """)
+            .setParameter("first", first)
+            .setParameter("second", second)
+            .getResultList();
+    if (rows.size() != 2) {
+      throw new BusinessException(MemoryErrorCode.MEMORY_NOT_FOUND);
+    }
+    Map<UUID, String> statuses = new HashMap<>();
+    for (Object row : rows) {
+      Object[] columns = (Object[]) row;
+      statuses.put((UUID) columns[0], (String) columns[1]);
+    }
+    return statuses;
+  }
+
+  /** {@code rejection_reason}은 reject가 아닌 액션에서도 함께 갱신되며 그때는 {@code NULL}입니다. */
   private void markCandidateReviewed(
-      UUID candidateId, String status, UUID reviewerId, String rejectionReason, Instant now) {
+      UUID candidateId,
+      MemoryCandidateStatus status,
+      UUID reviewerId,
+      String rejectionReason,
+      Instant now) {
     entityManager
         .createNativeQuery(
             """
@@ -284,7 +325,7 @@ class MemoryWriterImpl implements MemoryWriter {
                 rejection_reason = :reason, updated_at = :now
             WHERE id = :id
             """)
-        .setParameter("status", status)
+        .setParameter("status", status.name())
         .setParameter("now", now)
         .setParameter("reviewerId", reviewerId)
         .setParameter("reason", rejectionReason)

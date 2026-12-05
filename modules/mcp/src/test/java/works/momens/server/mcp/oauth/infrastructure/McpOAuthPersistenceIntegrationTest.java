@@ -48,7 +48,6 @@ import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ContextConfiguration(classes = McpOAuthPersistenceIntegrationTest.TestApplication.class)
 @Import({McpOAuthPersistenceConfig.class, McpUnusedClientRepository.class})
-@DisplayName("MCP OAuth 표준 persistence 통합 테스트")
 class McpOAuthPersistenceIntegrationTest extends AbstractPostgresIntegrationTest {
 
   private static final Instant ISSUED_AT = Instant.parse("2026-09-24T00:00:00Z");

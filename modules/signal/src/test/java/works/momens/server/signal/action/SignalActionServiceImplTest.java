@@ -10,6 +10,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,7 +33,6 @@ import works.momens.server.project.task.TaskDetail;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskReader;
 import works.momens.server.project.task.TaskRole;
-import works.momens.server.project.task.TaskWriteGate;
 import works.momens.server.signal.SignalActionResult;
 import works.momens.server.signal.SignalErrorCode;
 import works.momens.server.signal.SignalReader;
@@ -68,8 +68,7 @@ class SignalActionServiceImplTest {
             executor,
             taskReader,
             taskDraftGenerator,
-            taskDraftStatusReader,
-            new TaskWriteGate(false));
+            taskDraftStatusReader);
   }
 
   /**
@@ -85,7 +84,7 @@ class SignalActionServiceImplTest {
 
   private static SignalReader.Snapshot snapshot() {
     return new SignalReader.Snapshot(
-        SIGNAL_ID, WORKSPACE_ID, PROJECT_ID, "decision", "제목", "설명", "전체 영향");
+        SIGNAL_ID, WORKSPACE_ID, PROJECT_ID, "decision", "제목", "설명", "전체 영향", Instant.EPOCH);
   }
 
   @Test
@@ -100,7 +99,7 @@ class SignalActionServiceImplTest {
   }
 
   @Test
-  @DisplayName("workspace 멤버가 아니면 AUTH_FORBIDDEN을 던진다(404 우선)")
+  @DisplayName("signal이 있어도 workspace 멤버가 아니면 AUTH_FORBIDDEN을 던진다")
   void throwsForbiddenWhenNotMember() {
     when(signalReader.findLive(SIGNAL_ID)).thenReturn(Optional.of(snapshot()));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID)).thenReturn(Optional.empty());
@@ -268,6 +267,7 @@ class SignalActionServiceImplTest {
                     null,
                     null,
                     null,
+                    null,
                     List.of(),
                     List.of(),
                     null,
@@ -301,6 +301,7 @@ class SignalActionServiceImplTest {
         "todo",
         "medium",
         List.of("pm"),
+        null,
         null,
         null,
         null,
@@ -414,6 +415,7 @@ class SignalActionServiceImplTest {
                     "todo",
                     "medium",
                     List.of("pm"),
+                    null,
                     null,
                     null,
                     null,

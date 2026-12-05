@@ -79,7 +79,7 @@ public final class UpdateWebTaskRequest {
     titleSet = true;
   }
 
-  @Schema(description = "작업 설명. null이면 설명을 제거합니다.")
+  @Schema(description = "작업 설명. null이면 설명을 제거합니다. `[@표시이름](momens://user/<UUID>)` 링크는 멘션으로 저장합니다.")
   @JsonSetter("description")
   public void setDescription(String value) {
     description = value;
@@ -101,10 +101,7 @@ public final class UpdateWebTaskRequest {
   }
 
   @ArraySchema(
-      arraySchema =
-          @Schema(
-              description =
-                  "role 목록입니다. 생략하면 기존 값을 유지합니다. 지정할 경우 `pm`, `design`, `backend`, `frontend` 중 최소 1개 이상을 중복 없이 전달해야 하며, `null`은 허용하지 않습니다."),
+      arraySchema = @Schema(description = "role 목록. 생략하면 기존 값을 유지하며, null은 허용하지 않습니다."),
       minItems = 1,
       uniqueItems = true)
   @JsonSetter("roles")

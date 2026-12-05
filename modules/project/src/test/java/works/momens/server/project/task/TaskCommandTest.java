@@ -6,21 +6,25 @@ import static org.assertj.core.api.Assertions.assertThatNoException;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class TaskCommandTest {
 
   @Test
+  @DisplayName("생성 명령에 status가 없으면 거부한다")
   void createRequiresStatus() {
     assertThatIllegalArgumentException().isThrownBy(() -> createCommand(null));
   }
 
   @Test
+  @DisplayName("수정 명령에 roles가 없으면 거부한다")
   void updateRequiresRoles() {
     assertThatIllegalArgumentException().isThrownBy(() -> updateCommand("title", null));
   }
 
   @Test
+  @DisplayName("부분 수정에서 null을 허용하지 않는 필드를 지정하고 값을 비우면 거부한다")
   void patchRequiresValueWhenNonNullableFieldIsSet() {
     assertThatIllegalArgumentException()
         .isThrownBy(
@@ -36,6 +40,7 @@ class TaskCommandTest {
   }
 
   @Test
+  @DisplayName("제목이 최대 길이와 같으면 생성·부분 수정·수정 명령 모두 허용한다")
   void acceptsTitleAtMaxLength() {
     String atMaxLength = "가".repeat(TaskPolicy.TITLE_MAX_LENGTH);
     assertThatNoException().isThrownBy(() -> createCommand(TaskStatus.TODO, atMaxLength));
@@ -46,6 +51,7 @@ class TaskCommandTest {
   }
 
   @Test
+  @DisplayName("제목이 최대 길이를 넘으면 생성·부분 수정·수정 명령 모두 거부한다")
   void rejectsTitleOverMaxLength() {
     String overMaxLength = "가".repeat(TaskPolicy.TITLE_MAX_LENGTH + 1);
     assertThatIllegalArgumentException()
@@ -73,7 +79,8 @@ class TaskCommandTest {
         null,
         null,
         TaskOrigin.MANUAL,
-        null);
+        null,
+        UUID.randomUUID());
   }
 
   private static UpdateTaskCommand updateCommand(String title) {

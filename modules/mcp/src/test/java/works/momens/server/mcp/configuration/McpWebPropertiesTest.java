@@ -2,6 +2,7 @@ package works.momens.server.mcp.configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -14,6 +15,7 @@ class McpWebPropertiesTest {
           .withPropertyValues("spring.profiles.active=local");
 
   @ParameterizedTest
+  @DisplayName("https origin과 loopback http origin을 web-base-uri로 허용한다")
   @ValueSource(
       strings = {
         "https://app.example.com",
@@ -30,6 +32,7 @@ class McpWebPropertiesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("origin 형식이 아니거나 포트가 잘못된 web-base-uri는 컨텍스트 시작에 실패한다")
   @ValueSource(
       strings = {
         "",
@@ -51,11 +54,13 @@ class McpWebPropertiesTest {
   }
 
   @Test
+  @DisplayName("web-base-uri가 없으면 컨텍스트 시작에 실패한다")
   void requiresExplicitOrigin() {
     runner.run(context -> assertThat(context).hasFailed());
   }
 
   @ParameterizedTest
+  @DisplayName("dev·prod profile이 활성이거나 profile이 없으면 http web-base-uri로 컨텍스트 시작에 실패한다")
   @ValueSource(strings = {"dev", "prod", "local,prod", "test,dev", ""})
   void rejectsHttpOutsideLocalTest(String profiles) {
     runner
@@ -65,6 +70,7 @@ class McpWebPropertiesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("local·test profile에서는 http loopback web-base-uri를 허용한다")
   @ValueSource(strings = {"local", "test"})
   void acceptsLoopbackForLocalTest(String profile) {
     runner
@@ -74,6 +80,7 @@ class McpWebPropertiesTest {
   }
 
   @ParameterizedTest
+  @DisplayName("dev·prod profile이나 profile이 없을 때 https web-base-uri를 허용한다")
   @ValueSource(strings = {"dev", "prod", ""})
   void acceptsHttpsForDeployment(String profile) {
     runner

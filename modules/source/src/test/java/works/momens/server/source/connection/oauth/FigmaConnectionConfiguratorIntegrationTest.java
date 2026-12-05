@@ -60,7 +60,6 @@ import works.momens.server.source.connection.SourceCredentialRepository;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ExtendWith(OutputCaptureExtension.class)
-@DisplayName("Figma 설정 PostgreSQL·provider 통합 테스트")
 class FigmaConnectionConfiguratorIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired SourceConnectionRepository connections;
   @Autowired SourceCredentialRepository credentials;

@@ -70,7 +70,6 @@ import works.momens.server.workspace.membership.WorkspaceMembershipDetail;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
-@DisplayName("MCP 쓰기 도구 서비스 단위 테스트")
 class McpWriteToolServiceTest {
   private final WorkspaceReader workspaces = mock(WorkspaceReader.class);
   private final McpTaskLinks links =
@@ -271,6 +270,7 @@ class McpWriteToolServiceTest {
     ArgumentCaptor<CreateTaskCommand> command = ArgumentCaptor.forClass(CreateTaskCommand.class);
     verify(taskWriter).create(command.capture());
     assertThat(command.getValue().title()).isEqualTo(atMaxLength);
+    assertThat(command.getValue().creatorId()).isEqualTo(userId);
   }
 
   @Test
@@ -419,6 +419,28 @@ class McpWriteToolServiceTest {
     verifyNoInteractions(taskWriter);
   }
 
+  @Test
+  @DisplayName("같은 이메일의 멤버가 둘이면 이메일 담당자 참조를 writer 호출 전에 거부한다")
+  void duplicateEmailAssigneeCannotReachWriter() {
+    seed();
+    UUID otherUserId = UUID.randomUUID();
+    when(memberships.listMembershipDetails(workspaceId))
+        .thenReturn(
+            List.of(
+                new WorkspaceMembershipDetail(userId, "member", now, now),
+                new WorkspaceMembershipDetail(otherUserId, "member", now, now)));
+    when(users.getProfiles(List.of(userId, otherUserId)))
+        .thenReturn(
+            List.of(
+                new UserProfile(userId, "alice@example.com", "Alice", null, null, now, now),
+                new UserProfile(otherUserId, "alice@example.com", "Bob", null, null, now, now)));
+    JsonNode result =
+        call("update_task", "{\"task\":\"MOM-0993\",\"assignee\":\"alice@example.com\"}");
+    assertThat(result.path("isError").asBoolean()).isTrue();
+    assertThat(text(result)).isEqualTo("This reference matches several members — use their id");
+    verifyNoInteractions(taskWriter);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"update_task", "create_comment"})
   @DisplayName("프로젝트가 없거나 삭제되면 UUID와 label을 통한 태스크 쓰기를 차단한다")
@@ -507,6 +529,7 @@ class McpWriteToolServiceTest {
   }
 
   @ParameterizedTest
+  @DisplayName("마일스톤 수정에서 null이나 빈 문자열을 명시한 필드는 삭제한다")
   @ValueSource(strings = {"null", "\"\""})
   void explicitNullAndEmptyClearMilestoneFields(String value) {
     seed();
@@ -531,6 +554,7 @@ class McpWriteToolServiceTest {
   }
 
   @ParameterizedTest
+  @DisplayName("마일스톤 수정에서 타입이 잘못된 필드는 조회와 writer 호출 전에 거부한다")
   @ValueSource(
       strings = {
         "{\"description\":42}",
@@ -551,6 +575,7 @@ class McpWriteToolServiceTest {
   }
 
   @Test
+  @DisplayName("마일스톤 수정에서 새 설명·요약·목표일 값을 writer에 전달한다")
   void mapsMilestoneReplacementValues() {
     seed();
     when(milestoneWriter.update(any())).thenReturn(milestone(milestoneId, projectId, "Release"));

@@ -4,13 +4,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;
 import works.momens.server.mobile.bootstrap.BootstrapContext;
+import works.momens.server.workspace.membership.WorkspaceRole;
 
-/**
- * {@code GET /api/mobile/bootstrap} 응답. 형식은 docs/spec/openapi.json에서 확인합니다.
- *
- * <p>신규 Standard 계약이라 {@code avatar_url}과 {@code default_project_id}는 값이 없어도 null로 항상 포함합니다(레거시
- * {@code /me}의 avatar_url 생략과 의도된 차이).
- */
 @Schema(description = "모바일 앱 진입 컨텍스트 응답")
 public record BootstrapResponse(
     @Schema(description = "현재 사용자 요약") MeResponse me,
@@ -20,7 +15,9 @@ public record BootstrapResponse(
             nullable = true)
         UUID defaultProjectId,
     @Schema(description = "접근 가능한 project 목록(생성 최신순). 없으면 빈 배열입니다.")
-        List<AccessibleProjectResponse> projects) {
+        List<AccessibleProjectResponse> projects,
+    @Schema(description = "모바일 앱 온보딩(코치마크) 완료 여부입니다. 온보딩을 완료한 기록이 있으면 `true`입니다.")
+        boolean onboardingCompleted) {
 
   // springdoc은 컴포넌트 스키마를 단순 클래스명으로 키잉해, /api/me의 user.MeResponse({"user": ...})와 이 중첩
   // MeResponse가 같은 "MeResponse" 칸에서 충돌한다. name을 지정해 스키마명을 분리한다(그러지 않으면 문서의 me가 실제
@@ -37,7 +34,11 @@ public record BootstrapResponse(
       @Schema(description = "project 식별자", example = "30d9e9fe-f43b-4097-a88e-dc19f0a5b025")
           UUID id,
       @Schema(description = "project 이름", example = "Q2 Activation Readiness") String name,
-      @Schema(description = "소속 workspace 멤버십 role", example = "member") String role) {}
+      @Schema(
+              description = "소속 workspace 멤버십 role",
+              implementation = WorkspaceRole.class,
+              example = "member")
+          String role) {}
 
   public static BootstrapResponse from(BootstrapContext context) {
     return new BootstrapResponse(
@@ -47,6 +48,7 @@ public record BootstrapResponse(
         context.projects().stream()
             .map(project ->
                 new AccessibleProjectResponse(project.id(), project.name(), project.role()))
-            .toList());
+            .toList(),
+        context.onboardingCompleted());
   }
 }

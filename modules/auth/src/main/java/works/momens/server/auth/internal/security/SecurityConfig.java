@@ -27,18 +27,6 @@ import works.momens.server.auth.internal.config.AuthProperties;
 @Configuration
 class SecurityConfig {
 
-  /**
-   * 전환기 한시 fallback: 레거시 {@code momens-api}의 {@code session_token} 쿠키(ADR-0017).
-   *
-   * <p>설정으로 두지 않고 상수로 고정합니다(전환기 코드임을 드러내기 위함). <b>제거 조건</b>: 웹 로그인이 신규 서버({@code
-   * /api/auth/google/*})로 전환되어 모든 웹 세션이 {@code access_token} 쿠키를 갖게 되면 이 상수와 {@link
-   * #bearerTokenResolver} 내 fallback 분기를 제거합니다. 조건 충족은 {@link BearerTokenResolutionMetrics}의 {@code
-   * legacy_session_cookie} 원시 값이 아니라 <b>모든 인스턴스를 sum한 뒤 정한 관찰 기간의 increase가 0인 것</b>으로 확인합니다.
-   * counter는 단조 증가라 원시 값이 0인 것은 재시작 직후에도 성립해 근거가 되지 못합니다. 관찰 기간과 집계 쿼리는 수집 백엔드를 배선할 때
-   * 정합니다(MOM-0834, MOM-0875). 제거는 레거시 {@code momens-api} 종료와 묶지 않습니다.
-   */
-  private static final String LEGACY_SESSION_COOKIE_NAME = "session_token";
-
   private static final String[] PUBLIC_PATHS = {
     "/actuator/health/**",
     "/api/auth/google/token",
@@ -96,34 +84,17 @@ class SecurityConfig {
   /**
    * Bearer 토큰 추출. 모바일은 Authorization 헤더, 웹은 access HttpOnly 쿠키로 보냅니다. 헤더를 먼저 보고 없으면 access 쿠키에서
    * 읽습니다. 쿠키 이름은 설정({@code momens.auth.web.cookie.access-name})을 따릅니다.
-   *
-   * <p>전환기에는 레거시 {@code session_token} 쿠키도 마지막 fallback으로 수용합니다(ADR-0017). 조회 순서는 {@code
-   * Authorization} 헤더 → {@code access_token} 쿠키 → {@code session_token} 쿠키입니다. 디코더와 서명 키는 바꾸지 않습니다.
-   *
-   * <p>어느 단계에서 해석됐는지는 {@link BearerTokenResolutionMetrics}가 셉니다. fallback 제거 조건을 판단할 신호가 그것뿐입니다.
    */
   @Bean
-  BearerTokenResolver bearerTokenResolver(
-      AuthProperties properties, BearerTokenResolutionMetrics metrics) {
+  BearerTokenResolver bearerTokenResolver(AuthProperties properties) {
     String accessCookieName = properties.web().cookie().accessName();
     DefaultBearerTokenResolver headerResolver = new DefaultBearerTokenResolver();
     return request -> {
       String fromHeader = headerResolver.resolve(request);
       if (fromHeader != null) {
-        metrics.record(BearerTokenResolutionMetrics.Mode.HEADER);
         return fromHeader;
       }
-      String fromAccessCookie = cookieValue(request, accessCookieName);
-      if (fromAccessCookie != null) {
-        metrics.record(BearerTokenResolutionMetrics.Mode.ACCESS_COOKIE);
-        return fromAccessCookie;
-      }
-      String fromLegacyCookie = cookieValue(request, LEGACY_SESSION_COOKIE_NAME);
-      metrics.record(
-          fromLegacyCookie != null
-              ? BearerTokenResolutionMetrics.Mode.LEGACY_SESSION_COOKIE
-              : BearerTokenResolutionMetrics.Mode.NONE);
-      return fromLegacyCookie;
+      return cookieValue(request, accessCookieName);
     };
   }
 

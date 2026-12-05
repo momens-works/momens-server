@@ -15,6 +15,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import works.momens.server.common.persistence.BaseEntity;
 import works.momens.server.project.core.ProjectHealthStatus;
+import works.momens.server.project.core.ProjectStatus;
 
 /**
  * 라벨은 생성 시 한 번 발급하며 변경하지 않습니다.
@@ -91,8 +92,8 @@ class Project extends BaseEntity {
     this.workspaceId = workspaceId;
     this.name = name;
     this.description = description;
-    // INSERT 시 엔티티 값이 DB DEFAULT 보다 우선하므로, 레거시 기본값 'active'를 앱 생성에서도 보장한다.
-    this.status = status != null ? status : "active";
+    // INSERT 시 엔티티 값이 DB DEFAULT 보다 우선하므로, 기본값 'active'를 앱 생성에서도 보장한다.
+    this.status = status != null ? status : ProjectStatus.ACTIVE.value();
     this.ownerId = ownerId;
     this.targetDate = targetDate;
     this.summary = summary;

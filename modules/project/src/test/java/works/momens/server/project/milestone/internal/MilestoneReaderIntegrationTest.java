@@ -23,7 +23,6 @@ import works.momens.server.project.milestone.MilestoneReader;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({JpaAuditingConfig.class, MilestoneReaderImpl.class})
-@DisplayName("MilestoneReader 통합 테스트")
 class MilestoneReaderIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private MilestoneReader milestoneReader;

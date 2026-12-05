@@ -1,5 +1,6 @@
 package works.momens.server.project.taskupdate.internal;
 
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -7,10 +8,12 @@ import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.FieldValidationException;
+import works.momens.server.project.mention.MentionParser;
+import works.momens.server.project.mention.MentionedMemberValidator;
 import works.momens.server.project.task.TaskErrorCode;
-import works.momens.server.project.task.TaskWriteGate;
 import works.momens.server.project.taskupdate.CreateTaskUpdateCommand;
 import works.momens.server.project.taskupdate.TaskUpdateDetail;
+import works.momens.server.project.taskupdate.TaskUpdateKind;
 import works.momens.server.project.taskupdate.TaskUpdateWriter;
 
 @Service
@@ -18,12 +21,12 @@ import works.momens.server.project.taskupdate.TaskUpdateWriter;
 class TaskUpdateWriterImpl implements TaskUpdateWriter {
 
   private final TaskUpdateRepository taskUpdateRepository;
-  private final TaskWriteGate writeGate;
+  private final TaskUpdateMentionRepository taskUpdateMentionRepository;
+  private final MentionedMemberValidator mentionedMemberValidator;
 
   @Override
   @Transactional
   public TaskUpdateDetail create(CreateTaskUpdateCommand command) {
-    writeGate.requireOpen();
     String body = command.body();
     if (body == null || body.trim().isEmpty()) {
       throw FieldValidationException.forField("body");
@@ -37,14 +40,20 @@ class TaskUpdateWriterImpl implements TaskUpdateWriter {
             body.trim(),
             command.kind(),
             command.metadata());
+    Set<UUID> mentions =
+        TaskUpdateKind.COMMENT.value().equals(update.getKind())
+            ? MentionParser.extract(update.getBody(), "body")
+            : Set.of();
+    mentionedMemberValidator.requireMembers(command.workspaceId(), mentions, "body");
     taskUpdateRepository.save(update);
+    taskUpdateMentionRepository.saveAll(
+        mentions.stream().map(userId -> TaskUpdateMention.of(update, userId)).toList());
     return update.toDetail();
   }
 
   @Override
   @Transactional
   public void delete(UUID taskId, UUID updateId, UUID userId) {
-    writeGate.requireOpen();
     TaskUpdate update =
         taskUpdateRepository
             .findByIdAndTaskIdAndDeletedAtIsNull(updateId, taskId)

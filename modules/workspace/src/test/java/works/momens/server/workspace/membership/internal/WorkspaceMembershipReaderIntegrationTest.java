@@ -133,7 +133,7 @@ class WorkspaceMembershipReaderIntegrationTest extends AbstractPostgresIntegrati
   }
 
   @Test
-  @DisplayName("요청한 워크스페이스의 멤버 식별자만 반환합니다")
+  @DisplayName("요청한 워크스페이스의 멤버 식별자만 반환한다")
   void listMemberUserIdsReturnsMembersOfGivenWorkspace() {
     UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-ids");
     UUID otherWorkspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-ids-other");

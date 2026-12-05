@@ -39,9 +39,14 @@ final class OpenApiSnapshot {
     return Path.of(configured);
   }
 
+  /** 스냅샷 문서 전체를 반환합니다. */
+  static JsonNode document() throws IOException {
+    return JsonMapper.builder().build().readTree(Files.readString(path()));
+  }
+
   /** 스냅샷의 {@code paths}에 선언된 모든 엔드포인트를 반환합니다. */
   static List<OpenApiOperation> operations() throws IOException {
-    JsonNode paths = JsonMapper.builder().build().readTree(Files.readString(path())).path("paths");
+    JsonNode paths = document().path("paths");
     List<OpenApiOperation> operations = new ArrayList<>();
     for (Map.Entry<String, JsonNode> pathItem : paths.properties()) {
       for (Map.Entry<String, JsonNode> entry : pathItem.getValue().properties()) {

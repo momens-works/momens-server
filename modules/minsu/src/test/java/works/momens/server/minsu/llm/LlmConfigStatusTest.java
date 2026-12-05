@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -12,12 +13,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 class LlmConfigStatusTest {
 
   @ParameterizedTest
+  @DisplayName("지원하지 않는 provider·model·timeout·project·location 설정이면 유효하지 않다")
   @MethodSource("invalidProperties")
   void rejectsUnsupportedDeploymentConfiguration(MinsuLlmProperties properties) {
     assertThat(new LlmConfigStatus(properties).valid()).isFalse();
   }
 
   @Test
+  @DisplayName("지원하는 provider·model·location 설정이면 유효하다")
   void acceptsSupportedDeploymentConfiguration() {
     assertThat(
             new LlmConfigStatus(properties("google", "gemini-3.5-flash-lite", "project", "eu"))
@@ -26,6 +29,7 @@ class LlmConfigStatusTest {
   }
 
   @Test
+  @DisplayName("timeout이 Integer.MAX_VALUE 밀리초면 유효하다")
   void acceptsMaximumTimeout() {
     MinsuLlmProperties properties =
         new MinsuLlmProperties(

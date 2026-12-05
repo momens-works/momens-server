@@ -2,6 +2,7 @@ package works.momens.server.auth.internal.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -28,6 +29,7 @@ class DevTokenConfigProfileTest {
               "momens.auth.dev-token.allowed-emails=a@b.com");
 
   @Test
+  @DisplayName("prod 프로필에서는 DevTokenConfig를 등록하지 않는다")
   void devTokenConfigAbsentUnderProdProfile() {
     runner
         .withInitializer(context -> context.getEnvironment().setActiveProfiles("prod"))
@@ -35,11 +37,13 @@ class DevTokenConfigProfileTest {
   }
 
   @Test
+  @DisplayName("활성 프로필이 없으면 DevTokenConfig를 등록하지 않는다")
   void devTokenConfigAbsentWhenNoProfileActive() {
     runner.run(context -> assertThat(context).doesNotHaveBean(DevTokenConfig.class));
   }
 
   @ParameterizedTest
+  @DisplayName("prod가 dev 계열 프로필과 함께 활성이면 DevTokenConfig를 등록하지 않는다")
   @ValueSource(strings = {"dev", "local", "test"})
   void devTokenConfigAbsentWhenProdActiveWithDevProfile(String devProfile) {
     runner
@@ -48,6 +52,7 @@ class DevTokenConfigProfileTest {
   }
 
   @Test
+  @DisplayName("시크릿이 32자보다 짧으면 설정 바인딩에 실패한다")
   void secretShorterThan32FailsToBind() {
     new ApplicationContextRunner()
         .withUserConfiguration(PropsOnlyConfig.class)

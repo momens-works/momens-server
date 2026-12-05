@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -36,6 +37,7 @@ class RefreshTokenReuseIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private JwtTokenService jwtTokenService;
 
   @Test
+  @DisplayName("폐기된 refresh token을 재사용하면 거부하고 회전된 토큰까지 폐기한다")
   void reusingRevokedRefreshTokenRevokesTheRotatedSession() {
     UUID userId = UUID.randomUUID();
     TokenPair first = jwtTokenService.issueTokenPair(userId, ClientType.MOBILE, "iPhone");

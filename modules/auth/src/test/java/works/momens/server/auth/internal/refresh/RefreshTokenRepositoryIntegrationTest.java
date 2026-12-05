@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -22,6 +23,7 @@ class RefreshTokenRepositoryIntegrationTest extends AbstractPostgresIntegrationT
   @Autowired private TestEntityManager entityManager;
 
   @Test
+  @DisplayName("refresh token을 저장하고 hash로 조회한다")
   void savesAndFindsRefreshTokenByHash() {
     RefreshToken saved =
         refreshTokenRepository.save(
@@ -45,6 +47,7 @@ class RefreshTokenRepositoryIntegrationTest extends AbstractPostgresIntegrationT
   }
 
   @Test
+  @DisplayName("세션 범위의 활성 토큰만 폐기하고 다른 device 토큰은 유지한다")
   void revokesActiveTokensInSessionScope() {
     UUID userId = UUID.randomUUID();
     Instant now = Instant.now();

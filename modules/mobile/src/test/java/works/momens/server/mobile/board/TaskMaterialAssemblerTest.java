@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -29,6 +30,7 @@ class TaskMaterialAssemblerTest {
   private static final Instant OCCURRED_AT = Instant.parse("2026-06-28T00:48:00Z");
 
   @Test
+  @DisplayName("자료 조회는 두 번의 일괄 조회로 연결 순서를 유지하고 없는 source ref는 건너뛴다")
   void getMaterialsKeepsLinkOrderAndSkipsMissingSourceRefInTwoBatchQueries() {
     UUID taskId = UUID.randomUUID();
     UUID figma = UUID.randomUUID();
@@ -54,6 +56,7 @@ class TaskMaterialAssemblerTest {
   }
 
   @Test
+  @DisplayName("자료 개수는 두 번의 일괄 조회로 살아 있는 source ref만 센다")
   void countMaterialsUsesSameLiveSourceCriterionInTwoBatchQueries() {
     UUID linked = UUID.randomUUID();
     UUID unlinked = UUID.randomUUID();

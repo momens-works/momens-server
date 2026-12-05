@@ -22,6 +22,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -32,13 +33,14 @@ import works.momens.server.minsu.SignalTaskDraftInput;
 import works.momens.server.minsu.TaskDraft;
 import works.momens.server.minsu.draft.config.MinsuAsyncProperties;
 import works.momens.server.minsu.draft.config.MinsuConfigStatus;
-import works.momens.server.minsu.draft.json.MinsuJson;
 import works.momens.server.minsu.draft.ledger.TaskDraftGenerationEnroller;
 import works.momens.server.minsu.draft.prompt.SignalTaskDraftPrompt;
 import works.momens.server.minsu.llm.LlmClient;
 import works.momens.server.minsu.llm.LlmRequest;
 import works.momens.server.minsu.llm.LlmResponse;
 import works.momens.server.minsu.llm.LlmTimeoutException;
+import works.momens.server.minsu.llm.LlmUseCase;
+import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.minsu.llm.MinsuLlmProperties;
 import works.momens.server.minsu.llm.ModelSelection;
 import works.momens.server.minsu.llm.ModelSelectionPolicy;
@@ -49,7 +51,8 @@ import works.momens.server.project.task.TaskRole;
 class DefaultSignalTaskDraftGeneratorTest {
 
   private static final ModelSelection SELECTION =
-      new ModelSelection("google", "gemini-3.5-flash-lite", "project", "global");
+      new ModelSelection(
+          LlmUseCase.SIGNAL_TASK_DRAFT, "google", "gemini-3.5-flash-lite", "project", "global");
 
   /** 동기 경로의 SDK timeout. 비동기 값과 별도 키다. */
   private static final Duration SYNC_TIMEOUT = Duration.ofSeconds(8);
@@ -77,6 +80,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("유효한 구조화 응답이면 provider를 한 번 호출하고 그 draft를 반환한다")
   void returnsValidatedStructuredOutput() {
     CapturingClient client =
         responding(success("{\"title\":\"권한 흐름 점검\",\"role\":\"backend\",\"priority\":\"high\"}"));
@@ -88,6 +92,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("title이 최대 길이를 넘으면 surrogate pair를 쪼개지 않고 자른다")
   void truncatesTitleWithoutSplittingSurrogatePair() {
     String head = "가".repeat(TaskPolicy.TITLE_MAX_LENGTH - 1);
     CapturingClient client =
@@ -101,6 +106,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("title을 자른 뒤 끝에 남은 공백을 제거한다")
   void stripsTrailingSpaceAfterTruncatingTitle() {
     String head = "가".repeat(TaskPolicy.TITLE_MAX_LENGTH - 1);
     CapturingClient client =
@@ -112,6 +118,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("모델 title이 비어 있으면 정규화한 signal title을 쓴다")
   void usesNormalizedSignalTitleWhenModelTitleIsBlank() {
     CapturingClient client =
         responding(success("{\"title\":\"  \",\"role\":\"design\",\"priority\":\"medium\"}"));
@@ -125,6 +132,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("title만 대체하면 generated_title_fallback outcome과 fallback.reason none으로 기록한다")
   void recordsTitleFallbackAsGeneratedOutcomeWithoutFallbackReason() {
     SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
     CapturingClient client =
@@ -145,6 +153,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @ParameterizedTest
+  @DisplayName("role이나 priority가 유효하지 않으면 draft 전체를 fallback으로 대체한다")
   @MethodSource("invalidEnumResponses")
   void fallsBackWholeDraftForInvalidRoleOrPriority(String response) {
     TaskDraft result =
@@ -154,6 +163,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @ParameterizedTest
+  @DisplayName("provider 응답이 유효하지 않으면 fallback draft를 반환한다")
   @MethodSource("invalidResponses")
   void fallsBackForInvalidProviderResponse(LlmResponse response) {
     TaskDraft result = generator(responding(response), true, true).prepare(input()).draft();
@@ -162,6 +172,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @ParameterizedTest
+  @DisplayName("provider 오류가 나면 한 번만 호출하고 fallback draft를 반환한다")
   @MethodSource("providerErrors")
   void callsProviderOnceAndFallsBackForProviderErrors(RuntimeException error) {
     CapturingClient client = failing(error);
@@ -173,6 +184,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("provider timeout이면 한 번만 호출하고 fallback.reason timeout으로 따로 기록한다")
   void callsProviderOnceAndRecordsTimeoutFallbackSeparately() {
     RecordingObservationHandler handler = new RecordingObservationHandler();
     ObservationRegistry registry = ObservationRegistry.create();
@@ -205,6 +217,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("draft가 꺼져 있으면 provider를 호출하지 않고 fallback draft를 반환한다")
   void doesNotCallProviderWhenDisabled() {
     CapturingClient client = responding(success("{}"));
 
@@ -215,6 +228,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("비동기 적재가 켜져 있으면 provider를 호출하지 않고 fallback draft를 적재기에 봉인한다")
   void doesNotCallProviderWhenAsyncEnrollIsEnabled() {
     // 이 설계의 목적 자체다. 비동기 활성인데 요청 경로에서 provider를 부르면 8초 예산이 그대로 남는다.
     SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
@@ -241,6 +255,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("enroll은 준비한 draft를 그대로 적재기에 넘긴다")
   void enrollsWithTheDraftThatWasWrittenToTasks() {
     UUID taskId = UUID.randomUUID();
     UUID workspaceId = UUID.randomUUID();
@@ -261,6 +276,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("비동기 적재가 꺼져 있으면 동기 생성한 draft를 쓰고 적재기를 호출하지 않는다")
   void doesNotEnrollWhenAsyncIsDisabled() {
     CapturingClient client =
         responding(success("{\"title\":\"점검\",\"role\":\"pm\",\"priority\":\"medium\"}"));
@@ -274,6 +290,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("비동기 적재가 켜져 있어도 draft가 꺼져 있으면 provider와 적재기를 호출하지 않는다")
   void doesNotEnrollWhenProviderIsDisabledEvenIfEnrollIsOn() {
     // 생성할 수단이 없는데 원장만 쌓이면 deadline까지 generating으로 남았다 닫힐 뿐이다.
     CapturingClient client = responding(success("{}"));
@@ -290,6 +307,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("설정이 유효하지 않으면 provider를 호출하지 않고 fallback draft를 반환한다")
   void doesNotCallProviderWhenConfigIsInvalid() {
     CapturingClient client = responding(success("{}"));
 
@@ -300,6 +318,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("description·impact·evidence가 모두 없으면 provider를 호출하지 않는다")
   void doesNotCallProviderWithoutDescriptionImpactOrEvidence() {
     CapturingClient client = responding(success("{}"));
     SignalTaskDraftInput insufficient =
@@ -312,6 +331,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("생성에 성공하면 observation을 시작·종료하고 low cardinality 키를 기록한다")
   void createsAndStopsObservationWithLowCardinalityKeysOnSuccess() {
     RecordingObservationHandler handler = new RecordingObservationHandler();
     ObservationRegistry registry = ObservationRegistry.create();
@@ -341,6 +361,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("provider가 예외를 던지면 observation을 종료하고 오류를 기록한다")
   void stopsObservationAndRecordsErrorWhenProviderThrows() {
     RecordingObservationHandler handler = new RecordingObservationHandler();
     ObservationRegistry registry = ObservationRegistry.create();
@@ -360,7 +381,8 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
-  void recordsSafetyFinishReasonAsInvalidResponseWithTokenUsage() {
+  @DisplayName("SAFETY로 종료된 응답은 invalid_response fallback으로 기록한다")
+  void recordsSafetyFinishReasonAsInvalidResponse() {
     RecordingObservationHandler handler = new RecordingObservationHandler();
     ObservationRegistry registry = ObservationRegistry.create();
     registry.observationConfig().observationHandler(handler);
@@ -385,15 +407,6 @@ class DefaultSignalTaskDraftGeneratorTest {
                         .counter()
                         .count())
                 .isEqualTo(1),
-        // 허용된 세 type이 모두 기록되는지 값까지 본다. prompt만 보면 candidate·thoughts가 빠져도 통과한다.
-        () -> assertThat(tokenAmount(meterRegistry, "prompt")).isEqualTo(10),
-        () -> assertThat(tokenAmount(meterRegistry, "candidate")).isEqualTo(7),
-        () -> assertThat(tokenAmount(meterRegistry, "thoughts")).isEqualTo(3),
-        // total은 나머지를 포함하므로 시계열로 두면 type을 가로지른 합산이 이중 계상된다.
-        // 지표 규약(docs/rules/observability.md)이 금지하는 형태라 되살아나지 않게 고정한다.
-        () ->
-            assertThat(meterRegistry.find("momens.minsu.llm.tokens").tag("type", "total").summary())
-                .isNull(),
         () ->
             assertThat(
                     handler.stoppedContext.getLowCardinalityKeyValues().stream()
@@ -412,6 +425,7 @@ class DefaultSignalTaskDraftGeneratorTest {
    * 않게 늘어난 시계열을 잡기 위해 함께 둔다.
    */
   @Test
+  @DisplayName("모든 outcome의 요청 counter를 0으로 미리 등록한다")
   void preRegistersRequestCountersForEveryOutcome() {
     SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
@@ -434,11 +448,8 @@ class DefaultSignalTaskDraftGeneratorTest {
                         .isZero()));
   }
 
-  private static double tokenAmount(SimpleMeterRegistry meterRegistry, String type) {
-    return meterRegistry.get("momens.minsu.llm.tokens").tag("type", type).summary().totalAmount();
-  }
-
   @Test
+  @DisplayName("invalid_response fallback은 WARN으로 로그를 남긴다")
   void logsInvalidResponseAtWarn() {
     List<ILoggingEvent> events =
         captureLogs(() ->
@@ -459,6 +470,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("invalid_output fallback은 WARN으로 로그를 남긴다")
   void logsInvalidOutputAtWarn() {
     List<ILoggingEvent> events =
         captureLogs(() ->
@@ -477,6 +489,7 @@ class DefaultSignalTaskDraftGeneratorTest {
   }
 
   @Test
+  @DisplayName("생성에 성공하면 DEBUG로 로그를 남긴다")
   void logsGeneratedResponseAtDebug() {
     List<ILoggingEvent> events =
         captureLogs(() ->
