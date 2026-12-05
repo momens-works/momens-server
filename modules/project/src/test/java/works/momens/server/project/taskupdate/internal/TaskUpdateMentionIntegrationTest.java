@@ -120,7 +120,7 @@ class TaskUpdateMentionIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("역방향 조회는 삭제된 댓글과 삭제된 태스크의 댓글을 제외하고 최근 멘션 순으로 반환한다")
+  @DisplayName("역방향 조회는 삭제된 댓글만 제외하고 최근 멘션 순으로 반환하며 태스크의 삭제 여부는 거르지 않는다")
   void findsActiveCommentsByMentionedUser() {
     UUID older = comment(mention(alice)).id();
     UUID newer = comment(mention(alice)).id();
@@ -142,6 +142,7 @@ class TaskUpdateMentionIntegrationTest extends AbstractPostgresIntegrationTest {
     entityManager.flush();
     setMentionedAt(older, Instant.parse("2026-11-01T00:00:00Z"));
     setMentionedAt(newer, Instant.parse("2026-11-02T00:00:00Z"));
+    setMentionedAt(onDeletedTask, Instant.parse("2026-11-03T00:00:00Z"));
     entityManager
         .getEntityManager()
         .createNativeQuery("UPDATE tasks SET deleted_at = NOW() WHERE id = ?1")
@@ -149,8 +150,8 @@ class TaskUpdateMentionIntegrationTest extends AbstractPostgresIntegrationTest {
         .executeUpdate();
 
     assertThat(taskUpdateMentionRepository.findActiveTaskUpdateIdsByMentionedUser(alice, 10))
-        .containsExactly(newer, older)
-        .doesNotContain(deletedComment, onDeletedTask);
+        .containsExactly(onDeletedTask, newer, older)
+        .doesNotContain(deletedComment);
   }
 
   @Test
