@@ -38,6 +38,20 @@
       ]
     },
     {
+      "name": "참조 라벨의 앞뒤 공백과 연속 공백은 무시",
+      "markdown": "[@홍길동][ r  x ]\n\n[r x]: momens://user/0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f",
+      "mentions": [
+        "0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f"
+      ]
+    },
+    {
+      "name": "참조 라벨은 유니코드 대소문자 접기로 비교",
+      "markdown": "[ẞ]\n\n[ss]: momens://user/0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f",
+      "mentions": [
+        "0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f"
+      ]
+    },
+    {
       "name": "꺾쇠로 감싼 destination",
       "markdown": "[@홍길동](<momens://user/0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f>)",
       "mentions": [
@@ -76,6 +90,11 @@
       "mentions": []
     },
     {
+      "name": "대문자 스킴의 destination",
+      "markdown": "[@홍길동](MOMENS://user/0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f)",
+      "mentions": []
+    },
+    {
       "name": "인라인 코드",
       "markdown": "`[@홍길동](momens://user/0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f)`",
       "mentions": []
@@ -89,6 +108,13 @@
       "name": "물결표 펜스 코드 블록",
       "markdown": "~~~md\n[@홍길동](momens://user/0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f)\n~~~",
       "mentions": []
+    },
+    {
+      "name": "info string에 백틱이 있으면 펜스가 아님",
+      "markdown": "``` a`b\n[@홍길동](momens://user/0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f)\n```",
+      "mentions": [
+        "0b5e7a4c-3f1d-4c2a-9e8b-1a2b3c4d5e6f"
+      ]
     },
     {
       "name": "들여쓰기한 줄은 코드 블록이 아닌 문단",
