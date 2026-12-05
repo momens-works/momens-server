@@ -921,12 +921,12 @@
         "description" : "웹 작업 업데이트 생성 요청",
         "properties" : {
           "body" : {
-            "description" : "업데이트 본문. kind가 `comment`이면 `[@표시이름](momens://user/<UUID>)` 링크를 멘션으로 저장합니다.",
+            "description" : "업데이트 본문. `[@표시이름](momens://user/<UUID>)` 링크를 멘션으로 저장합니다.",
             "type" : "string"
           },
           "kind" : {
             "default" : "comment",
-            "description" : "업데이트 kind",
+            "description" : "업데이트 kind. 사용자는 댓글만 작성할 수 있어 `update`는 400으로 거부합니다.",
             "enum" : [
               "comment",
               "update"
@@ -12303,16 +12303,6 @@
                         "message" : "프로젝트를 찾을 수 없습니다."
                       }
                     }
-                  },
-                  "WORKSPACE_MEMBER_NOT_FOUND" : {
-                    "description" : "워크스페이스 멤버를 찾을 수 없습니다.",
-                    "summary" : "WORKSPACE_MEMBER_NOT_FOUND",
-                    "value" : {
-                      "error" : {
-                        "code" : "WORKSPACE_MEMBER_NOT_FOUND",
-                        "message" : "워크스페이스 멤버를 찾을 수 없습니다."
-                      }
-                    }
                   }
                 }
               }
@@ -12833,16 +12823,6 @@
                       "error" : {
                         "code" : "SIGNAL_NOT_FOUND",
                         "message" : "시그널을 찾을 수 없습니다."
-                      }
-                    }
-                  },
-                  "WORKSPACE_MEMBER_NOT_FOUND" : {
-                    "description" : "워크스페이스 멤버를 찾을 수 없습니다.",
-                    "summary" : "WORKSPACE_MEMBER_NOT_FOUND",
-                    "value" : {
-                      "error" : {
-                        "code" : "WORKSPACE_MEMBER_NOT_FOUND",
-                        "message" : "워크스페이스 멤버를 찾을 수 없습니다."
                       }
                     }
                   }
@@ -13910,16 +13890,6 @@
                       "error" : {
                         "code" : "TASK_NOT_FOUND",
                         "message" : "작업을 찾을 수 없습니다."
-                      }
-                    }
-                  },
-                  "WORKSPACE_MEMBER_NOT_FOUND" : {
-                    "description" : "워크스페이스 멤버를 찾을 수 없습니다.",
-                    "summary" : "WORKSPACE_MEMBER_NOT_FOUND",
-                    "value" : {
-                      "error" : {
-                        "code" : "WORKSPACE_MEMBER_NOT_FOUND",
-                        "message" : "워크스페이스 멤버를 찾을 수 없습니다."
                       }
                     }
                   }
@@ -15862,16 +15832,6 @@
                       "error" : {
                         "code" : "PROJECT_NOT_FOUND",
                         "message" : "프로젝트를 찾을 수 없습니다."
-                      }
-                    }
-                  },
-                  "WORKSPACE_MEMBER_NOT_FOUND" : {
-                    "description" : "워크스페이스 멤버를 찾을 수 없습니다.",
-                    "summary" : "WORKSPACE_MEMBER_NOT_FOUND",
-                    "value" : {
-                      "error" : {
-                        "code" : "WORKSPACE_MEMBER_NOT_FOUND",
-                        "message" : "워크스페이스 멤버를 찾을 수 없습니다."
                       }
                     }
                   }
@@ -17946,16 +17906,6 @@
                       "error" : {
                         "code" : "TASK_NOT_FOUND",
                         "message" : "작업을 찾을 수 없습니다."
-                      }
-                    }
-                  },
-                  "WORKSPACE_MEMBER_NOT_FOUND" : {
-                    "description" : "워크스페이스 멤버를 찾을 수 없습니다.",
-                    "summary" : "WORKSPACE_MEMBER_NOT_FOUND",
-                    "value" : {
-                      "error" : {
-                        "code" : "WORKSPACE_MEMBER_NOT_FOUND",
-                        "message" : "워크스페이스 멤버를 찾을 수 없습니다."
                       }
                     }
                   }
@@ -20119,16 +20069,6 @@
                       "error" : {
                         "code" : "TASK_NOT_FOUND",
                         "message" : "작업을 찾을 수 없습니다."
-                      }
-                    }
-                  },
-                  "WORKSPACE_MEMBER_NOT_FOUND" : {
-                    "description" : "워크스페이스 멤버를 찾을 수 없습니다.",
-                    "summary" : "WORKSPACE_MEMBER_NOT_FOUND",
-                    "value" : {
-                      "error" : {
-                        "code" : "WORKSPACE_MEMBER_NOT_FOUND",
-                        "message" : "워크스페이스 멤버를 찾을 수 없습니다."
                       }
                     }
                   }

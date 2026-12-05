@@ -54,10 +54,9 @@ class TaskWriterImpl implements TaskWriter {
     validateReferences(
         command.workspaceId(), command.projectId(), command.milestoneId(), command.assigneeId());
     Set<UUID> mentions = MentionParser.extract(command.description(), "description");
-    mentionedMemberValidator.requireMembers(command.workspaceId(), mentions);
+    mentionedMemberValidator.requireMembers(command.workspaceId(), mentions, "description");
     String label = labelAllocator.allocateMomLabel(command.workspaceId());
-    Task task = Task.create(command, label);
-    task.replaceMentions(mentions);
+    Task task = Task.create(command, label, mentions);
     taskRepository.save(task);
     appendCreatedEvent(task);
     taskRepository.flush();
@@ -74,17 +73,20 @@ class TaskWriterImpl implements TaskWriter {
     if (!Objects.equals(task.getAssigneeId(), command.assigneeId())) {
       validateReferences(task.getWorkspaceId(), task.getProjectId(), null, command.assigneeId());
     }
-    // 모바일 요청은 본문을 purpose 필드로 보냅니다.
-    Set<UUID> mentions = extractMentions(task, command.purpose(), "purpose");
+    // 모바일 요청은 본문을 purpose 필드로 보냅니다. 담당자처럼 본문이 바뀐 경우에만 멘션을 다시 판정합니다.
+    Set<UUID> mentions =
+        Objects.equals(task.getDescription(), command.purpose())
+            ? Set.copyOf(task.getMentionedUserIds())
+            : extractMentions(task, command.purpose(), "purpose");
     task.update(
         command.title(),
         command.roles(),
         command.priority(),
         command.status(),
         command.purpose(),
+        mentions,
         command.assigneeId(),
         command.dueDate());
-    task.replaceMentions(mentions);
     validateChecklistItemIds(task, command.checklistItems());
     task.replaceChecklist(command.checklistItems());
     appendUpdatedEventIfChanged(task, before);
@@ -113,6 +115,7 @@ class TaskWriterImpl implements TaskWriter {
         command.title(),
         command.titleSet(),
         command.description(),
+        mentions,
         command.descriptionSet(),
         command.status(),
         command.statusSet(),
@@ -126,9 +129,6 @@ class TaskWriterImpl implements TaskWriter {
         command.assigneeSet(),
         command.dueDate(),
         command.dueDateSet());
-    if (mentions != null) {
-      task.replaceMentions(mentions);
-    }
     appendUpdatedEventIfChanged(task, before);
     taskRepository.flush();
     return TaskSnapshotMapper.toSnapshot(task);
@@ -228,7 +228,8 @@ class TaskWriterImpl implements TaskWriter {
    */
   private Set<UUID> extractMentions(Task task, String description, String field) {
     Set<UUID> mentions = MentionParser.extract(description, field);
-    mentionedMemberValidator.requireMembers(task.getWorkspaceId(), task.newMentions(mentions));
+    mentionedMemberValidator.requireMembers(
+        task.getWorkspaceId(), task.newMentions(mentions), field);
     return mentions;
   }
 

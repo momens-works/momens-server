@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,8 +23,8 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import works.momens.server.common.api.BusinessException;
-import works.momens.server.common.api.CommonErrorCode;
+import works.momens.server.common.api.FieldValidationDetails;
+import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.outbox.OutboxAppender;
@@ -39,7 +40,6 @@ import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.task.TaskWriter;
 import works.momens.server.project.task.UpdateTaskCommand;
 import works.momens.server.workspace.label.LabelAllocator;
-import works.momens.server.workspace.membership.MembershipErrorCode;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
@@ -93,12 +93,7 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
   void patchAppliesOnlyDifference() {
     UUID taskId = create(mention(alice) + " " + mention(bob));
     Instant keptAt = Instant.parse("2026-11-10T00:00:00Z");
-    entityManager
-        .getEntityManager()
-        .createNativeQuery("UPDATE task_mentions SET created_at = ?1 WHERE task_id = ?2")
-        .setParameter(1, keptAt)
-        .setParameter(2, taskId)
-        .executeUpdate();
+    setMentionedAt(taskId, keptAt);
     entityManager.clear();
     UUID carol = ProjectSeedSql.insertUser(entityManager, "carol@momens.works");
 
@@ -132,10 +127,7 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID outsider = ProjectSeedSql.insertUser(entityManager, "outsider@momens.works");
     when(workspaceMembershipReader.roleOf(workspaceId, outsider)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> taskWriter.update(update(taskId, mention(outsider))))
-        .isInstanceOf(BusinessException.class)
-        .extracting(exception -> ((BusinessException) exception).getErrorCode())
-        .isEqualTo(MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND);
+    assertRejectedField(() -> taskWriter.update(update(taskId, mention(outsider))), "purpose");
     entityManager.clear();
     assertThat(taskRepository.findById(taskId).orElseThrow().getDescription())
         .isEqualTo(mention(alice));
@@ -160,10 +152,7 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID outsider = ProjectSeedSql.insertUser(entityManager, "outsider@momens.works");
     when(workspaceMembershipReader.roleOf(workspaceId, outsider)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> create(mention(outsider)))
-        .isInstanceOf(BusinessException.class)
-        .extracting(exception -> ((BusinessException) exception).getErrorCode())
-        .isEqualTo(MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND);
+    assertRejectedField(() -> create(mention(outsider)), "description");
     assertThat(taskRepository.count()).isZero();
   }
 
@@ -174,10 +163,8 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID outsider = ProjectSeedSql.insertUser(entityManager, "outsider@momens.works");
     when(workspaceMembershipReader.roleOf(workspaceId, outsider)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> taskWriter.patch(patchDescription(taskId, mention(outsider))))
-        .isInstanceOf(BusinessException.class)
-        .extracting(exception -> ((BusinessException) exception).getErrorCode())
-        .isEqualTo(MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND);
+    assertRejectedField(
+        () -> taskWriter.patch(patchDescription(taskId, mention(outsider))), "description");
     entityManager.clear();
     assertThat(taskRepository.findById(taskId).orElseThrow().getDescription())
         .isEqualTo(mention(alice));
@@ -210,21 +197,38 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
     entityManager.clear();
     when(workspaceMembershipReader.roleOf(workspaceId, alice)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> taskWriter.patch(patchDescription(taskId, mention(alice))))
-        .isInstanceOf(BusinessException.class)
-        .extracting(exception -> ((BusinessException) exception).getErrorCode())
-        .isEqualTo(MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND);
+    assertRejectedField(
+        () -> taskWriter.patch(patchDescription(taskId, mention(alice))), "description");
   }
 
   @Test
-  @DisplayName("UUID 형식이 잘못된 멘션은 요청 필드의 검증 오류로 거부한다")
-  void rejectsInvalidUuid() {
+  @DisplayName("UUID 형식이 잘못된 멘션은 경로마다 본문을 보낸 요청 필드의 검증 오류로 거부한다")
+  void rejectsInvalidUuidWithRequestField() {
+    String invalid = "[@홍길동](momens://user/abc)";
     UUID taskId = create(null);
 
-    assertThatThrownBy(() -> taskWriter.update(update(taskId, "[@홍길동](momens://user/abc)")))
-        .isInstanceOf(BusinessException.class)
-        .extracting(exception -> ((BusinessException) exception).getErrorCode())
-        .isEqualTo(CommonErrorCode.COMMON_VALIDATION_FAILED);
+    assertRejectedField(() -> create(invalid), "description");
+    assertRejectedField(() -> taskWriter.patch(patchDescription(taskId, invalid)), "description");
+    assertRejectedField(() -> taskWriter.update(update(taskId, invalid)), "purpose");
+  }
+
+  @Test
+  @DisplayName("본문이 그대로인 모바일 수정은 멘션을 다시 판정하지 않는다")
+  void updateWithSamePurposeSkipsMentionJudgement() {
+    String invalid = "[@홍길동](momens://user/abc)";
+    UUID taskId = create(null);
+    entityManager
+        .getEntityManager()
+        .createNativeQuery("UPDATE tasks SET description = ?1 WHERE id = ?2")
+        .setParameter(1, invalid)
+        .setParameter(2, taskId)
+        .executeUpdate();
+    entityManager.clear();
+
+    taskWriter.update(update(taskId, invalid));
+    entityManager.flush();
+
+    assertThat(mentionedUsers(taskId)).isEmpty();
   }
 
   @Test
@@ -246,12 +250,8 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
   @DisplayName("역방향 조회 SQL은 멘션 사용자와 생성 시각 인덱스를 사용할 수 있다")
   void reverseLookupCanUseIndex() {
     create(mention(alice));
-    // 데이터가 적으면 정렬 비용이 작아 정렬 노드를 쓰는 계획이 선택됩니다. 인덱스가 조건과 최근 순 정렬을 함께 처리할 수 있는지
-    // 확인하려고 순차 스캔과 정렬을 모두 끕니다.
-    entityManager
-        .getEntityManager()
-        .createNativeQuery("SET LOCAL enable_seqscan = off")
-        .executeUpdate();
+    // 데이터가 적으면 정렬 비용이 작아 정렬 노드를 쓰는 계획이 선택됩니다. 인덱스가 최근 순 정렬까지 처리할 수 있는지 확인하려고
+    // 정렬을 끕니다.
     entityManager
         .getEntityManager()
         .createNativeQuery("SET LOCAL enable_sort = off")
@@ -329,6 +329,16 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
         purpose,
         List.of(),
         null);
+  }
+
+  private static void assertRejectedField(ThrowingCallable call, String field) {
+    assertThatThrownBy(call)
+        .isInstanceOfSatisfying(
+            FieldValidationException.class,
+            exception ->
+                assertThat(((FieldValidationDetails) exception.getDetails()).fields())
+                    .extracting(FieldValidationDetails.FieldViolation::field)
+                    .containsExactly(field));
   }
 
   private void setMentionedAt(UUID taskId, Instant createdAt) {

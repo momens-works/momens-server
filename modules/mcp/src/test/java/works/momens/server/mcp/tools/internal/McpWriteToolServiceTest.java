@@ -66,7 +66,6 @@ import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 import works.momens.server.workspace.core.WorkspaceDetail;
 import works.momens.server.workspace.core.WorkspaceReader;
-import works.momens.server.workspace.membership.MembershipErrorCode;
 import works.momens.server.workspace.membership.WorkspaceMembershipDetail;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceRole;
@@ -629,13 +628,6 @@ class McpWriteToolServiceTest {
         .patch(any());
     assertThat(text(call("update_task", "{\"task\":\"MOM-0993\"}")))
         .isEqualTo("Resource not found in this workspace.");
-    doThrow(
-            new BusinessException(
-                MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND, Map.of("user_id", "private")))
-        .when(taskWriter)
-        .patch(any());
-    assertThat(text(call("update_task", "{\"task\":\"MOM-0993\"}")))
-        .isEqualTo("A mentioned user is not a member of this workspace.");
     doThrow(new OptimisticLockingFailureException("private SQL")).when(taskWriter).patch(any());
     assertThat(text(call("update_task", "{\"task\":\"MOM-0993\"}")))
         .contains("Conflict:")

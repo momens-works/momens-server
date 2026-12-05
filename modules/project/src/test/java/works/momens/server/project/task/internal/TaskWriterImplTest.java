@@ -175,7 +175,8 @@ class TaskWriterImplTest {
                 TaskPriority.HIGH,
                 null,
                 UUID.randomUUID()),
-            "MOM-0003");
+            "MOM-0003",
+            Set.of());
     when(taskRepository.findForMutation(task.getId())).thenReturn(Optional.of(task));
 
     taskWriter.patch(
@@ -222,7 +223,8 @@ class TaskWriterImplTest {
                 TaskPriority.HIGH,
                 null,
                 UUID.randomUUID()),
-            "MOM-0004");
+            "MOM-0004",
+            Set.of());
     when(taskRepository.findForMutation(task.getId())).thenReturn(Optional.of(task));
     when(workspaceMembershipReader.roleOf(workspaceId, assigneeId)).thenReturn(Optional.empty());
 
@@ -416,7 +418,8 @@ class TaskWriterImplTest {
             TaskPriority.HIGH,
             null,
             UUID.randomUUID()),
-        "MOM-0005");
+        "MOM-0005",
+        Set.of());
   }
 
   private UpdateTaskCommand updateCommand(UUID taskId, String title) {

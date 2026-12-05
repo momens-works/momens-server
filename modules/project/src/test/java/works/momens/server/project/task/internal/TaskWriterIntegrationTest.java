@@ -502,7 +502,8 @@ class TaskWriterIntegrationTest extends AbstractPostgresIntegrationTest {
                         TaskPriority.MEDIUM,
                         null,
                         creatorId),
-                    null))
+                    null,
+                    Set.of()))
             .getId();
     return new Fixture(workspaceId, projectId, taskId, creatorId);
   }
