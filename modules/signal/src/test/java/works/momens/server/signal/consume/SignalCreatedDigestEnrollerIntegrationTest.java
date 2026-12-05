@@ -114,6 +114,19 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
   }
 
   @Test
+  @DisplayName("시그널 생성 이외의 이벤트로는 요약 문단 생성을 요청하지 않는다")
+  void skipsEventsOtherThanSignalCreated() {
+    UUID signal = insertSignal("처리된 시그널", Instant.parse("2026-12-03T01:00:00Z"), null);
+    stubEvents(
+        signalEvent(1L, signal, "signal.dismissed"),
+        signalEvent(2L, signal, "signal.converted_to_task"));
+
+    enroller.enroll();
+
+    assertThat(enrolledInputs()).isEmpty();
+  }
+
+  @Test
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
   @DisplayName("요약 문단 생성 요청 접수에 실패하면 소비 위치를 유지하고, 재시도에 성공하면 소비 위치를 갱신한다")
   void reEnrollsSameInputAfterEnrollFailure() {
@@ -167,8 +180,12 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
   }
 
   private static OutboxEventView signalCreated(long id, UUID signalId) {
+    return signalEvent(id, signalId, "signal.created");
+  }
+
+  private static OutboxEventView signalEvent(long id, UUID signalId, String eventType) {
     return new OutboxEventView(
-        id, WORKSPACE_ID, "signal", signalId.toString(), "signal.created", Instant.now());
+        id, WORKSPACE_ID, "signal", signalId.toString(), eventType, Instant.now());
   }
 
   private long lastOutboxId() {
