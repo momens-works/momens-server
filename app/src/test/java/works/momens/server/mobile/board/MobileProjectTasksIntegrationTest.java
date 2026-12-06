@@ -401,7 +401,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"title\":\"after-edit\",\"roles\":[\"backend\"],\"assignee_id\":null,"
+                    "{\"title\":\"after-edit\",\"roles\":[\"design\",\"pm\"],\"assignee_id\":null,"
                         + "\"priority\":\"high\",\"status\":\"todo\",\"purpose\":\"\","
                         + "\"checklist_items\":[]}"))
         .andExpect(status().isNoContent());
@@ -409,6 +409,10 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
     assertThat(
             jdbcTemplate.queryForObject("SELECT title FROM tasks WHERE id = ?", String.class, task))
         .isEqualTo("after-edit");
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT role FROM task_roles WHERE task_id = ?", String.class, task))
+        .containsExactlyInAnyOrder("design", "pm");
     assertThat(dueDateOf(task)).isEqualTo(dueDate);
   }
 
