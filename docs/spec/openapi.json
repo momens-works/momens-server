@@ -838,20 +838,8 @@
             "example" : "medium",
             "type" : "string"
           },
-          "role" : {
-            "deprecated" : true,
-            "description" : "`roles`로 대체된 필드입니다. `roles` 없이 `role`만 보내면 해당 role 하나로 태스크를 생성합니다.",
-            "enum" : [
-              "pm",
-              "design",
-              "backend",
-              "frontend"
-            ],
-            "example" : "backend",
-            "type" : "string"
-          },
           "roles" : {
-            "description" : "role 목록입니다. `role`을 보내지 않으면 필수입니다.",
+            "description" : "role 목록입니다.",
             "items" : {
               "enum" : [
                 "pm",
@@ -876,6 +864,7 @@
         },
         "required" : [
           "priority",
+          "roles",
           "title"
         ],
         "type" : "object"
@@ -2989,15 +2978,6 @@
             "example" : "low",
             "type" : "string"
           },
-          "role" : {
-            "deprecated" : true,
-            "description" : "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환하며, 지정된 role이 없으면 `null`을 반환합니다.",
-            "example" : "pm",
-            "type" : [
-              "string",
-              "null"
-            ]
-          },
           "roles" : {
             "description" : "role 목록입니다. `items.enum`에 나열된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다.",
             "items" : {
@@ -3143,15 +3123,6 @@
               "null"
             ]
           },
-          "role" : {
-            "deprecated" : true,
-            "description" : "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환하며, 지정된 role이 없으면 `null`을 반환합니다.",
-            "example" : "pm",
-            "type" : [
-              "string",
-              "null"
-            ]
-          },
           "roles" : {
             "description" : "role 목록입니다. `items.enum`에 나열된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다.",
             "items" : {
@@ -3212,18 +3183,6 @@
           "project_id" : {
             "description" : "프로젝트 식별자",
             "format" : "uuid",
-            "type" : "string"
-          },
-          "role" : {
-            "deprecated" : true,
-            "description" : "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환합니다.",
-            "enum" : [
-              "pm",
-              "design",
-              "backend",
-              "frontend"
-            ],
-            "example" : "pm",
             "type" : "string"
           },
           "roles" : {
@@ -3458,20 +3417,8 @@
               "null"
             ]
           },
-          "role" : {
-            "deprecated" : true,
-            "description" : "`roles`로 대체된 필드입니다. `roles` 없이 `role`만 보내면 기존 목록에 해당 role이 있을 때 목록을 유지하고, 없을 때 해당 role 하나로 교체합니다.",
-            "enum" : [
-              "pm",
-              "design",
-              "backend",
-              "frontend"
-            ],
-            "example" : "pm",
-            "type" : "string"
-          },
           "roles" : {
-            "description" : "전달한 목록으로 기존 role 목록을 교체합니다. `role`을 보내지 않으면 필수입니다.",
+            "description" : "전달한 목록으로 기존 role 목록을 교체합니다.",
             "items" : {
               "enum" : [
                 "pm",
@@ -3517,6 +3464,7 @@
         },
         "required" : [
           "priority",
+          "roles",
           "status",
           "title"
         ],

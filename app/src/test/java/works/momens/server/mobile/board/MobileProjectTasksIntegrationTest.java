@@ -69,7 +69,6 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
         .andExpect(jsonPath("$.groups[1].tasks[0].title").value("긴급 투두"))
         // 저장된 urgent를 변환 없이 반환합니다.
         .andExpect(jsonPath("$.groups[1].tasks[0].priority").value("urgent"))
-        .andExpect(jsonPath("$.groups[1].tasks[0].role").value("frontend"))
         .andExpect(jsonPath("$.groups[1].tasks[0].material_count").value(0))
         .andExpect(jsonPath("$.groups[2].group_key").value("done"))
         .andExpect(jsonPath("$.groups[2].label").value("완료"))
@@ -179,13 +178,12 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
                 .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"권한 요청 점검\",\"role\":\"backend\",\"priority\":\"high\"}"))
+                .content("{\"title\":\"권한 요청 점검\",\"roles\":[\"backend\"],\"priority\":\"high\"}"))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.task.project_id").value(project.toString()))
         .andExpect(jsonPath("$.task.title").value("권한 요청 점검"))
         .andExpect(jsonPath("$.task.status").value("todo"))
         .andExpect(jsonPath("$.task.priority").value("high"))
-        .andExpect(jsonPath("$.task.role").value("backend"))
         .andExpect(jsonPath("$.task.roles", contains("backend")));
 
     Map<String, Object> row =
@@ -219,7 +217,6 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
                         "{\"title\":\"Roles\",\"roles\":[\"backend\",\"pm\"],\"priority\":\"high\"}"))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.task.roles", contains("pm", "backend")))
-            .andExpect(jsonPath("$.task.role").value("pm"))
             .andReturn()
             .getResponse()
             .getContentAsString();
@@ -247,7 +244,8 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
       strings = {
         "{\"title\":\"Roles\",\"priority\":\"high\"}",
         "{\"title\":\"Roles\",\"roles\":[],\"priority\":\"high\"}",
-        "{\"title\":\"Roles\",\"roles\":[\"pm\",\"pm\"],\"priority\":\"high\"}"
+        "{\"title\":\"Roles\",\"roles\":[\"pm\",\"pm\"],\"priority\":\"high\"}",
+        "{\"title\":\"Roles\",\"role\":\"pm\",\"priority\":\"high\"}"
       })
   void createRejectsMissingEmptyOrDuplicateRoles(String body) throws Exception {
     UserProfile user =
@@ -259,6 +257,33 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
     mockMvc
         .perform(
             post("/api/mobile/projects/{projectId}/tasks", project)
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(user.id()))
+                .header("API-Version", "1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("COMMON_VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.error.details.fields[0].field").value("roles"));
+  }
+
+  @ParameterizedTest
+  @DisplayName("태스크 수정 요청에 필수 역할 정보가 누락되면 해당 필드의 유효성 검증 오류를 반환한다")
+  @ValueSource(
+      strings = {
+        "{\"title\":\"Roles\",\"priority\":\"high\",\"status\":\"todo\"}",
+        "{\"title\":\"Roles\",\"role\":\"pm\",\"priority\":\"high\",\"status\":\"todo\"}"
+      })
+  void updateRejectsMissingRoles(String body) throws Exception {
+    UserProfile user =
+        userService.findOrCreate("tasks-it-update-missing-roles@momens.works", "user", null);
+    UUID workspace = insertWorkspace("tasks-update-missing-roles-" + UUID.randomUUID());
+    addMember(workspace, user.id(), "owner");
+    UUID project = insertProject(workspace, user.id(), "tasks-update-missing-roles-project");
+    UUID task = insertTask(workspace, project, "Roles", "todo", "high", "pm");
+
+    mockMvc
+        .perform(
+            patch("/api/mobile/tasks/{taskId}", task)
                 .header("Authorization", "Bearer " + accessTokens.issueAccessToken(user.id()))
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -282,7 +307,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
                 .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"  \",\"role\":\"pm\",\"priority\":\"medium\"}"))
+                .content("{\"title\":\"  \",\"roles\":[\"pm\"],\"priority\":\"medium\"}"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error.code").value("COMMON_VALIDATION_FAILED"));
   }
@@ -303,7 +328,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
         task);
     String body =
         """
-        {"title":"작업","role":"pm","priority":"medium","status":"todo",
+        {"title":"작업","roles":["pm"],"priority":"medium","status":"todo",
          "checklist_items":[{"id":"%s","title":"기준"},{"id":"%s","title":"중복"}]}
         """
             .formatted(item, item);
@@ -336,7 +361,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"title\":\"권한 요청 점검\",\"role\":\"backend\",\"priority\":\"high\","
+                    "{\"title\":\"권한 요청 점검\",\"roles\":[\"backend\"],\"priority\":\"high\","
                         + "\"due_date\":\"2026-09-25\"}"))
         .andExpect(status().isCreated());
     UUID task =
@@ -351,7 +376,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"title\":\"권한 요청 점검\",\"role\":\"backend\",\"priority\":\"high\","
+                    "{\"title\":\"권한 요청 점검\",\"roles\":[\"backend\"],\"priority\":\"high\","
                         + "\"status\":\"todo\",\"due_date\":null}"))
         .andExpect(status().isNoContent());
     assertThat(dueDateOf(task)).isNull();
@@ -376,7 +401,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"title\":\"after-edit\",\"role\":\"backend\",\"assignee_id\":null,"
+                    "{\"title\":\"after-edit\",\"roles\":[\"backend\"],\"assignee_id\":null,"
                         + "\"priority\":\"high\",\"status\":\"todo\",\"purpose\":\"\","
                         + "\"checklist_items\":[]}"))
         .andExpect(status().isNoContent());

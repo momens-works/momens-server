@@ -1,7 +1,6 @@
 package works.momens.server.mobile.board;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -29,8 +28,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.config.annotation.ApiVersionConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-import works.momens.server.common.api.FieldValidationDetails;
-import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.project.task.TaskPolicy;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskSnapshot;
@@ -85,7 +82,6 @@ class ProjectTaskControllerTest {
         .andExpect(jsonPath("$.groups[0].label").value("할 일"))
         .andExpect(jsonPath("$.groups[0].count").value(1))
         .andExpect(jsonPath("$.groups[0].tasks[0].id").value(taskId.toString()))
-        .andExpect(jsonPath("$.groups[0].tasks[0].role").value("frontend"))
         .andExpect(jsonPath("$.groups[0].tasks[0].assignee.id").value(ASSIGNEE_ID.toString()))
         .andExpect(jsonPath("$.groups[0].tasks[0].assignee.name").value("홍길동"))
         .andExpect(jsonPath("$.groups[0].tasks[0].due_date").value("2026-09-25"))
@@ -123,12 +119,11 @@ class ProjectTaskControllerTest {
                 .principal(principal)
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"제목\",\"role\":\"pm\",\"priority\":\"medium\"}"))
+                .content("{\"title\":\"제목\",\"roles\":[\"pm\"],\"priority\":\"medium\"}"))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.task.id").value(taskId.toString()))
         .andExpect(jsonPath("$.task.project_id").value(PROJECT_ID.toString()))
-        .andExpect(jsonPath("$.task.status").value("todo"))
-        .andExpect(jsonPath("$.task.role").value("pm"));
+        .andExpect(jsonPath("$.task.status").value("todo"));
   }
 
   @Test
@@ -161,7 +156,7 @@ class ProjectTaskControllerTest {
                 .principal(principal)
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"제목\",\"role\":\"pm\",\"priority\":\"urgent\"}"))
+                .content("{\"title\":\"제목\",\"roles\":[\"pm\"],\"priority\":\"urgent\"}"))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.task.id").value(taskId.toString()))
         .andExpect(jsonPath("$.task.project_id").value(PROJECT_ID.toString()))
@@ -178,7 +173,7 @@ class ProjectTaskControllerTest {
                 .principal(principal)
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"  \",\"role\":\"pm\",\"priority\":\"medium\"}"))
+                .content("{\"title\":\"  \",\"roles\":[\"pm\"],\"priority\":\"medium\"}"))
         .andExpect(status().isBadRequest());
   }
 
@@ -195,7 +190,7 @@ class ProjectTaskControllerTest {
                 .content(
                     "{\"title\":\""
                         + overMaxLength
-                        + "\",\"role\":\"pm\",\"priority\":\"medium\"}"))
+                        + "\",\"roles\":[\"pm\"],\"priority\":\"medium\"}"))
         .andExpect(status().isBadRequest());
   }
 
@@ -220,25 +215,6 @@ class ProjectTaskControllerTest {
   }
 
   @Test
-  @DisplayName("role 없이 태스크를 생성하면 roles 필드 이름과 함께 검증 실패로 거부한다")
-  void createTaskRejectsMissingRolesWithFieldName() {
-    assertThatThrownBy(() ->
-            mockMvc.perform(
-                post("/api/mobile/projects/{projectId}/tasks", PROJECT_ID)
-                    .principal(principal)
-                    .header("API-Version", "1")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"title\":\"Roles\",\"priority\":\"medium\"}")))
-        .cause()
-        .isInstanceOfSatisfying(
-            FieldValidationException.class,
-            e ->
-                assertThat(((FieldValidationDetails) e.getDetails()).fields())
-                    .extracting(FieldValidationDetails.FieldViolation::field)
-                    .containsExactly("roles"));
-  }
-
-  @Test
   @DisplayName("알 수 없는 role이나 priority로 태스크를 생성하면 400으로 거부한다")
   void createTaskRejectsUnknownRoleAndPriority() throws Exception {
     mockMvc
@@ -247,7 +223,7 @@ class ProjectTaskControllerTest {
                 .principal(principal)
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"제목\",\"role\":\"ceo\",\"priority\":\"medium\"}"))
+                .content("{\"title\":\"제목\",\"roles\":[\"ceo\"],\"priority\":\"medium\"}"))
         .andExpect(status().isBadRequest());
 
     mockMvc
@@ -256,7 +232,7 @@ class ProjectTaskControllerTest {
                 .principal(principal)
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"제목\",\"role\":\"pm\",\"priority\":\"critical\"}"))
+                .content("{\"title\":\"제목\",\"roles\":[\"pm\"],\"priority\":\"critical\"}"))
         .andExpect(status().isBadRequest());
   }
 
@@ -270,7 +246,8 @@ class ProjectTaskControllerTest {
                   .principal(principal)
                   .header("API-Version", "1")
                   .contentType(MediaType.APPLICATION_JSON)
-                  .content("{\"title\":\"제목\",\"role\":\"" + role + "\",\"priority\":\"medium\"}"))
+                  .content(
+                      "{\"title\":\"제목\",\"roles\":[\"" + role + "\"],\"priority\":\"medium\"}"))
           .andExpect(status().isBadRequest());
     }
   }

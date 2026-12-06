@@ -25,18 +25,12 @@ public record UpdateTaskRequest(
         @Size(max = TaskPolicy.TITLE_MAX_LENGTH)
         String title,
     @ArraySchema(
-            arraySchema =
-                @Schema(description = "전달한 목록으로 기존 role 목록을 교체합니다. `role`을 보내지 않으면 필수입니다."),
+            arraySchema = @Schema(description = "전달한 목록으로 기존 role 목록을 교체합니다."),
             uniqueItems = true)
+        @NotNull
         @Size(min = 1)
         @UniqueElements
         List<@NotNull TaskRole> roles,
-    @Schema(
-            deprecated = true,
-            description =
-                "`roles`로 대체된 필드입니다. `roles` 없이 `role`만 보내면 기존 목록에 해당 role이 있을 때 목록을 유지하고, 없을 때 해당 role 하나로 교체합니다.",
-            example = "pm")
-        TaskRole role,
     @Schema(description = "담당자 식별자. 생략하거나 null로 보내면 기존 담당자를 해제합니다.", nullable = true)
         UUID assigneeId,
     @Schema(description = "우선순위", example = "medium") @NotNull TaskPriority priority,
