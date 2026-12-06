@@ -499,8 +499,7 @@ class ProjectTaskServiceTest {
                 TASK_ID,
                 CALLER_ID,
                 "제목",
-                List.of(TaskRole.PM),
-                null,
+                Set.of(TaskRole.PM),
                 null,
                 TaskPriority.MEDIUM,
                 null,
@@ -526,8 +525,7 @@ class ProjectTaskServiceTest {
                 TASK_ID,
                 CALLER_ID,
                 "제목",
-                List.of(TaskRole.PM),
-                null,
+                Set.of(TaskRole.PM),
                 null,
                 TaskPriority.MEDIUM,
                 null,
@@ -539,64 +537,6 @@ class ProjectTaskServiceTest {
         .isInstanceOf(BusinessException.class)
         .extracting(e -> ((BusinessException) e).getErrorCode())
         .isEqualTo(CommonErrorCode.AUTH_FORBIDDEN);
-  }
-
-  @Test
-  @DisplayName("단일 role 요청이 이미 지정된 role이면 기존 roles를 유지한다")
-  void updateTaskKeepsExistingRolesWhenRequestedRoleIsAlreadyAssigned() {
-    assertThat(rolesSentForSingleRoleUpdate(TaskRole.PM))
-        .containsExactlyInAnyOrder(TaskRole.PM, TaskRole.BACKEND);
-  }
-
-  @Test
-  @DisplayName("단일 role 요청이 지정되지 않은 role이면 roles를 그 role로 교체한다")
-  void updateTaskReplacesRolesWhenRequestedRoleIsNotAssigned() {
-    assertThat(rolesSentForSingleRoleUpdate(TaskRole.DESIGN)).containsExactly(TaskRole.DESIGN);
-  }
-
-  private Set<TaskRole> rolesSentForSingleRoleUpdate(TaskRole requested) {
-    when(taskReader.findScope(TASK_ID))
-        .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
-    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID))
-        .thenReturn(Optional.of(WorkspaceRole.MEMBER));
-    when(taskReader.findDetail(TASK_ID))
-        .thenReturn(
-            Optional.of(
-                new TaskDetail(
-                    TASK_ID,
-                    PROJECT_ID,
-                    WORKSPACE_ID,
-                    "title",
-                    "todo",
-                    "medium",
-                    List.of("pm", "backend"),
-                    null,
-                    null,
-                    null,
-                    null,
-                    List.of(),
-                    List.of(),
-                    null,
-                    0L)));
-
-    projectTaskService.updateTask(
-        TASK_ID,
-        CALLER_ID,
-        "title",
-        null,
-        requested,
-        null,
-        TaskPriority.MEDIUM,
-        null,
-        true,
-        TaskStatus.TODO,
-        null,
-        List.of(),
-        null);
-
-    ArgumentCaptor<UpdateTaskCommand> captor = ArgumentCaptor.forClass(UpdateTaskCommand.class);
-    verify(taskWriter).update(captor.capture());
-    return captor.getValue().roles();
   }
 
   @Test
@@ -612,8 +552,7 @@ class ProjectTaskServiceTest {
         TASK_ID,
         CALLER_ID,
         "제목",
-        List.of(TaskRole.BACKEND),
-        null,
+        Set.of(TaskRole.BACKEND),
         null,
         TaskPriority.HIGH,
         DUE_DATE,

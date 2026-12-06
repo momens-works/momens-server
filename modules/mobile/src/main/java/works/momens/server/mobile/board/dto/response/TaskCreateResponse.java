@@ -23,12 +23,6 @@ public record TaskCreateResponse(@Schema(description = "생성된 작업") TaskR
               arraySchema = @Schema(description = "role 목록입니다. `items.enum`에 나열된 순서로 정렬합니다."),
               schema = @Schema(implementation = TaskRole.class))
           List<String> roles,
-      @Schema(
-              description = "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환합니다.",
-              implementation = TaskRole.class,
-              example = "pm",
-              deprecated = true)
-          String role,
       @Schema(description = "우선순위", implementation = TaskPriority.class, example = "medium")
           String priority,
       @Schema(description = "상태", implementation = TaskStatus.class, example = "todo")
@@ -42,7 +36,6 @@ public record TaskCreateResponse(@Schema(description = "생성된 작업") TaskR
             created.projectId(),
             created.title(),
             values,
-            values.isEmpty() ? null : values.getFirst(),
             MobileTaskPriority.key(created.priority()),
             created.status()));
   }

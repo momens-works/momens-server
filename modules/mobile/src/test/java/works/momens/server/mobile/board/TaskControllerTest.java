@@ -102,7 +102,6 @@ class TaskControllerTest {
         .andExpect(jsonPath("$.project_id").value(PROJECT_ID.toString()))
         .andExpect(jsonPath("$.title").value("1차 와이어프레임"))
         .andExpect(jsonPath("$.status").value("todo"))
-        .andExpect(jsonPath("$.role").value("frontend"))
         .andExpect(jsonPath("$.assignee.id").value(assigneeId.toString()))
         .andExpect(jsonPath("$.assignee.name").value("홍길동"))
         .andExpect(
@@ -200,7 +199,7 @@ class TaskControllerTest {
                 .principal(principal)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"title\":\"수정된 제목\",\"role\":\"backend\",\"assignee_id\":null,"
+                    "{\"title\":\"수정된 제목\",\"roles\":[\"backend\"],\"assignee_id\":null,"
                         + "\"priority\":\"high\",\"status\":\"in_progress\",\"purpose\":\"수정한 목적\","
                         + "\"checklist_items\":[{\"title\":\"기준\",\"completed\":true}]}"))
         .andExpect(status().isNoContent());
@@ -215,7 +214,7 @@ class TaskControllerTest {
                 .principal(principal)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"title\":\"제목\",\"role\":\"pm\",\"priority\":\"medium\",\"status\":\"todo\","
+                    "{\"title\":\"제목\",\"roles\":[\"pm\"],\"priority\":\"medium\",\"status\":\"todo\","
                         + "\"checklist_items\":[{\"title\":\"체크됨\",\"completed\":true},"
                         + "{\"title\":\"생략\"}]}"))
         .andExpect(status().isNoContent());
@@ -226,7 +225,6 @@ class TaskControllerTest {
         .updateTask(
             eq(TASK_ID),
             eq(USER_ID),
-            any(),
             any(),
             any(),
             any(),
@@ -249,7 +247,7 @@ class TaskControllerTest {
                 .principal(principal)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"title\":\"\",\"role\":\"pm\",\"priority\":\"medium\","
+                    "{\"title\":\"\",\"roles\":[\"pm\"],\"priority\":\"medium\","
                         + "\"status\":\"todo\",\"checklist_items\":[]}"))
         .andExpect(status().isNoContent());
   }
@@ -263,7 +261,7 @@ class TaskControllerTest {
                 .principal(principal)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"title\":\"제목\",\"role\":\"pm\",\"priority\":\"medium\","
+                    "{\"title\":\"제목\",\"roles\":[\"pm\"],\"priority\":\"medium\","
                         + "\"status\":\"archived\",\"checklist_items\":[]}"))
         .andExpect(status().isBadRequest());
   }
@@ -277,7 +275,7 @@ class TaskControllerTest {
                 .principal(principal)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"title\":\"제목\",\"role\":\"pm\",\"priority\":\"medium\",\"status\":\"todo\","
+                    "{\"title\":\"제목\",\"roles\":[\"pm\"],\"priority\":\"medium\",\"status\":\"todo\","
                         + "\"checklist_items\":[{\"title\":\"1\"},{\"title\":\"2\"},{\"title\":\"3\"},"
                         + "{\"title\":\"4\"},{\"title\":\"5\"},{\"title\":\"6\"}]}"))
         .andExpect(status().isBadRequest());
@@ -295,7 +293,7 @@ class TaskControllerTest {
                 .content(
                     "{\"title\":\""
                         + title
-                        + "\",\"role\":\"pm\",\"priority\":\"medium\",\"status\":\"todo\","
+                        + "\",\"roles\":[\"pm\"],\"priority\":\"medium\",\"status\":\"todo\","
                         + "\"checklist_items\":[]}"))
         .andExpect(status().isBadRequest());
   }
@@ -310,7 +308,7 @@ class TaskControllerTest {
                 .principal(principal)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"title\":\"제목\",\"role\":\"pm\",\"priority\":\"medium\",\"status\":\"todo\","
+                    "{\"title\":\"제목\",\"roles\":[\"pm\"],\"priority\":\"medium\",\"status\":\"todo\","
                         + "\"purpose\":\""
                         + purpose
                         + "\",\"checklist_items\":[]}"))
@@ -327,7 +325,7 @@ class TaskControllerTest {
                 .principal(principal)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"title\":\"제목\",\"role\":\"pm\",\"priority\":\"medium\",\"status\":\"todo\","
+                    "{\"title\":\"제목\",\"roles\":[\"pm\"],\"priority\":\"medium\",\"status\":\"todo\","
                         + "\"checklist_items\":[{\"title\":\""
                         + itemTitle
                         + "\"}]}"))

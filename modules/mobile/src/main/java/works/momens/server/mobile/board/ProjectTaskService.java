@@ -127,8 +127,7 @@ class ProjectTaskService {
       UUID taskId,
       UUID userId,
       String title,
-      List<TaskRole> requestedRoles,
-      TaskRole legacyRole,
+      Set<TaskRole> roles,
       UUID assigneeId,
       TaskPriority priority,
       LocalDate requestedDueDate,
@@ -138,10 +137,6 @@ class ProjectTaskService {
       List<ChecklistEdit> checklistItems,
       Long version) {
     requireTaskMember(taskId, userId);
-    Set<TaskRole> roles =
-        requestedRoles != null
-            ? Set.copyOf(requestedRoles)
-            : rolesKeepingExisting(taskId, legacyRole);
     LocalDate dueDate = dueDateSet ? requestedDueDate : existingDueDate(taskId);
     List<UpdateTaskCommand.ChecklistItemEdit> items =
         checklistItems.stream()
@@ -159,16 +154,6 @@ class ProjectTaskService {
     requireTaskMember(taskId, userId);
     TaskDetail updated = taskWriter.toggleChecklistItem(taskId, itemId, completed, version);
     return toMobileDetail(updated, userId);
-  }
-
-  /** {@code roles} 없이 {@code role}만 보낸 수정 요청이 기존의 다른 role을 지우지 않게 합니다. */
-  private Set<TaskRole> rolesKeepingExisting(UUID taskId, TaskRole role) {
-    Set<TaskRole> current =
-        taskReader.findDetail(taskId).stream()
-            .flatMap(detail -> detail.roles().stream())
-            .map(value -> TaskRole.from(value).orElseThrow(IllegalStateException::new))
-            .collect(Collectors.toSet());
-    return current.contains(role) ? current : Set.of(role);
   }
 
   /** {@code due_date}를 보내지 않는 클라이언트가 수정해도 웹에서 설정한 마감일을 지우지 않게 합니다. */
