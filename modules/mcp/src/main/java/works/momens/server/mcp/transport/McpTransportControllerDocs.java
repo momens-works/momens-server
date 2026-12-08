@@ -39,6 +39,8 @@ interface McpTransportControllerDocs {
                   @ExampleObject(
                       name = "PARSE_ERROR",
                       summary = "-32700 Parse error",
+                      description =
+                          "요청 본문의 JSON 파싱에 실패하여 요청의 `id`를 식별할 수 없으므로, 응답의 `id`는 `null`입니다.",
                       value =
                           """
                           {"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}
@@ -61,8 +63,10 @@ interface McpTransportControllerDocs {
                           """),
                   @ExampleObject(
                       name = "UNSUPPORTED_PROTOCOL_VERSION",
-                      summary = "-32022 Unsupported protocol version (2026-07-28)",
-                      description = "지원하지 않는 MCP 프로토콜 버전을 지정했습니다.",
+                      summary = "-32022 Unsupported protocol version (지원 버전: 2026-07-28)",
+                      description =
+                          "`MCP-Protocol-Version` 헤더와 요청 본문의 `_meta`에 명시된 프로토콜 버전은 일치하지만,"
+                              + " 지원하는 프로토콜 버전인 2026-07-28과 일치하지 않습니다.",
                       value =
                           """
                           {"jsonrpc":"2.0","id":1,"error":{"code":-32022,\
@@ -71,8 +75,12 @@ interface McpTransportControllerDocs {
                           """),
                   @ExampleObject(
                       name = "UNSUPPORTED_LEGACY_PROTOCOL_VERSION",
-                      summary = "-32022 Unsupported protocol version (legacy)",
-                      description = "이전 버전의 MCP 클라이언트와의 호환을 위해 지원하는 프로토콜 버전의 범위를 벗어났습니다.",
+                      summary =
+                          "-32022 Unsupported protocol version (지원 버전: 2025-06-18, 2025-11-25)",
+                      description =
+                          "`Mcp-Method` 헤더와 요청 본문의 `_meta`에 프로토콜 버전이 모두 명시되지 않은 요청에서"
+                              + " 지원하지 않는 프로토콜 버전을 지정했습니다. 지원하는 프로토콜 버전은 2025-06-18과"
+                              + " 2025-11-25입니다.",
                       value =
                           """
                           {"jsonrpc":"2.0","id":1,"error":{"code":-32022,\
@@ -106,6 +114,8 @@ interface McpTransportControllerDocs {
                     @ExampleObject(
                         name = "METHOD_NOT_FOUND",
                         summary = "-32601 Method not found",
+                        description =
+                            "프로토콜 버전 2025-06-18과 2025-11-25에서는 동일한 JSON-RPC 오류를 HTTP 200 응답으로 반환합니다.",
                         value =
                             """
                             {"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found"}}
