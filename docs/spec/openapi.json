@@ -6992,22 +6992,100 @@
           "400" : {
             "content" : {
               "application/json" : {
+                "examples" : {
+                  "HEADER_MISMATCH" : {
+                    "description" : "요청 헤더가 MCP 프로토콜에서 요구하는 조건을 충족하지 않거나 요청 본문과 일치하지 않습니다.",
+                    "summary" : "-32020 Header mismatch",
+                    "value" : {
+                      "error" : {
+                        "code" : -32020,
+                        "message" : "Header mismatch"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "INVALID_REQUEST" : {
+                    "description" : "MCP JSON-RPC 메시지 형식 또는 프로토콜 버전별 요청 규칙을 충족하지 않습니다.",
+                    "summary" : "-32600 Invalid Request",
+                    "value" : {
+                      "error" : {
+                        "code" : -32600,
+                        "message" : "Invalid Request"
+                      },
+                      "id" : null,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "PARSE_ERROR" : {
+                    "description" : "PARSE_ERROR",
+                    "summary" : "-32700 Parse error",
+                    "value" : {
+                      "error" : {
+                        "code" : -32700,
+                        "message" : "Parse error"
+                      },
+                      "id" : null,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "UNSUPPORTED_LEGACY_PROTOCOL_VERSION" : {
+                    "description" : "이전 버전의 MCP 클라이언트와의 호환을 위해 지원하는 프로토콜 버전의 범위를 벗어났습니다.",
+                    "summary" : "-32022 Unsupported protocol version (legacy)",
+                    "value" : {
+                      "error" : {
+                        "code" : -32022,
+                        "data" : {
+                          "requested" : "2025-03-26",
+                          "supported" : [
+                            "2025-11-25",
+                            "2025-06-18"
+                          ]
+                        },
+                        "message" : "Unsupported protocol version"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "UNSUPPORTED_PROTOCOL_VERSION" : {
+                    "description" : "지원하지 않는 MCP 프로토콜 버전을 지정했습니다.",
+                    "summary" : "-32022 Unsupported protocol version (2026-07-28)",
+                    "value" : {
+                      "error" : {
+                        "code" : -32022,
+                        "data" : {
+                          "requested" : "2025-03-26",
+                          "supported" : [
+                            "2026-07-28"
+                          ]
+                        },
+                        "message" : "Unsupported protocol version"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  }
+                },
                 "schema" : {
                   "type" : "object"
                 }
               }
             },
-            "description" : "Invalid request or header mismatch"
+            "description" : "JSON-RPC 오류: 파싱 오류, 유효하지 않은 요청, 헤더 불일치 또는 지원하지 않는 프로토콜 버전"
           },
           "401" : {
-            "content" : {
-              "application/json" : {
+            "description" : "Bearer authentication required",
+            "headers" : {
+              "WWW-Authenticate" : {
+                "description" : "클라이언트가 인가 서버 정보를 확인하는 데 필요한 Protected Resource Metadata의 URL을 제공합니다(RFC 9728).",
+                "example" : "Bearer resource_metadata=\"https://api.momens.works/.well-known/oauth-protected-resource/api/mcp\"",
                 "schema" : {
-                  "type" : "object"
-                }
+                  "type" : "string"
+                },
+                "style" : "simple"
               }
-            },
-            "description" : "Bearer authentication required"
+            }
           },
           "403" : {
             "content" : {
@@ -7022,6 +7100,20 @@
           "404" : {
             "content" : {
               "application/json" : {
+                "examples" : {
+                  "METHOD_NOT_FOUND" : {
+                    "description" : "METHOD_NOT_FOUND",
+                    "summary" : "-32601 Method not found",
+                    "value" : {
+                      "error" : {
+                        "code" : -32601,
+                        "message" : "Method not found"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  }
+                },
                 "schema" : {
                   "type" : "object"
                 }
