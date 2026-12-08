@@ -6979,12 +6979,76 @@
           "200" : {
             "content" : {
               "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "description" : "MCP 도구 실행 중 예기치 않은 서버 오류가 발생했습니다.",
+                    "summary" : "-32603 Internal error",
+                    "value" : {
+                      "error" : {
+                        "code" : -32603,
+                        "message" : "Internal error"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "INVALID_PARAMS" : {
+                    "description" : "요청 파라미터가 해당 MCP 메서드 및 프로토콜 버전에서 요구하는 형식이나 유효성 조건을 충족하지 않습니다.",
+                    "summary" : "-32602 Invalid params",
+                    "value" : {
+                      "error" : {
+                        "code" : -32602,
+                        "message" : "Invalid params"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "LEGACY_METHOD_NOT_FOUND" : {
+                    "description" : "지원하지 않는 MCP 메서드를 요청했습니다. 프로토콜 버전 2026-07-28에서는 동일한 오류를 HTTP 404 응답으로 반환합니다.",
+                    "summary" : "-32601 Method not found (2025-06-18, 2025-11-25 요청)",
+                    "value" : {
+                      "error" : {
+                        "code" : -32601,
+                        "message" : "Method not found"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "TOOLS_LIST_RESULT" : {
+                    "description" : "호출 가능한 도구가 없는 경우의 응답입니다. `result`의 구조는 MCP 메서드와 프로토콜 버전에 따라 달라집니다.",
+                    "summary" : "tools/list 성공 응답",
+                    "value" : {
+                      "id" : 1,
+                      "jsonrpc" : "2.0",
+                      "result" : {
+                        "cacheScope" : "private",
+                        "resultType" : "complete",
+                        "tools" : [ ],
+                        "ttlMs" : 300000
+                      }
+                    }
+                  },
+                  "UNKNOWN_TOOL" : {
+                    "description" : "지원하지 않는 MCP 도구를 호출했습니다.",
+                    "summary" : "-32602 Unknown tool",
+                    "value" : {
+                      "error" : {
+                        "code" : -32602,
+                        "message" : "Unknown tool"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  }
+                },
                 "schema" : {
                   "type" : "object"
                 }
               }
             },
-            "description" : "JSON-RPC response"
+            "description" : "JSON-RPC 응답: 성공 결과 또는 JSON-RPC 오류"
           },
           "202" : {
             "description" : "Notification accepted from a 2025-06-18 or 2025-11-25 client"
