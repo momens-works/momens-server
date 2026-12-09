@@ -149,7 +149,19 @@ interface McpTransportControllerDocs {
     @ApiResponse(
         responseCode = "403",
         description = "Origin is not allowed",
-        content = @Content(schema = @Schema(type = "object"))),
+        content =
+            @Content(
+                schema = @Schema(type = "object"),
+                examples =
+                    @ExampleObject(
+                        name = "INVALID_ORIGIN",
+                        summary = "-32000 Invalid Origin header",
+                        description =
+                            "허용되지 않은 Origin의 요청에 대한 오류 응답입니다. 특정 JSON-RPC 요청에 대한 처리 결과가 아니므로 응답의 `id`는 `null`입니다.",
+                        value =
+                            """
+                            {"jsonrpc":"2.0","id":null,"error":{"code":-32000,"message":"Invalid Origin header"}}
+                            """))),
     @ApiResponse(
         responseCode = "404",
         description = "MCP method not found in a 2026-07-28 request",
