@@ -140,8 +140,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # dev 배포 정책(D18)상 commit SHA 태그만 push 합니다. prod 워크플로와
-      # 달리 latest 등 mutable 태그는 만들지 않습니다.
+      # k8s 저장소의 dev 배포가 commit SHA로만 이미지를 지정하므로 SHA 태그만 push 합니다.
+      # prod 워크플로와 달리 latest 등 mutable 태그는 만들지 않습니다.
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
