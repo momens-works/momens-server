@@ -16,7 +16,8 @@
 ### 프로필
 
 - 프로필: `local` / `dev` / `test` / `prod`. 활성화는 `SPRING_PROFILES_ACTIVE` 또는
-  `--spring.profiles.active`. `dev`는 모바일 MVP 검증용 배포 환경(`momens-k8s-dev`)에서 씁니다.
+  `--spring.profiles.active`. `dev`는 `develop` 브랜치가 자동 배포되는 dev 환경(`k8s` 저장소의
+  `momens-dev` namespace)에서 씁니다.
 - `application.yml`(공통) + `application-<profile>.yml`(환경별). 민감값은 env placeholder.
 - 런타임 설정 파일은 `app/src/main/resources`의 공통 파일과 위 네 프로필 파일만 사용합니다.
   `spring.config.import`, profile include/group 또는 새 설정 파일로 설정 그래프를 확장하려면 prod 필수

@@ -12,9 +12,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 
 /**
- * push 활성 환경({@code momens.notification.push.enabled=true}, dev 배포와 같은 배선)에서 폴링 스케줄러와 Firebase
- * adapter가 등록되고 비활성 배선(DisabledFcmClient)은 빠지는지 검증합니다. Firebase 초기화(ADC)만 mock으로 대체합니다. 대상 빈이
- * nested 모듈에 package-private로 은닉돼 있어 bean 이름으로 확인합니다.
+ * push 활성 환경({@code momens.notification.push.enabled=true})에서 폴링 스케줄러와 Firebase adapter가 등록되고 비활성
+ * 배선(DisabledFcmClient)은 빠지는지 검증합니다. Firebase 초기화(ADC)만 mock으로 대체합니다. 대상 빈이 nested 모듈에
+ * package-private로 은닉돼 있어 bean 이름으로 확인합니다.
  */
 @SpringBootTest(
     properties = {
