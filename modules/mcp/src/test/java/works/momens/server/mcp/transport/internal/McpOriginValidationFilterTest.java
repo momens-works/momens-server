@@ -9,18 +9,22 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import tools.jackson.databind.ObjectMapper;
 import works.momens.server.mcp.configuration.McpEndpointProperties;
 
 class McpOriginValidationFilterTest {
 
+  private final ObjectMapper mapper = new ObjectMapper();
+  private final McpEndpointProperties properties =
+      new McpEndpointProperties(
+          URI.create("https://api.momens.works/api/mcp"),
+          List.of(URI.create("https://app.momens.works")));
   private final McpOriginValidationFilter filter =
       new McpOriginValidationFilter(
-          new McpEndpointProperties(
-              URI.create("https://api.momens.works/api/mcp"),
-              List.of(URI.create("https://app.momens.works"))));
+          properties, new McpTransportResponseFactory(mapper, properties), mapper);
 
   @Test
-  @DisplayName("허용되지 않은 Origin의 transport 요청은 403으로 거부한다")
+  @DisplayName("허용되지 않은 Origin의 MCP 요청에는 HTTP 403과 요청 ID가 없는 JSON-RPC 오류를 반환한다")
   void rejectsUntrustedOriginOnTransportEndpoint() throws Exception {
     MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/mcp");
     request.addHeader("Origin", "https://attacker.example");
@@ -29,6 +33,13 @@ class McpOriginValidationFilterTest {
     filter.doFilter(request, response, new MockFilterChain());
 
     assertThat(response.getStatus()).isEqualTo(403);
+    assertThat(response.getContentType()).isEqualTo("application/json");
+    assertThat(mapper.readTree(response.getContentAsString()))
+        .isEqualTo(
+            mapper.readTree(
+                """
+                {"jsonrpc":"2.0","id":null,"error":{"code":-32000,"message":"Invalid Origin header"}}
+                """));
   }
 
   @Test

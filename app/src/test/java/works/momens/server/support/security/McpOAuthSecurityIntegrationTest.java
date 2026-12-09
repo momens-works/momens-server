@@ -6,6 +6,7 @@ import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,6 +21,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -48,6 +51,23 @@ class McpOAuthSecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired JdbcTemplate jdbc;
   @Autowired AccessTokenTestFactory accessTokens;
   @MockitoSpyBean MilestoneReader milestones;
+
+  @ParameterizedTest
+  @ValueSource(strings = {"http://localhost:3000", "https://attacker.example"})
+  @DisplayName("MCP에서 허용하지 않는 Origin의 요청에는 CORS 허용 여부와 관계없이 HTTP 403과 JSON-RPC 오류를 반환한다")
+  void rejectsOriginsOutsideMcpAllowListWithJsonRpcError(String origin) throws Exception {
+    mvc.perform(mcpRequest(null).header("Origin", origin))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.error.code").value(-32000));
+  }
+
+  @Test
+  @DisplayName("MCP에서 허용하는 Origin의 요청은 CORS 허용 여부와 관계없이 Origin 검증을 통과한다")
+  void acceptsMcpResourceOriginOutsideCorsAllowList() throws Exception {
+    mvc.perform(mcpRequest(null).header("Origin", "https://api.momens.works"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(header().exists("WWW-Authenticate"));
+  }
 
   @Test
   @DisplayName("삭제가 완료된 클라이언트의 인가 요청은 400 invalid_request를 반환한다")
