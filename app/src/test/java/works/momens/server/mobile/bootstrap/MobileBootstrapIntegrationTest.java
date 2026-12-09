@@ -22,10 +22,7 @@ import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 
-/**
- * 실제 토큰·DB로 bootstrap을 검증합니다. 생성 시각을 제어하기 위해 SQL로 시드합니다. 프로젝트 0개의 200·null·빈 배열 정책은 기획 확인이 남은
- * 가결정입니다.
- */
+/** 인증된 사용자의 bootstrap API 응답을 검증합니다. 기본 프로젝트 선정 정책을 검증할 수 있도록 프로젝트별 생성 시각을 명시적으로 설정합니다. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class MobileBootstrapIntegrationTest extends AbstractPostgresIntegrationTest {
@@ -65,6 +62,7 @@ class MobileBootstrapIntegrationTest extends AbstractPostgresIntegrationTest {
         .andExpect(jsonPath("$.me.email").value("bootstrap-it@momens.works"))
         .andExpect(jsonPath("$.me.name").value("김민지"))
         .andExpect(jsonPath("$.me.avatar_url", nullValue()))
+        .andExpect(jsonPath("$.has_workspace").value(true))
         .andExpect(jsonPath("$.default_project_id").value(newest.toString()))
         .andExpect(jsonPath("$.projects.length()").value(2))
         .andExpect(jsonPath("$.projects[0].id").value(newest.toString()))

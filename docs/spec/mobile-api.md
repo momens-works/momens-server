@@ -41,7 +41,7 @@ file을 표시하고, 목록에 없는 값이 와도 화면이 깨지지 않도�
 
 ### GET /api/mobile/bootstrap
 
-접근 가능한 프로젝트가 없을 때의 빈 화면 처리는 앱이 담당합니다.
+앱은 `has_workspace`가 `false`이면 웹 이동 안내 화면을 표시하고, `has_workspace`가 `true`이면서 `projects`가 빈 배열이면 empty view를 표시합니다. 각 화면의 구성과 문구는 앱에서 관리합니다.
 
 앱은 `onboarding_completed`가 `false`이면 코치마크를 표시하고, 사용자가 코치마크를 완료하면
 `PUT /api/mobile/me/onboarding-completion`을 호출하여 완료를 기록합니다. 이 요청은 여러 번 보내도 결과가 같으므로
