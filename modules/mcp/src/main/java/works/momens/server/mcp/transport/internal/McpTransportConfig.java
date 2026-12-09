@@ -28,6 +28,8 @@ class McpTransportConfig {
             "/.well-known/oauth-authorization-server/api")
         // MCP transport is stateless and authenticates requests with Bearer tokens, not cookies.
         .csrf(csrf -> csrf.ignoringRequestMatchers("/api/mcp", "/api/mcp/**"))
+        // MCP 요청의 Origin 허용 여부는 웹 CORS 정책과 독립적으로 판단해야 하므로,
+        // Spring Security가 자동으로 적용하는 CORS 설정을 비활성화합니다.
         .cors(AbstractHttpConfigurer::disable)
         .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
         .addFilterBefore(
