@@ -72,7 +72,8 @@ class MobileBootstrapIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("프로젝트가 없는 사용자는 default_project_id를 null로, projects를 빈 목록으로 반환한다")
+  @DisplayName(
+      "워크스페이스에 소속되지 않은 사용자의 응답에서 has_workspace는 false, default_project_id는 null, projects는 빈 배열로 반환한다")
   void returnsNullDefaultAndEmptyProjectsForUserWithoutProjects() throws Exception {
     UserProfile user = userService.findOrCreate("bootstrap-empty@momens.works", "혼자", null);
     String token = accessTokens.issueAccessToken(user.id());
@@ -84,6 +85,7 @@ class MobileBootstrapIntegrationTest extends AbstractPostgresIntegrationTest {
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.me.id").value(user.id().toString()))
+        .andExpect(jsonPath("$.has_workspace").value(false))
         .andExpect(jsonPath("$.default_project_id", nullValue()))
         .andExpect(jsonPath("$.projects").isEmpty());
   }
