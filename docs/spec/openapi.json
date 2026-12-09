@@ -207,6 +207,10 @@
               "null"
             ]
           },
+          "has_workspace" : {
+            "description" : "워크스페이스에 소속되어 있으면 `true`, 소속된 워크스페이스가 없으면 `false`입니다.",
+            "type" : "boolean"
+          },
           "me" : {
             "$ref" : "#/components/schemas/BootstrapMe",
             "description" : "현재 사용자 요약"

@@ -48,6 +48,7 @@ class BootstrapControllerTest {
         .thenReturn(
             new BootstrapContext(
                 profile(),
+                true,
                 projectId,
                 List.of(new AccessibleProject(projectId, "Q2 Activation Readiness", "member")),
                 false));
@@ -70,7 +71,7 @@ class BootstrapControllerTest {
   @DisplayName("project가 없는 사용자는 default_project_id를 null로, projects를 빈 목록으로 반환한다")
   void getBootstrapReturnsNullDefaultAndEmptyProjectsWhenUserHasNoProject() throws Exception {
     when(bootstrapService.load(eq(USER_ID)))
-        .thenReturn(new BootstrapContext(profile(), null, List.of(), false));
+        .thenReturn(new BootstrapContext(profile(), false, null, List.of(), false));
 
     mockMvc
         .perform(get("/api/mobile/bootstrap").principal(principal).header("API-Version", "1"))

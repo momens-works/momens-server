@@ -22,8 +22,8 @@ import works.momens.server.workspace.membership.UserWorkspaceMembership;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 
 /**
- * bootstrap 조합 규칙 검증. 도메인 모듈 public API는 각자 통합 테스트에서 검증하므로 여기서는 모두 mock으로 두고 조합 규칙(기본 project 선정,
- * workspace role 매핑, 빈 목록 정책)만 확인합니다.
+ * bootstrap 응답의 구성 정책을 검증합니다. 검증 범위는 기본 프로젝트 선정, 워크스페이스 역할 매핑, 프로젝트가 없는 경우의 응답 정책, 워크스페이스 소속 여부로
+ * 한정하며, 각 도메인 모듈의 동작은 해당 모듈의 테스트에서 검증합니다.
  */
 @ExtendWith(MockitoExtension.class)
 class BootstrapServiceTest {
@@ -75,9 +75,23 @@ class BootstrapServiceTest {
 
     BootstrapContext context = bootstrapService.load(USER_ID);
 
-    // 프로젝트가 하나도 없으면 200 응답 재료로 null과 빈 목록을 내린다(0개 응답은 2026-07-04 가결정, 기획 확인 후 확정).
+    assertThat(context.hasWorkspace()).isFalse();
     assertThat(context.defaultProjectId()).isNull();
     assertThat(context.projects()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("접근할 수 있는 프로젝트가 없어도 워크스페이스에 소속된 사용자로 판단한다")
+  void loadReportsWorkspaceMembershipForMemberWithoutProjects() {
+    UUID workspaceId = UUID.randomUUID();
+    when(userService.getProfile(USER_ID)).thenReturn(profile());
+    when(workspaceMembershipReader.listUserMemberships(USER_ID))
+        .thenReturn(List.of(new UserWorkspaceMembership(workspaceId, "member")));
+    when(projectReader.listByWorkspaceIds(Set.of(workspaceId))).thenReturn(List.of());
+
+    BootstrapContext context = bootstrapService.load(USER_ID);
+
+    assertThat(context.hasWorkspace()).isTrue();
   }
 
   private static UserProfile profile() {

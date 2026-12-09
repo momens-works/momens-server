@@ -9,6 +9,8 @@ import works.momens.server.workspace.membership.WorkspaceRole;
 @Schema(description = "모바일 앱 진입 컨텍스트 응답")
 public record BootstrapResponse(
     @Schema(description = "현재 사용자 요약") MeResponse me,
+    @Schema(description = "워크스페이스에 소속되어 있으면 `true`, 소속된 워크스페이스가 없으면 `false`입니다.")
+        boolean hasWorkspace,
     @Schema(
             description = "기본으로 보여줄 project id. 가장 최근에 만든 project이며, 접근 가능한 project가 없으면 null입니다.",
             example = "30d9e9fe-f43b-4097-a88e-dc19f0a5b025",
@@ -44,6 +46,7 @@ public record BootstrapResponse(
     return new BootstrapResponse(
         new MeResponse(
             context.me().id(), context.me().email(), context.me().name(), context.me().avatarUrl()),
+        context.hasWorkspace(),
         context.defaultProjectId(),
         context.projects().stream()
             .map(project ->
