@@ -62,7 +62,7 @@ class McpOAuthSecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("MCP에서 허용하는 Origin의 요청은 CORS 허용 여부와 관계없이 Origin 검증을 통과한다")
+  @DisplayName("MCP에서 허용하는 Resource Origin의 요청은 웹 CORS 허용 목록에 포함되지 않아도 Origin 검증을 통과한다")
   void acceptsMcpResourceOriginOutsideCorsAllowList() throws Exception {
     mvc.perform(mcpRequest(null).header("Origin", "https://api.momens.works"))
         .andExpect(status().isUnauthorized())
