@@ -67,7 +67,7 @@ class BootstrapServiceTest {
   }
 
   @Test
-  @DisplayName("project가 없는 사용자는 기본 project를 null로, 목록을 비워 반환한다")
+  @DisplayName("워크스페이스에 소속되지 않은 사용자의 소속 여부는 false, 기본 프로젝트는 null, 프로젝트 목록은 빈 목록으로 반환한다")
   void loadReturnsNullDefaultAndEmptyProjectsForUserWithoutProjects() {
     when(userService.getProfile(USER_ID)).thenReturn(profile());
     when(workspaceMembershipReader.listUserMemberships(USER_ID)).thenReturn(List.of());
