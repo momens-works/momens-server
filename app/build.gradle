@@ -36,7 +36,7 @@ dependencies {
 
     // 로그 상관관계용 traceId/spanId(MDC 전파). starter가 OTel SDK 자동구성 + Micrometer
     // Tracing 브리지를 함께 제공합니다(bridge 단독 의존성으론 Tracer 빈이 배선되지 않음).
-    // export 비활성화·collector 등 배경은 docs/rules/observability.md 참고.
+    // export 설정과 수집 백엔드는 docs/rules/observability.md 참고.
     implementation 'org.springframework.boot:spring-boot-starter-opentelemetry'
     // 외부 HTTP 호출을 observation으로 기록하는 RestClient.Builder를 자동 구성합니다.
     implementation 'org.springframework.boot:spring-boot-starter-restclient'

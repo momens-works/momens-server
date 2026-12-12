@@ -21,10 +21,12 @@ prod momens-server가 Grafana Cloud(무료 등급)로 지표와 trace를 OTLP로
 
 - **설정**: export는 공통 설정에서 끄고 [prod 프로필](../../app/src/main/resources/application-prod.yml)에서만
   켭니다. 주소(`OTLP_ENDPOINT`)와 인증 헤더(`OTLP_AUTHORIZATION`)는 환경변수로 받습니다.
+  시간 지표는 초로 보냅니다(`base-time-unit: seconds`). 단위를 바꾸면 백엔드의 지표 이름과 값이
+  함께 바뀌어 이력이 끊기므로 바꾸지 않습니다.
 - **무료 한도**: 활성 시계열 1만 개, 보존 14일입니다. histogram은 bucket 수만큼 시계열을 늘립니다.
 - **histogram**: `distribution.percentiles-histogram`은 켜지 않습니다. 분포를 볼 Minsu 비동기 지표는
-  비동기 처리가 꺼진 prod에서 값이 없으므로, 켤 지표와 bucket 방식은 그 값을 쓰는 MOM-0824에서
-  정합니다.
+  비동기 처리가 꺼진 prod에서 관측값이 없어 분포를 확인할 수 없으므로, 켤 지표와 bucket 방식은
+  그 값을 쓰는 MOM-0824에서 정합니다.
 - **집계**: 모든 pod가 같은 값을 내는 전역 상태 gauge(예: `momens.minsu.task.draft.generations`)는
   `max`로, 인스턴스마다 값이 다른 사건 counter는 `sum`으로 묶습니다. 대시보드와 경보를 만들 때
   이 구분을 적용합니다.
@@ -222,7 +224,7 @@ trace 관련 key를 지우지 않도록 합니다.
 
 로컬과 테스트에서는 사람이 읽기 쉬운 console 로그를 유지합니다.
 
-운영에서 JSON 로그가 필요하면 직접 JSON appender를 만들기보다 Spring Boot 4.1의 structured
+운영에서 JSON 로그가 필요하면 직접 JSON appender를 만들기보다 Spring Boot의 structured
 logging 설정을 우선 검토합니다.
 
 ```yaml
