@@ -19,7 +19,6 @@ momens:
 
 # 지표와 trace를 Grafana Cloud로 직접 보냅니다(MOM-0834). 공통 endpoint 뒤에 지표는 v1/metrics,
 # trace는 v1/traces가 붙습니다. 인증 헤더 값은 `Basic <base64(인스턴스 ID:토큰)>`입니다.
-# 로그는 GKE가 stdout을 Cloud Logging으로 모으므로 base의 비활성을 유지합니다.
 management:
   opentelemetry:
     otlp:
