@@ -43,6 +43,8 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
 | `MOMENS_AUTH_WEB_FAILURE_REDIRECT_URI` | `configmap` | `applied` |
 | `MOMENS_AUTH_WEB_SUCCESS_REDIRECT_URI` | `configmap` | `applied` |
 | `MOMENS_MCP_WEB_BASE_URI` | `configmap` | `applied` |
+| `OTLP_AUTHORIZATION` | `secret` | `required` |
+| `OTLP_ENDPOINT` | `configmap` | `required` |
 <!-- END DECLARATION: prod-required-config -->
 
 ## 수기 prod 의무

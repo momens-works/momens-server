@@ -17,6 +17,28 @@ momens:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:https://app.momens.works}
 
+# 지표와 trace를 Grafana Cloud로 직접 보냅니다(MOM-0834). 공통 endpoint 뒤에 지표는 v1/metrics,
+# trace는 v1/traces가 붙습니다. 인증 헤더 값은 `Basic <base64(인스턴스 ID:토큰)>`입니다.
+# 로그는 GKE가 stdout을 Cloud Logging으로 모으므로 base의 비활성을 유지합니다.
+management:
+  opentelemetry:
+    otlp:
+      endpoint: ${OTLP_ENDPOINT}
+      headers:
+        Authorization: ${OTLP_AUTHORIZATION}
+    # 롤링 배포 중 두 pod의 시계열이 섞이지 않도록 pod 이름(Kubernetes가 HOSTNAME에 넣음)으로 구분합니다.
+    resource-attributes:
+      "[service.instance.id]": ${HOSTNAME:}
+  tracing:
+    export:
+      enabled: true
+    sampling:
+      probability: 1.0
+  otlp:
+    metrics:
+      export:
+        enabled: true
+
 springdoc:
   api-docs:
     enabled: false
