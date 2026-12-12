@@ -7,12 +7,35 @@ WAS 운영 중 요청 흐름을 추적하기 위한 metrics · traces · logs �
 관측성 도입 방향과 설정 원칙입니다.
 
 - Spring Boot Actuator는 기본으로 사용합니다.
-- Spring Boot 4.1의 OpenTelemetry/Micrometer Tracing 지원을 우선 활용합니다.
+- Spring Boot의 OpenTelemetry/Micrometer Tracing 지원을 우선 활용합니다.
 - 별도 `logback-spring.xml`이나 직접 만든 MDC filter는 먼저 추가하지 않습니다.
-- 지표를 수집·저장할 백엔드는 아직 정하지 않았습니다. OpenTelemetry collector, sampling 비율,
-  exporter endpoint, 운영 대시보드, 경보는 그 결정에 딸린 항목입니다.
-- 백엔드가 정해지지 않았어도 [지표 규약](#지표-규약)은 지금 지킵니다. 계측 코드는 백엔드에
-  독립적이고, 이름과 태그는 나중에 바꾸는 비용이 가장 큰 항목이기 때문입니다.
+- 지표와 trace는 Grafana Cloud에 모읍니다. 경로와 설정은 [수집 백엔드](#수집-백엔드)를 따릅니다.
+  로그는 GKE가 stdout을 Cloud Logging으로 모읍니다.
+- 계측 코드는 백엔드에 독립적으로 둡니다. 이름과 태그는 [지표 규약](#지표-규약)을 따릅니다.
+
+## 수집 백엔드
+
+prod momens-server가 Grafana Cloud(무료 등급)로 지표와 trace를 OTLP로 직접 보냅니다. 클러스터 안에
+수집기를 두지 않습니다. GCP 프로젝트를 옮겨도 대시보드·경보·지표 이력이 Grafana Cloud에 남도록 GCP
+밖에 둡니다.
+
+- **설정**: export는 공통 설정에서 끄고 [prod 프로필](../../app/src/main/resources/application-prod.yml)에서만
+  켭니다. 주소(`OTLP_ENDPOINT`)와 인증 헤더(`OTLP_AUTHORIZATION`)는 환경변수로 받습니다.
+- **무료 한도**: 활성 시계열 1만 개, 보존 14일입니다. histogram은 bucket 수만큼 시계열을 늘립니다.
+- **histogram**: `distribution.percentiles-histogram`은 켜지 않습니다. 분포를 볼 Minsu 비동기 지표는
+  비동기 처리가 꺼진 prod에서 값이 없으므로, 켤 지표와 bucket 방식은 그 값을 쓰는 MOM-0824에서
+  정합니다.
+- **집계**: 모든 pod가 같은 값을 내는 전역 상태 gauge(예: `momens.minsu.task.draft.generations`)는
+  `max`로, 인스턴스마다 값이 다른 사건 counter는 `sum`으로 묶습니다. 대시보드와 경보를 만들 때
+  이 구분을 적용합니다.
+- **표준 바인더 지표**: `executor.*`, `jvm.*` 같은 표준 바인더 지표는 `momens.*` 밖에 있습니다.
+  `momens.*`만 훑는 필터를 쓰면 이 지표군이 빠집니다.
+- **trace의 URL**: 서버 span의 `http.url`은 쿼리를 뺀 경로만 담지만, 외부 호출 span의 `http.url`은
+  쿼리까지 담습니다. 외부 API에 비밀 값을 보낼 때는 쿼리가 아닌 헤더나 본문에 싣습니다.
+- **GCP 프로젝트 이사**: 앱과 Grafana Cloud 쪽에서 다시 할 일은 없습니다. 새 클러스터에 배포할 때
+  `k8s` 저장소의 배포 워크플로가 Secret과 ConfigMap을 다시 만듭니다.
+- **스택 교체**: 앱 코드는 바꾸지 않습니다. 새 스택의 값으로 `OTLP_ENDPOINT`와 `OTLP_AUTHORIZATION`만
+  바꿔 배포합니다. 지표 이력은 옮기지 않습니다.
 
 ## 관측성 데이터
 
@@ -109,7 +132,7 @@ momens.<모듈>.<대상>.<측정>
 ### 개명
 
 **지표 이름은 사실상 영구적입니다.** 수집이 붙은 뒤 이름을 바꾸면 대시보드·경보·과거 데이터가 모두
-끊깁니다. 개명이 필요하다고 판단되면 수집 백엔드가 붙기 전에 합니다.
+끊깁니다.
 
 ### 참고
 
@@ -122,7 +145,7 @@ momens.<모듈>.<대상>.<측정>
 
 ## OpenTelemetry
 
-Spring Boot 4.1은 OpenTelemetry OTLP tracing을 위한
+Spring Boot는 OpenTelemetry OTLP tracing을 위한
 `org.springframework.boot:spring-boot-starter-opentelemetry` starter를 제공합니다.
 
 관측성 구현 시점에는 아래를 기준으로 둡니다.
@@ -135,6 +158,9 @@ implementation 'org.springframework.boot:spring-boot-starter-opentelemetry'
 주요 설정 축:
 
 - `management.opentelemetry.enabled`
+- `management.opentelemetry.otlp.*`(지표와 trace가 함께 쓰는 endpoint·헤더)
+- `management.opentelemetry.resource-attributes`
+- `management.otlp.metrics.export.*`
 - `management.opentelemetry.tracing.sampler`
 - `management.tracing.sampling.probability`
 - `management.opentelemetry.tracing.export.otlp.*`
@@ -165,11 +191,11 @@ Micrometer Tracing 브리지를 함께 제공 — 브리지 단독 의존성으�
 않습니다). 그러면 Spring Boot가 `traceId`와 `spanId` 기반 correlation id를 자동으로 로그에
 채웁니다. 별도 request id를 직접 생성하기보다 내부 요청 추적에는 `traceId`를 우선 사용합니다.
 
-starter가 OTLP exporter도 함께 들이므로, collector가 없는 동안 기본 endpoint로 전송을 시도해
-연결 오류가 납니다. 따라서 trace context(로그 상관관계)는 유지하되 export는 기본 비활성화합니다
+starter가 OTLP exporter도 함께 들이므로, 지표 export를 켜면 endpoint가 없는 환경에서 기본
+endpoint(`localhost:4318`)로 전송을 시도해 연결 오류가 납니다. 따라서 trace context(로그 상관관계)는 유지하되 export는 공통 설정에서 끕니다
 (`management.tracing.export.enabled: false`, `management.otlp.metrics.export.enabled: false`,
-`management.logging.export.otlp.enabled: false`). OTLP collector endpoint와 sampling 비율은 수집
-백엔드를 정하고 배선할 때 켭니다(위 [적용 범위](#적용-범위) 참고).
+`management.logging.export.otlp.enabled: false`). prod는 지표와 trace export를 켭니다
+([수집 백엔드](#수집-백엔드) 참고).
 
 | 목적 | 식별자 |
 | --- | --- |
