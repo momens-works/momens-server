@@ -82,19 +82,6 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
 - rollout 실패를 자동 undo로 간주하지 않습니다. 배포 도구 동작을 확인하고 필요 시 운영자가
   이전 deployment 또는 설정으로 복구합니다. 적용된 migration 파일과 checksum은 수정하지 않습니다.
 
-## worker Signal 생산 전 확인
-
-**MOM-0916은 미완료이며 worker가 Signal 생산을 시작하기 전에 닫아야 합니다.**
-과거의 “생산자가 없어 무해하다”는 조사 결과를 현재 활성화 근거로 사용하지 않습니다.
-
-- 먼저 worker가 `signals.id`를 직접 생성하는지 확인합니다. 서버의 `create_signals` migration은
-  `id UUID PRIMARY KEY`에 기본값을 두지 않으므로 worker가 DB UUID 기본값을 기대하면 INSERT가 실패합니다.
-- `signals`·`outbox_events`의 FK 부재에 따른 참조 무결성과 삭제 정책을 재검토합니다.
-  workspace 삭제가 hard/soft delete 중 무엇인지 확인하고, 자동 cascade가 없을 때 관련 행의
-  정합성을 누가 유지할지 worker 생산 경로와 대조합니다.
-- FK나 ID 기본값 보완이 필요하면 새 migration으로 처리합니다. 적용된 SQL은 수정하지 않으며,
-  모듈 경계와 충돌하면 ADR-0007 관점에서 재판단합니다. 이번 문서 보완은 이 결정을 확정하지 않습니다.
-
 ## Signal push 운영
 
 ### FCM 활성화 전 확인
