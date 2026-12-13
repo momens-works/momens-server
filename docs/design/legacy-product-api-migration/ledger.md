@@ -246,7 +246,7 @@ handler/service/repository를 뜻한다.
 
 | Profile | contract·auth/RBAC | writer·projection/external | gate·rollback·task |
 | --- | --- | --- | --- |
-| `OP` | 운영 계약. 공개 health | read-only, DB 없음 | 클러스터 내부 readiness·liveness probe는 신규 `/actuator/health`로 전환됐다. momens-server Ingress는 `/api`만 라우팅하므로 외부 공개 health 경로는 바깥 가동 점검 전용 group에 연결한 `/api/health`다(`MOM-0968`). 공개 `/health`는 레거시가 응답하며 k8s smoke·런북이 사용하므로, 이 의존 정리는 `MOM-1023`이다. `MOM-0848` |
+| `OP` | 운영 계약. 공개 health | read-only, DB 없음 | 클러스터 내부 readiness·liveness probe는 신규 `/actuator/health`로 전환됐다. momens-server Ingress는 `/api`만 라우팅하므로 외부 공개 health 경로는 `/api/health`다(`MOM-0968`). 공개 `/health`는 레거시가 응답하며 k8s smoke·런북이 사용하므로, 이 의존 정리는 `MOM-1023`이다. `MOM-0848` |
 | `MOA-P` | OAuth metadata·등록·인가·token·revoke protocol 계약. endpoint별 client/token 검증 | `oauth_*` writer; OAuth client와 MCP client 외부 의존 | `:mcp`와 Spring Authorization Server 사용으로 결정([ADR-0023](../../adr/0023-mcp-oauth-migration-boundary-and-cutover.md)). metadata·등록·인가·token·revoke 구현 완료(`MOM-0988`·`MOM-0989`). 운영 전환은 `MOM-0992` |
 | `MOA-I` | authorization server session으로 interaction user/workspace 검증 | `oauth_interactions`, grant/code writer | 신규 `:mcp`가 소유한다([ADR-0023](../../adr/0023-mcp-oauth-migration-boundary-and-cutover.md)); 웹 컷오버 시점의 레거시 보호 endpoint 동작은 [ADR-0018](../../adr/0018-transitional-legacy-acceptance-of-new-access-token.md)으로 유지하고 이후 신규 UI/API로 전환 |
 | `MOA-G` | 현재 사용자·workspace membership·grant ownership | target `mcp_grants`와 OAuth token family 동시 폐기 (`MOM-0999`); legacy `oauth_grants`는 운영 전환 전 유지 | 기존 grant/client/token은 이전하지 않고 전부 재연결한다([ADR-0023](../../adr/0023-mcp-oauth-migration-boundary-and-cutover.md)); revoke·만료·재연결 runbook 필요 |
