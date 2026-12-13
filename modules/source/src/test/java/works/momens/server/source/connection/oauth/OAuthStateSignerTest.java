@@ -69,7 +69,7 @@ class OAuthStateSignerTest {
   void rejectsSecretShorterThan32Bytes() {
     assertThatThrownBy(
             () -> new OAuthStateSigner("x".repeat(31), Duration.ofMinutes(10), Clock.systemUTC()))
-        .isInstanceOf(IllegalStateException.class);
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
