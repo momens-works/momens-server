@@ -43,7 +43,7 @@ public record LlmExecutionProperties(
 
   public LlmExecutionProperties {
     backoffs = List.copyOf(backoffs);
-    // provider-timeout은 SDK로 나가므로 동기 경로와 같은 범위를 요구한다(MinsuConfigStatus).
+    // provider-timeout은 SDK로 나가므로 동기 경로와 같은 범위를 요구한다(LlmConfigStatus).
     // 1ms 미만이면 밀리초 변환에서 0이 되고, 상한을 넘으면 int 변환이 실행 시점에 터진다. 후자는
     // PROVIDER_ERROR로 분류돼 무효한 설정으로 claim·재시도를 반복하는데, 이는 "설정이 무효하면
     // claim하지 않는다"는 규칙과 정면으로 어긋난다. 값이 잘못됐다는 사실은 부팅에서 알아야 한다.
@@ -83,7 +83,7 @@ public record LlmExecutionProperties(
     return backoffs.get(index);
   }
 
-  /** 가장 긴 재시도 대기. 재시도가 없으면 0이다. */
+  /** 목록의 마지막 재시도 대기. 목록이 비어 있으면 0이다. */
   public Duration lastBackoff() {
     return backoffs.isEmpty() ? Duration.ZERO : backoffs.get(backoffs.size() - 1);
   }

@@ -50,11 +50,13 @@ class SignalDigestExecutorTest {
     assertThat(
             meterRegistry.get("executor.active").tag("name", "minsu-signal-digest").gauge().value())
         .isEqualTo(2);
-    assertThat(meterRegistry.find("momens.minsu.task.draft.drain.hung.attempts").gauge()).isNull();
 
-    // 늦게라도 돌아오면 슬롯이 회수되고 hung 수도 내려온다.
+    assertThat(executor.availableSlots()).isZero();
+
+    // 늦게라도 돌아오면 hung 수가 내려오고 슬롯이 회수된다.
     release.countDown();
     assertThat(awaitHungAttempts(0)).isZero();
+    assertThat(awaitAvailableSlots(2)).isEqualTo(2);
   }
 
   @Test
@@ -98,6 +100,17 @@ class SignalDigestExecutorTest {
       Thread.sleep(100);
     }
     return hungAttempts();
+  }
+
+  /** hung 수가 내려온 뒤에도 스레드가 작업을 마치기까지 잠깐 걸리므로 빈 슬롯 수도 기다린다. */
+  private int awaitAvailableSlots(int expected) throws InterruptedException {
+    for (int i = 0; i < 50; i++) {
+      if (executor.availableSlots() == expected) {
+        return expected;
+      }
+      Thread.sleep(100);
+    }
+    return executor.availableSlots();
   }
 
   /** interrupt에 응답하지 않는 호출. 멈춘 SDK·ADC 호출이 스레드를 놓지 않는 상황을 흉내 낸다. */

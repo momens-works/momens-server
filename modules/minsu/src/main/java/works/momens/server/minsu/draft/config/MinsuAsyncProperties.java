@@ -2,6 +2,7 @@ package works.momens.server.minsu.draft.config;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.NestedConfigurationProperty;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 import works.momens.server.minsu.llm.LlmExecutionProperties;
@@ -40,7 +41,7 @@ public record MinsuAsyncProperties(
     @DefaultValue("false") boolean drain,
     @DefaultValue("1h") Duration generationDeadline,
     @DefaultValue("5m") Duration applyMargin,
-    @DefaultValue LlmExecutionProperties execution) {
+    @DefaultValue @NestedConfigurationProperty LlmExecutionProperties execution) {
 
   /**
    * 두 시각의 순서를 부팅 시점에 강제한다.
