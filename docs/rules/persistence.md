@@ -59,23 +59,22 @@
 
 ### 레거시·worker DDL 동결
 
-공유 DB의 DDL writer는 이 서버 하나가 아닙니다. `momens-api`와 `momens-worker`가 자체 러너로
-`schema_migrations`에 마이그레이션을 적용합니다(양쪽 `k8s` ConfigMap이 `MIGRATIONS_ENABLED=true`).
+공유 DB의 DDL writer는 이 서버 하나가 아닙니다. `momens-worker`가 자체 러너로 `schema_migrations`에
+마이그레이션을 적용합니다(`k8s` ConfigMap의 `MIGRATIONS_ENABLED=true`).
 Flyway의 `flyway_schema_history`와는 별개의 이력이라 한 DB에서 공존합니다.
 
-**이 서버가 마이그레이션 파일을 가진 객체의 DDL은 레거시와 worker가 쓰지 않습니다.** 경계는
+**이 서버가 마이그레이션 파일을 가진 객체의 DDL은 worker가 쓰지 않습니다.** 경계는
 "이 리포에 그 객체를 만드는 파일이 있는가"입니다. 겹치는 **20개 테이블**은
 [부트스트랩 당시 목록](https://github.com/momens-works/momens-server/blob/93a8f733ffdfa5220348be321455ece5dd345d9e/docs/design/prod-schema-ownership-transfer.md#5-결정-3--레거시-마이그레이션-정책)이며
 현재 전체 목록이 아닙니다. 이후 추가된 migration도 확인하며 동결은 기간 한정이 아니라 영구입니다.
 
-바깥쪽은 각자 계속 소유합니다 — 레거시 전용(`oauth_*`, `retrieval_*`, `sync_states`)과
-worker 전용(`raw_source_events` 등)입니다. 이 서버는 그 객체들의 파일도 엔티티도 갖지 않습니다.
+이 서버가 파일을 갖지 않는 테이블은 **그 테이블에 쓰는 저장소가 DDL을 소유합니다.** 이 서버는 그
+객체들의 파일도 엔티티도 갖지 않습니다.
 
-`decisions`는 MOM-1017에서 서버의 [생성 migration](../../modules/project/src/main/resources/db/migration/V20261004103000__create_decisions.sql)과
-Decision 엔티티를 추가했으므로 레거시 전용 객체가 아닙니다. 다만 파일 존재가 운영 전환 완료를
-뜻하지는 않습니다. 기존 테이블의 DDL 소유권 전환·서버 DML 권한은 migration 주석대로 운영 전환 전에
-별도 확인하며, legacy writer 중단과 신규 writer 활성화는
-[이관 원장 H054](../design/legacy-product-api-migration/ledger.md#http-진입점-원장)를 따릅니다.
+- worker: `raw_source_events` 등 worker 전용 테이블, `retrieval_documents`, `retrieval_events`
+- `momens-retrieval`: `retrieval_cursors`
+- 쓰는 저장소가 없는 `oauth_*`, `sync_states`는 소유자가 없습니다. 스키마를 바꿔야 하면 소유자를 먼저
+  정합니다.
 
 동결에 강제 수단은 없습니다. 위반은 다음 배포의 `ddl-auto=validate`가 기동에서 사후에 잡는데,
 `validate`는 매핑된 컬럼의 존재와 타입만 보고 제약·기본값·UNIQUE는 보지 않으므로 완전하지 않습니다.
@@ -110,7 +109,7 @@ Decision 엔티티를 추가했으므로 레거시 전용 객체가 아닙니다
 | 컬럼 범위 | 엔티티가 매핑하는 컬럼. 기본값 없는 `NOT NULL` 컬럼은 매핑하지 않아도 만듭니다 | 매핑하지 않는 컬럼은 prod 실패를 만들 수 없습니다. 단 픽스처 INSERT는 막힙니다 |
 | 트리거·함수 | **재현하지 않습니다** | prod가 대신 채워 주던 값은 애플리케이션에서 명시적으로 만듭니다(라벨 발급은 `LabelAllocator`). 파일에 트리거를 두면 그 코드가 로컬에서만 우회됩니다 |
 
-바뀐 것은 절차입니다. **레거시 소유 테이블에 컬럼이 필요하면 이제 이 리포에서 직접 `ALTER` 합니다.**
+바뀐 것은 절차입니다. **이 리포가 파일을 가진 테이블은 레거시가 만들었어도 컬럼이 필요하면 이 리포에서 직접 `ALTER` 합니다.**
 레거시가 먼저 바꾸기를 기다렸다가 베끼는 경로는 없어졌고, 그렇게 추가한 컬럼은 prod에도 이 서버의
 Flyway가 만듭니다. 위 표는 **레거시가 만든 부분**에만 적용됩니다.
 
@@ -159,7 +158,7 @@ prod 스키마 주도권이 서버로 넘어오면서(ADR-0019) `public`의 테�
 > (부트스트랩 자체는 2026-09-04로 날짜가 다릅니다). 이후 새로 쓰는 마이그레이션에 이 규칙이
 > 적용됩니다.
 
-`postgres`는 레거시 API·worker·retrieval이 함께 쓰는 계정입니다. 따라서 **다른 서비스가 쓰기까지
+`postgres`는 worker·retrieval이 함께 쓰는 계정입니다. 따라서 **다른 서비스가 쓰기까지
 해야 하는 테이블을 새로 만든다면 그 마이그레이션이 `GRANT`를 직접 써야 합니다.**
 
 ```sql
@@ -186,8 +185,6 @@ GRANT USAGE, SELECT ON SEQUENCE some_shared_table_id_seq TO postgres;
 성립합니다.
 
 ## 시간 · 식별자
-
-레거시 `momens-api` 스키마와 호환을 유지합니다.
 
 ### 식별자
 

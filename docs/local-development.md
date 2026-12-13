@@ -136,7 +136,7 @@ OAuth가 완료된 Figma 연결은 `PENDING`입니다. admin/owner가
 
 - `MOMENS_SOURCE_FIGMA_WEBHOOK_ENDPOINT`: 기존 worker의 `/webhooks/figma` 수신 URL.
 - `MOMENS_SOURCE_FIGMA_WEBHOOK_PASSCODE`: worker의 `FIGMA_WEBHOOK_PASSCODE`와 **동일한 값**.
-- 토큰 암호화 키는 기존 `MOMENS_SOURCE_OAUTH_TOKEN_KEY`를 사용하며 worker/레거시와 같아야 합니다.
+- 토큰 암호화 키는 기존 `MOMENS_SOURCE_OAUTH_TOKEN_KEY`를 사용하며 worker와 같아야 합니다.
 
 설정 기본값은 비어 있어 서버 기동을 막지 않습니다. 미설정 시 configure는 Standard 오류
 `SOURCE_FIGMA_WEBHOOK_UNCONFIGURED`(500)를 반환합니다. 실제 값의 주입·provider 검증은 MOM-0954에서
@@ -168,5 +168,4 @@ provider POST 결과가 유실되거나 프로세스가 종료되면 잔여 webh
 재시도는 이번 범위에 포함하지 않습니다. POST는 자동 재시도하지 않습니다.
 
 worker는 아직 `webhook_id`가 아니라 `file_keys`가 처음 일치하는 연결로 이벤트를 수집합니다. 같은 파일을
-여러 워크스페이스가 등록하면 이벤트가 한 연결로 섞일 수 있으며, 운영 전환 전에 MOM-1170에서 해결합니다. 또한 레거시 configure/disable/reconnect 쓰기와의 동시 실행까지 보장하지 않으므로 전환 시
-같은 연결의 lifecycle 쓰기를 신규 서버로 함께 라우팅해야 합니다.
+여러 워크스페이스가 등록하면 이벤트가 한 연결로 섞일 수 있습니다. MOM-1170에서 해결합니다.

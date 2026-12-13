@@ -35,9 +35,6 @@ docs/
 - [서버 명세](spec/README.md)
 - [서버 명세 > 모바일 API](spec/mobile-api.md) — 앱 연동 의미; HTTP 필드는 [OpenAPI 스냅샷](spec/openapi.json) 참조
 - [상세설계 > 모듈 맵](design/module-map.md)
-- [상세설계 > 레거시 Product API 이관 전략](design/legacy-product-api-migration/strategy.md)
-- [상세설계 > 레거시 Product API 이관 원장](design/legacy-product-api-migration/ledger.md)
-- [상세설계 > 웹·MCP 컷오버 실행과 rollback runbook](design/legacy-product-api-migration/cutover.md)
 - [상세설계 > 지표 인벤토리](design/metrics-inventory.md)
 
 ## 제품 레벨 문서는 어디에?

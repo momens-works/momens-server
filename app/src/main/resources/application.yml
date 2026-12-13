@@ -173,7 +173,7 @@ momens:
           client-id: ${MOMENS_SOURCE_OAUTH_FIGMA_CLIENT_ID:}
           client-secret: ${MOMENS_SOURCE_OAUTH_FIGMA_CLIENT_SECRET:}
 
-# 헬스체크는 Actuator 기본 /actuator/health 만 노출합니다.
+# Actuator endpoint는 health만 노출합니다.
 management:
   endpoints:
     web:
@@ -183,6 +183,12 @@ management:
     health:
       probes:
         enabled: true
+      group:
+        # 바깥 가동 점검 전용 group입니다(MOM-0968). ingress는 /api만 공개하므로 /api/health로도 응답합니다.
+        # Kubernetes probe group과 분리해 두어, 이 group을 바꿔도 pod 재시작 조건은 바뀌지 않습니다.
+        external:
+          include: ping
+          additional-path: "server:/api/health"
   # 로그 상관관계용 trace context(traceId/spanId)는 유지하되, 분산추적/메트릭/로그 OTLP
   # export는 기본으로 끕니다. 지표 export를 켜면 endpoint가 없는 환경에서 기본 endpoint(localhost:4318)로
   # 전송을 시도해 연결 오류가 납니다. 지표와 trace export는 prod 프로필에서만 켭니다.
