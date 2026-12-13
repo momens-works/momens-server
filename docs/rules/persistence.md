@@ -181,8 +181,6 @@ GRANT USAGE, SELECT ON SEQUENCE some_shared_table_id_seq TO postgres;
 
 ## 시간 · 식별자
 
-레거시 `momens-api` 스키마와 호환을 유지합니다.
-
 ### 식별자
 
 - PK는 UUID v4 (Java `UUID` ↔ Postgres `uuid`).
