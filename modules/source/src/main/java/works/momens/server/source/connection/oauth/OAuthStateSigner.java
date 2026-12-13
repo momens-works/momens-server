@@ -59,7 +59,7 @@ class OAuthStateSigner {
     byte[] secretBytes = secret == null ? new byte[0] : secret.getBytes(StandardCharsets.UTF_8);
     // HS256 서명은 256비트 미만 키를 거부합니다. 첫 연결 시도가 아니라 기동 시점에 실패하게 합니다.
     if (secretBytes.length < MIN_SECRET_BYTES) {
-      throw new IllegalStateException(
+      throw new IllegalArgumentException(
           "momens.source.oauth.state-secret must be at least " + MIN_SECRET_BYTES + " bytes");
     }
     SecretKey key = new SecretKeySpec(secretBytes, HMAC_ALGORITHM);

@@ -107,23 +107,6 @@ class JwtTokenServiceTest {
         .isInstanceOf(JwtException.class);
   }
 
-  private static String sign(JwtConfig config, List<String> audience) {
-    Instant now = Instant.now();
-    JwtClaimsSet.Builder claims =
-        JwtClaimsSet.builder()
-            .subject(UUID.randomUUID().toString())
-            .issuedAt(now)
-            .expiresAt(now.plus(Duration.ofMinutes(10)));
-    if (audience != null) {
-      claims.audience(audience);
-    }
-    return config
-        .accessTokenEncoder()
-        .encode(
-            JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims.build()))
-        .getTokenValue();
-  }
-
   @Test
   @DisplayName("refresh는 토큰을 회전하고 옛 토큰을 재사용하면 회전된 토큰까지 거부한다")
   void refreshRotatesTokenAndRejectsReusedRefreshToken() {
@@ -187,6 +170,23 @@ class JwtTokenServiceTest {
           assertThat(storedDevice.codePointCount(0, storedDevice.length())).isEqualTo(255);
           assertThat(storedDevice).endsWith("😀");
         });
+  }
+
+  private static String sign(JwtConfig config, List<String> audience) {
+    Instant now = Instant.now();
+    JwtClaimsSet.Builder claims =
+        JwtClaimsSet.builder()
+            .subject(UUID.randomUUID().toString())
+            .issuedAt(now)
+            .expiresAt(now.plus(Duration.ofMinutes(10)));
+    if (audience != null) {
+      claims.audience(audience);
+    }
+    return config
+        .accessTokenEncoder()
+        .encode(
+            JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims.build()))
+        .getTokenValue();
   }
 
   private static AuthProperties properties(String secret) {
