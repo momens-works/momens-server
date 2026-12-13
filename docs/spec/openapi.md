@@ -89,7 +89,7 @@ class UserController implements UserControllerDocs {
 }
 ```
 
-path는 `/api/me` 단일 경로이며 `version = "1"` mapping을 둡니다. 레거시 path alias는 두지 않습니다.
+path는 `/api/me` 단일 경로이며 `version = "1"` mapping을 둡니다.
 
 ### operationId
 
