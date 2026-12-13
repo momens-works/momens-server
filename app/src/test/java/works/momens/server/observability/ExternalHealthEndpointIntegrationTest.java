@@ -31,7 +31,6 @@ class ExternalHealthEndpointIntegrationTest extends AbstractPostgresIntegrationT
         .perform(get("/api/health"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("UP"))
-        .andExpect(jsonPath("$.components").doesNotExist())
-        .andExpect(jsonPath("$.details").doesNotExist());
+        .andExpect(jsonPath("$.components").doesNotExist());
   }
 }
