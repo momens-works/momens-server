@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import works.momens.server.minsu.SignalTaskDraftInput;
 import works.momens.server.minsu.TaskDraft;
 import works.momens.server.minsu.draft.config.MinsuAsyncProperties;
+import works.momens.server.minsu.llm.LlmExecutionProperties;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
 
@@ -149,7 +150,7 @@ class AsyncTaskDraftExecutorTest {
             true,
             Duration.ofMinutes(10),
             Duration.ofMinutes(1),
-            new MinsuAsyncProperties.Execution(
+            new LlmExecutionProperties(
                 Duration.ofMillis(100),
                 ATTEMPT_TIMEOUT,
                 Duration.ofSeconds(1),

@@ -32,6 +32,7 @@ import works.momens.server.minsu.TaskDraft;
 import works.momens.server.minsu.draft.config.MinsuAsyncProperties;
 import works.momens.server.minsu.draft.generation.AsyncGenerationResult;
 import works.momens.server.minsu.draft.generation.GenerationOutcome;
+import works.momens.server.minsu.llm.LlmExecutionProperties;
 import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.project.task.ApplyTaskDraftCommand;
 import works.momens.server.project.task.TaskDraftApplyResult;
@@ -72,7 +73,7 @@ class TaskDraftGenerationLedgerIntegrationTest extends AbstractPostgresIntegrati
           true,
           Duration.ofMinutes(10),
           Duration.ofMinutes(1),
-          new MinsuAsyncProperties.Execution(
+          new LlmExecutionProperties(
               Duration.ofSeconds(1),
               Duration.ofSeconds(2),
               LEASE,

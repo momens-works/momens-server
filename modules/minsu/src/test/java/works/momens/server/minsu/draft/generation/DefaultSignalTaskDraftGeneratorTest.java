@@ -36,6 +36,7 @@ import works.momens.server.minsu.draft.config.MinsuConfigStatus;
 import works.momens.server.minsu.draft.ledger.TaskDraftGenerationEnroller;
 import works.momens.server.minsu.draft.prompt.SignalTaskDraftPrompt;
 import works.momens.server.minsu.llm.LlmClient;
+import works.momens.server.minsu.llm.LlmExecutionProperties;
 import works.momens.server.minsu.llm.LlmRequest;
 import works.momens.server.minsu.llm.LlmResponse;
 import works.momens.server.minsu.llm.LlmTimeoutException;
@@ -58,8 +59,8 @@ class DefaultSignalTaskDraftGeneratorTest {
   private static final Duration SYNC_TIMEOUT = Duration.ofSeconds(8);
 
   /** 이 테스트는 요청 경로만 다루므로 실행 정책 값은 부등식을 만족하기만 하면 된다. */
-  private static final MinsuAsyncProperties.Execution EXECUTION =
-      new MinsuAsyncProperties.Execution(
+  private static final LlmExecutionProperties EXECUTION =
+      new LlmExecutionProperties(
           Duration.ofSeconds(20),
           Duration.ofSeconds(30),
           Duration.ofSeconds(60),

@@ -32,6 +32,7 @@ import works.momens.server.minsu.draft.config.MinsuConfigStatus;
 import works.momens.server.minsu.draft.generation.AsyncGenerationResult;
 import works.momens.server.minsu.draft.generation.AsyncTaskDraftExecutor;
 import works.momens.server.minsu.draft.generation.GenerationOutcome;
+import works.momens.server.minsu.llm.LlmExecutionProperties;
 import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
@@ -71,7 +72,7 @@ class MinsuDrainRestartRecoveryIntegrationTest extends AbstractPostgresIntegrati
           true,
           Duration.ofMinutes(10),
           Duration.ofMinutes(1),
-          new MinsuAsyncProperties.Execution(
+          new LlmExecutionProperties(
               Duration.ofSeconds(1),
               Duration.ofSeconds(2),
               Duration.ofSeconds(5),

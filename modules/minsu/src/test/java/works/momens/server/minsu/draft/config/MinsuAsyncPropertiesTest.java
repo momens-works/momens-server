@@ -8,7 +8,7 @@ import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import works.momens.server.minsu.draft.config.MinsuAsyncProperties.Execution;
+import works.momens.server.minsu.llm.LlmExecutionProperties;
 
 /**
  * timeout 부등식 {@code attempt 상한 < lease < apply_cutoff_at < read_deadline_at}을 부팅에서 강제하는지 검증한다.
@@ -26,7 +26,7 @@ class MinsuAsyncPropertiesTest {
   void defaultValuesSatisfyTheInequality() {
     MinsuAsyncProperties properties = properties(execution(20, 30, 60));
 
-    Execution execution = properties.execution();
+    LlmExecutionProperties execution = properties.execution();
     assertThat(execution.attemptTimeout()).isLessThan(execution.lease());
     assertThat(execution.lease())
         .isLessThan(properties.generationDeadline().minus(properties.applyMargin()));
@@ -78,7 +78,7 @@ class MinsuAsyncPropertiesTest {
     // claim하지 않는다"는 규칙과 어긋난다.
     Duration overflow = Duration.ofMillis(Integer.MAX_VALUE).plusMillis(1);
     assertThatThrownBy(() ->
-            new Execution(
+            new LlmExecutionProperties(
                 Duration.ofNanos(1),
                 Duration.ofSeconds(30),
                 Duration.ofSeconds(60),
@@ -88,7 +88,7 @@ class MinsuAsyncPropertiesTest {
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("provider-timeout");
     assertThatThrownBy(() ->
-            new Execution(
+            new LlmExecutionProperties(
                 Duration.ofSeconds(20),
                 overflow,
                 overflow.plusSeconds(1),
@@ -105,7 +105,7 @@ class MinsuAsyncPropertiesTest {
     // 즉시 재시도가 되어 실패하는 작업이 상한까지 provider를 연달아 때린다. 백오프를 둔 이유가
     // 사라지는데도 동작 자체는 정상으로 보인다.
     assertThatThrownBy(() ->
-            new Execution(
+            new LlmExecutionProperties(
                 Duration.ofSeconds(20),
                 Duration.ofSeconds(30),
                 Duration.ofSeconds(60),
@@ -122,7 +122,7 @@ class MinsuAsyncPropertiesTest {
     // 비어 있으면 백오프 조회가 실패 기록 시점에 터지고, 그때는 이미 claim을 보유한 상태라 그 실패가
     // lease 만료 회수로만 드러난다.
     assertThatThrownBy(() ->
-            new Execution(
+            new LlmExecutionProperties(
                 Duration.ofSeconds(20),
                 Duration.ofSeconds(30),
                 Duration.ofSeconds(60),
@@ -137,7 +137,7 @@ class MinsuAsyncPropertiesTest {
   @DisplayName("재시도가 없으면 백오프 목록이 비어도 된다")
   void allowsEmptyBackoffsWithoutRetry() {
     assertThatCode(() ->
-            new Execution(
+            new LlmExecutionProperties(
                 Duration.ofSeconds(20),
                 Duration.ofSeconds(30),
                 Duration.ofSeconds(60),
@@ -150,7 +150,7 @@ class MinsuAsyncPropertiesTest {
   @Test
   @DisplayName("백오프는 목록보다 시도가 많으면 마지막 값을 반복한다")
   void clampsBackoffToLastEntry() {
-    Execution execution = execution(20, 30, 60);
+    LlmExecutionProperties execution = execution(20, 30, 60);
 
     assertThat(execution.backoffFor(1)).isEqualTo(Duration.ofSeconds(10));
     assertThat(execution.backoffFor(3)).isEqualTo(Duration.ofMinutes(2));
@@ -158,12 +158,13 @@ class MinsuAsyncPropertiesTest {
     assertThat(execution.backoffFor(9)).isEqualTo(Duration.ofMinutes(2));
   }
 
-  private static MinsuAsyncProperties properties(Execution execution) {
+  private static MinsuAsyncProperties properties(LlmExecutionProperties execution) {
     return new MinsuAsyncProperties(true, true, DEADLINE, MARGIN, execution);
   }
 
-  private static Execution execution(long providerSeconds, long attemptSeconds, long leaseSeconds) {
-    return new Execution(
+  private static LlmExecutionProperties execution(
+      long providerSeconds, long attemptSeconds, long leaseSeconds) {
+    return new LlmExecutionProperties(
         Duration.ofSeconds(providerSeconds),
         Duration.ofSeconds(attemptSeconds),
         Duration.ofSeconds(leaseSeconds),
