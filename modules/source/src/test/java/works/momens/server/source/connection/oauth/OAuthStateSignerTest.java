@@ -1,6 +1,7 @@
 package works.momens.server.source.connection.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -56,11 +57,19 @@ class OAuthStateSignerTest {
   void rejectsLegacyStateSignedWithAnotherSecret() {
     OAuthStateSigner other =
         new OAuthStateSigner(
-            "another-secret-value",
+            "another-state-secret-value-for-hs256",
             Duration.ofMinutes(10),
             Clock.fixed(LEGACY_ISSUED_AT.plusSeconds(60), ZoneOffset.UTC));
 
     assertThat(other.verify(LEGACY_TOKEN)).isNull();
+  }
+
+  @Test
+  @DisplayName("state 비밀이 32바이트보다 짧으면 생성 시점에 실패한다")
+  void rejectsSecretShorterThan32Bytes() {
+    assertThatThrownBy(
+            () -> new OAuthStateSigner("x".repeat(31), Duration.ofMinutes(10), Clock.systemUTC()))
+        .isInstanceOf(IllegalStateException.class);
   }
 
   @Test
