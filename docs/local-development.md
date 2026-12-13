@@ -139,7 +139,7 @@ OAuth가 완료된 Figma 연결은 `PENDING`입니다. admin/owner가
 - 토큰 암호화 키는 기존 `MOMENS_SOURCE_OAUTH_TOKEN_KEY`를 사용하며 worker와 같아야 합니다.
 
 설정 기본값은 비어 있어 서버 기동을 막지 않습니다. 미설정 시 configure는 Standard 오류
-`SOURCE_FIGMA_WEBHOOK_UNCONFIGURED`(500)를 반환합니다. 실제 값의 주입·provider 검증은 MOM-0954에서
+`SOURCE_FIGMA_WEBHOOK_UNCONFIGURED`(500)를 반환합니다. prod 활성화와 provider 검증은 MOM-1275에서
 수행하며 수신 endpoint의 소유권은 변경하지 않습니다.
 
 재설정은 새 webhook 등록과 DB 활성화가 끝난 뒤 이전 webhook을 정리합니다. 등록 실패는 기존
