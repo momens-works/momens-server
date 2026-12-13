@@ -60,8 +60,7 @@
 ### 레거시·worker DDL 동결
 
 공유 DB의 DDL writer는 이 서버 하나가 아닙니다. `momens-worker`가 자체 러너로 `schema_migrations`에
-마이그레이션을 적용합니다(`k8s` ConfigMap의 `MIGRATIONS_ENABLED=true`). 종료된 레거시 `momens-api`도
-같은 이력에 마이그레이션을 적용했습니다.
+마이그레이션을 적용합니다(`k8s` ConfigMap의 `MIGRATIONS_ENABLED=true`).
 Flyway의 `flyway_schema_history`와는 별개의 이력이라 한 DB에서 공존합니다.
 
 **이 서버가 마이그레이션 파일을 가진 객체의 DDL은 worker가 쓰지 않습니다.** 경계는
@@ -69,13 +68,8 @@ Flyway의 `flyway_schema_history`와는 별개의 이력이라 한 DB에서 공�
 [부트스트랩 당시 목록](https://github.com/momens-works/momens-server/blob/93a8f733ffdfa5220348be321455ece5dd345d9e/docs/design/prod-schema-ownership-transfer.md#5-결정-3--레거시-마이그레이션-정책)이며
 현재 전체 목록이 아닙니다. 이후 추가된 migration도 확인하며 동결은 기간 한정이 아니라 영구입니다.
 
-바깥쪽 중 worker 전용(`raw_source_events` 등)은 worker가 소유합니다. 레거시 전용(`oauth_*`,
-`retrieval_*`, `sync_states`)은 레거시가 종료되어 DDL을 쓰는 주체가 없습니다. 이 서버는 그 객체들의
-파일도 엔티티도 갖지 않습니다.
-
-`decisions`는 MOM-1017에서 서버의 [생성 migration](../../modules/project/src/main/resources/db/migration/V20261004103000__create_decisions.sql)과
-Decision 엔티티를 추가했으므로 레거시 전용 객체가 아닙니다. 다만 파일이 있다고 prod의 DDL 소유권과
-서버 DML 권한이 확인된 것은 아니며, 둘은 migration 주석대로 별도로 확인합니다.
+바깥쪽 중 worker 전용(`raw_source_events` 등)은 worker가 소유합니다. `oauth_*`, `retrieval_*`,
+`sync_states`는 DDL을 쓰는 주체가 없습니다. 이 서버는 그 객체들의 파일도 엔티티도 갖지 않습니다.
 
 동결에 강제 수단은 없습니다. 위반은 다음 배포의 `ddl-auto=validate`가 기동에서 사후에 잡는데,
 `validate`는 매핑된 컬럼의 존재와 타입만 보고 제약·기본값·UNIQUE는 보지 않으므로 완전하지 않습니다.
