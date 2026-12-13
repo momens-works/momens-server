@@ -25,19 +25,12 @@ class ExternalHealthEndpointIntegrationTest extends AbstractPostgresIntegrationT
   @Autowired private MockMvc mockMvc;
 
   @Test
-  @DisplayName("인증과 API-Version 헤더 없이 요청해도 UP 상태를 200으로 응답한다")
+  @DisplayName("인증과 API-Version 헤더 없이 요청해도 구성 요소 없이 UP 상태를 200으로 응답한다")
   void respondsUpWithoutCredentials() throws Exception {
     mockMvc
         .perform(get("/api/health"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("UP"));
-  }
-
-  @Test
-  @DisplayName("구성 요소와 세부 정보는 응답에 포함하지 않는다")
-  void hidesComponents() throws Exception {
-    mockMvc
-        .perform(get("/api/health"))
+        .andExpect(jsonPath("$.status").value("UP"))
         .andExpect(jsonPath("$.components").doesNotExist())
         .andExpect(jsonPath("$.details").doesNotExist());
   }
