@@ -39,6 +39,13 @@ prod momens-server가 Grafana Cloud(무료 등급)로 지표와 trace를 OTLP로
 - **스택 교체**: 앱 코드는 바꾸지 않습니다. 새 스택의 값으로 `OTLP_ENDPOINT`와 `OTLP_AUTHORIZATION`만
   바꿔 배포합니다. 지표 이력은 옮기지 않습니다.
 
+## 가동 점검
+
+prod momens-server의 다운은 같은 Grafana Cloud 스택의 Synthetic Monitoring이 바깥에서 `/api/health`를
+호출해 감지하고, 실패와 복구를 Discord로 알립니다. 점검 대상·간격·알림 기준은 Grafana 설정을 정본으로
+봅니다. 가동률은 Synthetic Monitoring 점검 화면의 `Uptime`에서 기간을 골라 확인하며, 조회할 수 있는
+기간은 지표 보존 기간을 따릅니다.
+
 ## 관측성 데이터
 
 | 구분 | 목적 | 예 |
