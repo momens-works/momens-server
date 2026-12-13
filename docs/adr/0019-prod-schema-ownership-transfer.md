@@ -15,7 +15,7 @@ prod는 레거시 `momens-api`와 공유 DB를 쓰는 전환기라 이 서버의
 두 가지로 멈췄다. `signals` 계열의 반영 저장소가 확정되지 않았고(근거 티켓 MOM-74가 Momens 이관 때 유실),
 시도했던 `momens-api#28`은 머지되지 않고 닫혔다.
 
-[이관 전략](../design/legacy-product-api-migration/strategy.md)은 "스키마 DDL 소유권을 신규 서버로 넘기는
+[이관 전략](https://github.com/momens-works/momens-server/blob/7e8f124fc4b4389332cff1fae616d114fb434d88/docs/design/legacy-product-api-migration/strategy.md)은 "스키마 DDL 소유권을 신규 서버로 넘기는
 시점은 모든 Product API 이관이 끝난 뒤 별도로 결정한다"고 적고 있었다. 그 시점을 앞당길지가 이 ADR의
 질문이다.
 

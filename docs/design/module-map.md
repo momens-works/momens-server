@@ -3,7 +3,7 @@
 현재 모듈의 책임과 코드만으로 드러나기 어려운 경계를 설명한다. 모듈 목록은
 [settings.gradle](../../settings.gradle), 실제 의존성은 각 모듈의 `build.gradle`이 기준이다.
 분리·접근 규칙은 [아키텍처](../rules/architecture.md), HTTP 필드는
-[OpenAPI](../spec/openapi.md)를 따른다. 이관 상태는 [이관 원장](legacy-product-api-migration/ledger.md)에서 확인한다.
+[OpenAPI](../spec/openapi.md)를 따른다.
 
 ## 모듈 개요
 
