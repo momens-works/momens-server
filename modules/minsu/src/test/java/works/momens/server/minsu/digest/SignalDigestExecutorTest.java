@@ -60,6 +60,26 @@ class SignalDigestExecutorTest {
   }
 
   @Test
+  @DisplayName("시작하기 전에 상한이 지나 취소된 시도는 hung으로 세지 않는다")
+  void doesNotCountAttemptCancelledBeforeStart() throws InterruptedException {
+    executor = executor();
+    when(attempt.run(any())).thenAnswer(invocation -> blockIgnoringInterrupt());
+
+    // 슬롯은 둘인데 셋을 넘긴다. 셋째는 대기열에 있다가 시작하기 전에 취소된다.
+    List<SignalDigestAttempt.Result> results =
+        executor.executeAll(List.of(signals(), signals(), signals()));
+
+    assertThat(results)
+        .extracting(SignalDigestAttempt.Result::outcome)
+        .containsOnly(GenerationOutcome.TIMEOUT);
+    // 실행되지 않은 시도는 돌아와서 차감할 기회가 없으므로, 세면 값이 영구히 남는다.
+    assertThat(hungAttempts()).isEqualTo(2);
+
+    release.countDown();
+    assertThat(awaitHungAttempts(0)).isZero();
+  }
+
+  @Test
   @DisplayName("예상하지 못한 예외로 끝난 시도는 재시도할 수 있는 provider 오류로 판정한다")
   void treatsUnexpectedExceptionAsProviderError() {
     executor = executor();
