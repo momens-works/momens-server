@@ -180,8 +180,8 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
 `provider_error`는 일시 오류와 ADC/IAM/project/quota 문제를 세분화하지 않고 모두 제한 재시도한다.
 설정을 고친 뒤 terminal 과거 건을 소급 생성하는 동작은 없다.
 
-설정의 정본은 [MinsuAsyncProperties](../modules/minsu/src/main/java/works/momens/server/minsu/draft/config/MinsuAsyncProperties.java)와
-[application.yml](../app/src/main/resources/application.yml)이다. provider 20초·attempt 30초·lease 60초,
+설정의 정본은 [MinsuAsyncProperties](../modules/minsu/src/main/java/works/momens/server/minsu/draft/config/MinsuAsyncProperties.java), 실행 설정의
+[LlmExecutionProperties](../modules/minsu/src/main/java/works/momens/server/minsu/llm/LlmExecutionProperties.java)와 [application.yml](../app/src/main/resources/application.yml)이다. provider 20초·attempt 30초·lease 60초,
 백오프 10/30/120초·최대 4회·동시성 4, deadline 1시간·margin 5분은 **MOM-0824 실측 전 잠정값**이다.
 동기 8초의 실측을 비동기 운영값 확정 근거로 사용하지 않는다.
 
@@ -265,8 +265,8 @@ ready 응답 뒤 title이 바뀔 수 있습니다. margin은 이 창을 줄이�
   판정하는 의미 설정 오류(provider/model 지원 여부, Google project/location, 동기 timeout 범위)는
   기동을 차단하지 않습니다. 동기 요청은 fallback을 사용하고, 비동기 원장은 적재하되 claim하지 않습니다.
   이는 provider·enroll이 활성인 경우이며 비활성이면 신규 적재하지 않습니다.
-- `momens.minsu.task-draft.async`의 실행 설정은 [MinsuAsyncProperties](../modules/minsu/src/main/java/works/momens/server/minsu/draft/config/MinsuAsyncProperties.java)가
-  기동 시 검증합니다. `provider-timeout < attempt-timeout < lease < generation-deadline - apply-margin`,
+- `momens.minsu.task-draft.async`의 설정은 [MinsuAsyncProperties](../modules/minsu/src/main/java/works/momens/server/minsu/draft/config/MinsuAsyncProperties.java)와 실행 설정의
+  [LlmExecutionProperties](../modules/minsu/src/main/java/works/momens/server/minsu/llm/LlmExecutionProperties.java)가 기동 시 검증합니다. `provider-timeout < attempt-timeout < lease < generation-deadline - apply-margin`,
   `0 < apply-margin < generation-deadline` 등의 불변식과 timeout 범위·재시도·동시성 조건을 위반하면
   **기동에 실패합니다.** 예를 들어 attempt-timeout과 lease가 모두 60초이거나 apply-margin이 0이면
   fallback으로 계속 동작하지 않습니다. 이 검증은 enroll/drain 비활성 여부와 무관합니다.
@@ -290,5 +290,5 @@ producer를 활성화하면 건너뛴 이벤트가 나중에 자동 재소비되
 
 - `momens.minsu.signal-digest.enabled` 설정으로 생성 요청 접수와 생성 실행을 함께 제어합니다. 기능이 비활성화된 기간에 생성된 시그널도 활성화 이후 같은 일자의 새로운 시그널이 접수되면 요약 문단에 반영됩니다.
 - LLM 배포 설정 오류로 인해 기존에 접수된 생성 요청이 유실되지 않도록 설정이 복구될 때까지 생성 요청을 유지합니다. 설정의 유효성은 `momens.minsu.llm.config.valid` 지표의 `use.case=signal_digest` 시계열을 통해 확인할 수 있습니다.
-- 실행 설정의 유효성 조건을 충족하지 않으면 애플리케이션 기동에 실패합니다. 실행 설정의 기본값은 [MinsuSignalDigestProperties](../modules/minsu/src/main/java/works/momens/server/minsu/digest/MinsuSignalDigestProperties.java)에 정의되어 있습니다. 현재는 task draft 비동기 생성과 동일한 잠정값을 사용하며, 운영 환경의 생성 지표를 바탕으로 적정성을 검토합니다.
+- 실행 설정의 유효성 조건을 충족하지 않으면 애플리케이션 기동에 실패합니다. 실행 설정의 유효성 조건과 기본값은 task draft 비동기 생성과 함께 쓰는 [LlmExecutionProperties](../modules/minsu/src/main/java/works/momens/server/minsu/llm/LlmExecutionProperties.java)에 정의되어 있습니다. 현재는 task draft 비동기 생성과 동일한 잠정값을 사용하며, 운영 환경의 생성 지표를 바탕으로 적정성을 검토합니다.
 - prod 환경에서 요약 문단 생성 기능을 활성화하기 전에 [활성화와 rollback](#활성화와-rollback)에 명시된 모델 lifecycle 확인과 데이터 레지던시 정책 결정을 완료해야 합니다. 현재는 task draft와 동일한 모델 및 location을 사용하므로 동일한 활성화 전제 조건을 적용합니다.
