@@ -55,6 +55,10 @@ class McpTransportResponseFactory {
     return badRequest(id, -32022, "Unsupported protocol version", data);
   }
 
+  ResponseEntity<JsonNode> forbidden(JsonNode id, int code, String message) {
+    return jsonRpcError(id, code, message, null, HttpStatus.FORBIDDEN);
+  }
+
   ResponseEntity<JsonNode> notFound(JsonNode id, int code, String message) {
     return jsonRpcError(id, code, message, null, HttpStatus.NOT_FOUND);
   }

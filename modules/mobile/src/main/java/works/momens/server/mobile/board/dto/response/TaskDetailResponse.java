@@ -27,12 +27,6 @@ public record TaskDetailResponse(
                         "role 목록입니다. `items.enum`에 나열된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다."),
             schema = @Schema(implementation = TaskRole.class))
         List<String> roles,
-    @Schema(
-            description = "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환하며, 지정된 role이 없으면 `null`을 반환합니다.",
-            example = "pm",
-            nullable = true,
-            deprecated = true)
-        String role,
     @Schema(description = "담당자. 미지정이면 null") @Nullable AssigneeResponse assignee,
     @Schema(description = "우선순위", implementation = TaskPriority.class, example = "medium")
         String priority,
@@ -114,7 +108,6 @@ public record TaskDetailResponse(
         detail.title(),
         detail.status(),
         detail.roles(),
-        detail.roles().isEmpty() ? null : detail.roles().getFirst(),
         assignee,
         detail.priority(),
         detail.dueDate(),

@@ -279,7 +279,7 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
     };
     String[] bodies = {
       "{\"title\":\"changed\",\"version\":%s}",
-      "{\"title\":\"changed\",\"role\":\"backend\",\"priority\":\"medium\",\"status\":\"todo\",\"version\":%s}",
+      "{\"title\":\"changed\",\"roles\":[\"backend\"],\"priority\":\"medium\",\"status\":\"todo\",\"version\":%s}",
       "{\"completed\":true,\"version\":%s}"
     };
     for (int index = 0; index < paths.length; index++) {
@@ -320,7 +320,7 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"title\":\"모바일 수정\",\"role\":\"backend\",\"priority\":\"medium\",\"status\":\"todo\",\"version\":null}"))
+                    "{\"title\":\"모바일 수정\",\"roles\":[\"backend\"],\"priority\":\"medium\",\"status\":\"todo\",\"version\":null}"))
         .andExpect(status().isNoContent());
     UUID itemId = UUID.randomUUID();
     jdbc.update(
@@ -415,7 +415,7 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"title\":\"수정\",\"role\":\"backend\",\"priority\":\"medium\",\"status\":\"todo\",\"version\":0}"))
+                    "{\"title\":\"수정\",\"roles\":[\"backend\"],\"priority\":\"medium\",\"status\":\"todo\",\"version\":0}"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.error.code").value("COMMON_CONCURRENT_MODIFICATION"));
     mvc.perform(

@@ -7,13 +7,19 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import works.momens.server.mcp.configuration.McpEndpointProperties;
 
 @RequiredArgsConstructor
 class McpOriginValidationFilter extends OncePerRequestFilter {
 
   private final McpEndpointProperties endpointProperties;
+  private final McpTransportResponseFactory responseFactory;
+  private final ObjectMapper objectMapper;
 
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -27,7 +33,11 @@ class McpOriginValidationFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
     String origin = request.getHeader(HttpHeaders.ORIGIN);
     if (origin != null && !endpointProperties.allowsOrigin(origin)) {
-      response.sendError(HttpServletResponse.SC_FORBIDDEN);
+      ResponseEntity<JsonNode> rejection =
+          responseFactory.forbidden(null, -32000, "Invalid Origin header");
+      response.setStatus(rejection.getStatusCode().value());
+      response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+      objectMapper.writeValue(response.getOutputStream(), rejection.getBody());
       return;
     }
     filterChain.doFilter(request, response);

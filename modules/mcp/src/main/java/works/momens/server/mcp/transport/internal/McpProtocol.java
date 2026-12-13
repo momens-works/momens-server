@@ -2,6 +2,12 @@ package works.momens.server.mcp.transport.internal;
 
 import java.util.List;
 
+/**
+ * 지원하는 MCP 프로토콜 버전을 정의합니다.
+ *
+ * <p>지원 버전을 변경할 때는 API 계약과 문서의 일관성을 유지할 수 있도록 {@code McpTransportControllerDocs}에 정의된 응답 예시와 헤더 예시도
+ * 함께 갱신해야 합니다. 현재 지원 버전과 문서에 명시된 버전의 일치 여부는 자동으로 검증되지 않습니다.
+ */
 final class McpProtocol {
 
   static final String VERSION = "2026-07-28";

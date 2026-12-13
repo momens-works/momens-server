@@ -18,16 +18,10 @@ public record CreateTaskRequest(
         @NotBlank
         @Size(max = TaskPolicy.TITLE_MAX_LENGTH)
         String title,
-    @ArraySchema(
-            arraySchema = @Schema(description = "role 목록입니다. `role`을 보내지 않으면 필수입니다."),
-            uniqueItems = true)
+    @ArraySchema(arraySchema = @Schema(description = "role 목록입니다."), uniqueItems = true)
+        @NotNull
         @Size(min = 1)
         @UniqueElements
         List<@NotNull TaskRole> roles,
-    @Schema(
-            deprecated = true,
-            description = "`roles`로 대체된 필드입니다. `roles` 없이 `role`만 보내면 해당 role 하나로 태스크를 생성합니다.",
-            example = "backend")
-        TaskRole role,
     @Schema(description = "우선순위", example = "medium") @NotNull TaskPriority priority,
     @Schema(description = "마감일", example = "2026-09-25", nullable = true) LocalDate dueDate) {}

@@ -207,6 +207,10 @@
               "null"
             ]
           },
+          "has_workspace" : {
+            "description" : "워크스페이스에 소속되어 있으면 `true`, 소속된 워크스페이스가 없으면 `false`입니다.",
+            "type" : "boolean"
+          },
           "me" : {
             "$ref" : "#/components/schemas/BootstrapMe",
             "description" : "현재 사용자 요약"
@@ -838,20 +842,8 @@
             "example" : "medium",
             "type" : "string"
           },
-          "role" : {
-            "deprecated" : true,
-            "description" : "`roles`로 대체된 필드입니다. `roles` 없이 `role`만 보내면 해당 role 하나로 태스크를 생성합니다.",
-            "enum" : [
-              "pm",
-              "design",
-              "backend",
-              "frontend"
-            ],
-            "example" : "backend",
-            "type" : "string"
-          },
           "roles" : {
-            "description" : "role 목록입니다. `role`을 보내지 않으면 필수입니다.",
+            "description" : "role 목록입니다.",
             "items" : {
               "enum" : [
                 "pm",
@@ -876,6 +868,7 @@
         },
         "required" : [
           "priority",
+          "roles",
           "title"
         ],
         "type" : "object"
@@ -2989,15 +2982,6 @@
             "example" : "low",
             "type" : "string"
           },
-          "role" : {
-            "deprecated" : true,
-            "description" : "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환하며, 지정된 role이 없으면 `null`을 반환합니다.",
-            "example" : "pm",
-            "type" : [
-              "string",
-              "null"
-            ]
-          },
           "roles" : {
             "description" : "role 목록입니다. `items.enum`에 나열된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다.",
             "items" : {
@@ -3143,15 +3127,6 @@
               "null"
             ]
           },
-          "role" : {
-            "deprecated" : true,
-            "description" : "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환하며, 지정된 role이 없으면 `null`을 반환합니다.",
-            "example" : "pm",
-            "type" : [
-              "string",
-              "null"
-            ]
-          },
           "roles" : {
             "description" : "role 목록입니다. `items.enum`에 나열된 순서로 정렬하며, role이 지정되지 않은 경우 빈 배열을 반환합니다.",
             "items" : {
@@ -3212,18 +3187,6 @@
           "project_id" : {
             "description" : "프로젝트 식별자",
             "format" : "uuid",
-            "type" : "string"
-          },
-          "role" : {
-            "deprecated" : true,
-            "description" : "`roles`로 대체된 필드입니다. `roles`의 첫 번째 값을 반환합니다.",
-            "enum" : [
-              "pm",
-              "design",
-              "backend",
-              "frontend"
-            ],
-            "example" : "pm",
             "type" : "string"
           },
           "roles" : {
@@ -3458,20 +3421,8 @@
               "null"
             ]
           },
-          "role" : {
-            "deprecated" : true,
-            "description" : "`roles`로 대체된 필드입니다. `roles` 없이 `role`만 보내면 기존 목록에 해당 role이 있을 때 목록을 유지하고, 없을 때 해당 role 하나로 교체합니다.",
-            "enum" : [
-              "pm",
-              "design",
-              "backend",
-              "frontend"
-            ],
-            "example" : "pm",
-            "type" : "string"
-          },
           "roles" : {
-            "description" : "전달한 목록으로 기존 role 목록을 교체합니다. `role`을 보내지 않으면 필수입니다.",
+            "description" : "전달한 목록으로 기존 role 목록을 교체합니다.",
             "items" : {
               "enum" : [
                 "pm",
@@ -3517,6 +3468,7 @@
         },
         "required" : [
           "priority",
+          "roles",
           "status",
           "title"
         ],
@@ -7031,12 +6983,76 @@
           "200" : {
             "content" : {
               "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "description" : "MCP 도구 실행 중 예기치 않은 서버 오류가 발생했습니다.",
+                    "summary" : "-32603 Internal error",
+                    "value" : {
+                      "error" : {
+                        "code" : -32603,
+                        "message" : "Internal error"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "INVALID_PARAMS" : {
+                    "description" : "요청 파라미터가 해당 MCP 메서드 및 프로토콜 버전에서 요구하는 형식이나 유효성 조건을 충족하지 않습니다.",
+                    "summary" : "-32602 Invalid params",
+                    "value" : {
+                      "error" : {
+                        "code" : -32602,
+                        "message" : "Invalid params"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "LEGACY_METHOD_NOT_FOUND" : {
+                    "description" : "지원하지 않는 MCP 메서드를 요청했습니다. 프로토콜 버전 2026-07-28에서는 동일한 오류를 HTTP 404 응답으로 반환합니다.",
+                    "summary" : "-32601 Method not found (2025-06-18, 2025-11-25 요청)",
+                    "value" : {
+                      "error" : {
+                        "code" : -32601,
+                        "message" : "Method not found"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "TOOLS_LIST_RESULT" : {
+                    "description" : "호출 가능한 도구가 없는 경우의 응답입니다. `result`의 구조는 MCP 메서드와 프로토콜 버전에 따라 달라집니다.",
+                    "summary" : "tools/list 성공 응답",
+                    "value" : {
+                      "id" : 1,
+                      "jsonrpc" : "2.0",
+                      "result" : {
+                        "cacheScope" : "private",
+                        "resultType" : "complete",
+                        "tools" : [ ],
+                        "ttlMs" : 300000
+                      }
+                    }
+                  },
+                  "UNKNOWN_TOOL" : {
+                    "description" : "지원하지 않는 MCP 도구를 호출했습니다.",
+                    "summary" : "-32602 Unknown tool",
+                    "value" : {
+                      "error" : {
+                        "code" : -32602,
+                        "message" : "Unknown tool"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  }
+                },
                 "schema" : {
                   "type" : "object"
                 }
               }
             },
-            "description" : "JSON-RPC response"
+            "description" : "JSON-RPC 응답: 성공 결과 또는 JSON-RPC 오류"
           },
           "202" : {
             "description" : "Notification accepted from a 2025-06-18 or 2025-11-25 client"
@@ -7044,26 +7060,118 @@
           "400" : {
             "content" : {
               "application/json" : {
+                "examples" : {
+                  "HEADER_MISMATCH" : {
+                    "description" : "요청 헤더가 MCP 프로토콜에서 요구하는 조건을 충족하지 않거나 요청 본문과 일치하지 않습니다.",
+                    "summary" : "-32020 Header mismatch",
+                    "value" : {
+                      "error" : {
+                        "code" : -32020,
+                        "message" : "Header mismatch"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "INVALID_REQUEST" : {
+                    "description" : "MCP JSON-RPC 메시지 형식 또는 프로토콜 버전별 요청 규칙을 충족하지 않습니다.",
+                    "summary" : "-32600 Invalid Request",
+                    "value" : {
+                      "error" : {
+                        "code" : -32600,
+                        "message" : "Invalid Request"
+                      },
+                      "id" : null,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "PARSE_ERROR" : {
+                    "description" : "요청 본문의 JSON 파싱에 실패하여 요청의 `id`를 식별할 수 없으므로, 응답의 `id`는 `null`입니다.",
+                    "summary" : "-32700 Parse error",
+                    "value" : {
+                      "error" : {
+                        "code" : -32700,
+                        "message" : "Parse error"
+                      },
+                      "id" : null,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "UNSUPPORTED_LEGACY_PROTOCOL_VERSION" : {
+                    "description" : "`Mcp-Method` 헤더와 요청 본문의 `_meta`에 프로토콜 버전이 모두 명시되지 않은 요청에서 지원하지 않는 프로토콜 버전을 지정했습니다. 지원하는 프로토콜 버전은 2025-06-18과 2025-11-25입니다.",
+                    "summary" : "-32022 Unsupported protocol version (지원 버전: 2025-06-18, 2025-11-25)",
+                    "value" : {
+                      "error" : {
+                        "code" : -32022,
+                        "data" : {
+                          "requested" : "2025-03-26",
+                          "supported" : [
+                            "2025-11-25",
+                            "2025-06-18"
+                          ]
+                        },
+                        "message" : "Unsupported protocol version"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  },
+                  "UNSUPPORTED_PROTOCOL_VERSION" : {
+                    "description" : "`MCP-Protocol-Version` 헤더와 요청 본문의 `_meta`에 명시된 프로토콜 버전은 일치하지만, 지원하는 프로토콜 버전인 2026-07-28과 일치하지 않습니다.",
+                    "summary" : "-32022 Unsupported protocol version (지원 버전: 2026-07-28)",
+                    "value" : {
+                      "error" : {
+                        "code" : -32022,
+                        "data" : {
+                          "requested" : "2025-03-26",
+                          "supported" : [
+                            "2026-07-28"
+                          ]
+                        },
+                        "message" : "Unsupported protocol version"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  }
+                },
                 "schema" : {
                   "type" : "object"
                 }
               }
             },
-            "description" : "Invalid request or header mismatch"
+            "description" : "JSON-RPC 오류: 파싱 오류, 유효하지 않은 요청, 헤더 불일치 또는 지원하지 않는 프로토콜 버전"
           },
           "401" : {
-            "content" : {
-              "application/json" : {
+            "description" : "Bearer authentication required",
+            "headers" : {
+              "WWW-Authenticate" : {
+                "description" : "클라이언트가 인가 서버 정보를 확인하는 데 필요한 Protected Resource Metadata의 URL을 제공합니다(RFC 9728).",
+                "example" : "Bearer resource_metadata=\"https://api.momens.works/.well-known/oauth-protected-resource/api/mcp\"",
                 "schema" : {
-                  "type" : "object"
-                }
+                  "type" : "string"
+                },
+                "style" : "simple"
               }
-            },
-            "description" : "Bearer authentication required"
+            }
           },
           "403" : {
             "content" : {
               "application/json" : {
+                "examples" : {
+                  "INVALID_ORIGIN" : {
+                    "description" : "허용되지 않은 Origin의 요청에 대한 오류 응답입니다. 특정 JSON-RPC 요청에 대한 처리 결과가 아니므로 응답의 `id`는 `null`입니다.",
+                    "summary" : "-32000 Invalid Origin header",
+                    "value" : {
+                      "error" : {
+                        "code" : -32000,
+                        "message" : "Invalid Origin header"
+                      },
+                      "id" : null,
+                      "jsonrpc" : "2.0"
+                    }
+                  }
+                },
                 "schema" : {
                   "type" : "object"
                 }
@@ -7074,6 +7182,20 @@
           "404" : {
             "content" : {
               "application/json" : {
+                "examples" : {
+                  "METHOD_NOT_FOUND" : {
+                    "description" : "프로토콜 버전 2025-06-18과 2025-11-25에서는 동일한 JSON-RPC 오류를 HTTP 200 응답으로 반환합니다.",
+                    "summary" : "-32601 Method not found",
+                    "value" : {
+                      "error" : {
+                        "code" : -32601,
+                        "message" : "Method not found"
+                      },
+                      "id" : 1,
+                      "jsonrpc" : "2.0"
+                    }
+                  }
+                },
                 "schema" : {
                   "type" : "object"
                 }

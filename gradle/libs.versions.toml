@@ -4,7 +4,7 @@
 [versions]
 commonmark = "0.33.0"
 firebase-admin = "9.12.0"
-google-genai = "2.6.0"
+google-genai = "2.7.0"
 jackson-databind-nullable = "0.2.13"
 openapi-request-validator = "3.0.0"
 spring-boot = "4.2.0"
