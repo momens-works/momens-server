@@ -15,7 +15,7 @@
 
 Momens의 새로운 Java/Spring Product API 서버입니다.
 
-기존 Go/Gin Product API 서버인 `momens-api`를 대체하기 위해 점진적으로 기능을 이관합니다.
+기존 Go/Gin Product API 서버 `momens-api`를 대체해 웹·모바일·MCP의 Product API를 제공합니다.
 
 ## Product Deck
 
