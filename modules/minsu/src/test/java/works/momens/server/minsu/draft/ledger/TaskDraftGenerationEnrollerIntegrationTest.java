@@ -23,6 +23,7 @@ import works.momens.server.minsu.SignalTaskDraftInput;
 import works.momens.server.minsu.TaskDraft;
 import works.momens.server.minsu.TaskDraftEnrollmentException;
 import works.momens.server.minsu.draft.config.MinsuAsyncProperties;
+import works.momens.server.minsu.llm.LlmExecutionProperties;
 import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
@@ -36,8 +37,8 @@ class TaskDraftGenerationEnrollerIntegrationTest extends AbstractPostgresIntegra
   private static final Duration MARGIN = Duration.ofMinutes(5);
 
   /** 적재는 실행 정책을 쓰지 않으므로 부등식을 만족하는 아무 값이면 된다. */
-  private static final MinsuAsyncProperties.Execution EXECUTION =
-      new MinsuAsyncProperties.Execution(
+  private static final LlmExecutionProperties EXECUTION =
+      new LlmExecutionProperties(
           Duration.ofSeconds(20),
           Duration.ofSeconds(30),
           Duration.ofSeconds(60),

@@ -13,8 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.minsu.SignalTaskDraftInput;
 import works.momens.server.minsu.TaskDraft;
 import works.momens.server.minsu.draft.config.MinsuAsyncProperties;
-import works.momens.server.minsu.draft.config.MinsuAsyncProperties.Execution;
 import works.momens.server.minsu.draft.generation.AsyncGenerationResult;
+import works.momens.server.minsu.llm.LlmExecutionProperties;
 import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.outbox.OutboxAppender;
 import works.momens.server.project.task.ApplyTaskDraftCommand;
@@ -68,7 +68,7 @@ class TaskDraftGenerationLedger {
    */
   @Transactional
   public List<ClaimedGeneration> claimDue(int limit) {
-    Execution execution = asyncProperties.execution();
+    LlmExecutionProperties execution = asyncProperties.execution();
     List<TaskDraftGeneration> reclaimed = repository.lockExpiredProcessing(limit);
     observability.recordReclaims(reclaimed.size());
     List<TaskDraftGeneration> duePending =
@@ -92,7 +92,7 @@ class TaskDraftGenerationLedger {
   private void claimInto(
       List<ClaimedGeneration> claimed,
       List<TaskDraftGeneration> due,
-      Execution execution,
+      LlmExecutionProperties execution,
       Instant now,
       Instant leaseExpiresAt,
       ClaimSource source) {
@@ -231,7 +231,7 @@ class TaskDraftGenerationLedger {
 
   private void scheduleRetryOrExhaust(
       TaskDraftGeneration generation, Instant now, String failureReason) {
-    Execution execution = asyncProperties.execution();
+    LlmExecutionProperties execution = asyncProperties.execution();
     if (generation.isExhausted(execution.maxAttempts())) {
       complete(generation, CompletionReason.RETRY_EXHAUSTED);
       // 어떤 실패로 소진됐는지는 종료 사유만으로 갈리지 않는다. timeout 편중과 invalid_output 편중은

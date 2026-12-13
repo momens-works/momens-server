@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.minsu.SignalDigestInput;
+import works.momens.server.minsu.llm.LlmExecutionProperties;
 import works.momens.server.minsu.llm.MinsuJson;
 
 @Slf4j
@@ -40,7 +41,7 @@ class SignalDigestGenerationLedger {
     if (due.isEmpty()) {
       return List.of();
     }
-    MinsuSignalDigestProperties.Execution execution = properties.execution();
+    LlmExecutionProperties execution = properties.execution();
     Instant now = repository.currentDatabaseTime();
     Instant leaseExpiresAt = now.plus(execution.lease());
     List<ClaimedGeneration> claimed = new ArrayList<>();
@@ -91,7 +92,7 @@ class SignalDigestGenerationLedger {
   }
 
   private void scheduleRetryOrExhaust(SignalDigestGeneration digest, Instant now) {
-    MinsuSignalDigestProperties.Execution execution = properties.execution();
+    LlmExecutionProperties execution = properties.execution();
     if (digest.isExhausted(execution.maxAttempts())) {
       completeUnlessNewerInput(digest, now, CompletionReason.RETRY_EXHAUSTED);
       return;
