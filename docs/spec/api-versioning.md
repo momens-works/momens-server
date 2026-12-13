@@ -20,7 +20,6 @@
 모든 제품 API는 `/api` prefix와 `version` mapping을 갖춥니다.
 
 응답 body shape는 별도 정책으로 [API 응답과 에러 코드](api-response-error-codes.md)를 따릅니다.
-path·버저닝 일원화와 응답 body 호환은 독립적으로 다룹니다.
 
 API 명세서를 전달할 때는 제품 API가 `/api` prefix와 `API-Version` 헤더를 쓴다는 사실을 안내합니다.
 
