@@ -218,5 +218,4 @@ GRANT USAGE, SELECT ON SEQUENCE some_shared_table_id_seq TO postgres;
 
 ### 소프트 삭제
 
-- `deleted_at`(`timestamptz`, nullable)로 소프트 삭제를 표현합니다. 적용 범위는
-  레거시 기준으로 엔티티별로 판단합니다.
+- `deleted_at`(`timestamptz`, nullable)로 소프트 삭제를 표현합니다. 적용 범위는 엔티티별로 판단합니다.
