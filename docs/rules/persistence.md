@@ -75,7 +75,7 @@ worker 전용(`raw_source_events` 등)입니다. 이 서버는 그 객체들의 
 Decision 엔티티를 추가했으므로 레거시 전용 객체가 아닙니다. 다만 파일 존재가 운영 전환 완료를
 뜻하지는 않습니다. 기존 테이블의 DDL 소유권 전환·서버 DML 권한은 migration 주석대로 운영 전환 전에
 별도 확인하며, legacy writer 중단과 신규 writer 활성화는
-[이관 원장 H054](../design/legacy-product-api-migration/ledger.md#http-진입점-원장)를 따릅니다.
+[이관 원장 H054](https://github.com/momens-works/momens-server/blob/7e8f124fc4b4389332cff1fae616d114fb434d88/docs/design/legacy-product-api-migration/ledger.md#http-진입점-원장)를 따릅니다.
 
 동결에 강제 수단은 없습니다. 위반은 다음 배포의 `ddl-auto=validate`가 기동에서 사후에 잡는데,
 `validate`는 매핑된 컬럼의 존재와 타입만 보고 제약·기본값·UNIQUE는 보지 않으므로 완전하지 않습니다.
