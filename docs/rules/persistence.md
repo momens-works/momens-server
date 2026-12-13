@@ -68,8 +68,13 @@ Flyway의 `flyway_schema_history`와는 별개의 이력이라 한 DB에서 공�
 [부트스트랩 당시 목록](https://github.com/momens-works/momens-server/blob/93a8f733ffdfa5220348be321455ece5dd345d9e/docs/design/prod-schema-ownership-transfer.md#5-결정-3--레거시-마이그레이션-정책)이며
 현재 전체 목록이 아닙니다. 이후 추가된 migration도 확인하며 동결은 기간 한정이 아니라 영구입니다.
 
-바깥쪽 중 worker 전용(`raw_source_events` 등)은 worker가 소유합니다. `oauth_*`, `retrieval_*`,
-`sync_states`는 DDL을 쓰는 주체가 없습니다. 이 서버는 그 객체들의 파일도 엔티티도 갖지 않습니다.
+이 서버가 파일을 갖지 않는 테이블은 **그 테이블에 쓰는 저장소가 DDL을 소유합니다.** 이 서버는 그
+객체들의 파일도 엔티티도 갖지 않습니다.
+
+- worker: `raw_source_events` 등 worker 전용 테이블, `retrieval_documents`, `retrieval_events`
+- `momens-retrieval`: `retrieval_cursors`
+- 쓰는 저장소가 없는 `oauth_*`, `sync_states`는 소유자가 없습니다. 스키마를 바꿔야 하면 소유자를 먼저
+  정합니다.
 
 동결에 강제 수단은 없습니다. 위반은 다음 배포의 `ddl-auto=validate`가 기동에서 사후에 잡는데,
 `validate`는 매핑된 컬럼의 존재와 타입만 보고 제약·기본값·UNIQUE는 보지 않으므로 완전하지 않습니다.
@@ -104,7 +109,7 @@ Flyway의 `flyway_schema_history`와는 별개의 이력이라 한 DB에서 공�
 | 컬럼 범위 | 엔티티가 매핑하는 컬럼. 기본값 없는 `NOT NULL` 컬럼은 매핑하지 않아도 만듭니다 | 매핑하지 않는 컬럼은 prod 실패를 만들 수 없습니다. 단 픽스처 INSERT는 막힙니다 |
 | 트리거·함수 | **재현하지 않습니다** | prod가 대신 채워 주던 값은 애플리케이션에서 명시적으로 만듭니다(라벨 발급은 `LabelAllocator`). 파일에 트리거를 두면 그 코드가 로컬에서만 우회됩니다 |
 
-바뀐 것은 절차입니다. **레거시가 만든 테이블에 컬럼이 필요하면 이 리포에서 직접 `ALTER` 합니다.**
+바뀐 것은 절차입니다. **이 리포가 파일을 가진 테이블은 레거시가 만들었어도 컬럼이 필요하면 이 리포에서 직접 `ALTER` 합니다.**
 레거시가 먼저 바꾸기를 기다렸다가 베끼는 경로는 없어졌고, 그렇게 추가한 컬럼은 prod에도 이 서버의
 Flyway가 만듭니다. 위 표는 **레거시가 만든 부분**에만 적용됩니다.
 
