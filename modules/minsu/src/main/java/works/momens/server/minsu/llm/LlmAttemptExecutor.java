@@ -13,7 +13,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -99,21 +98,20 @@ public final class LlmAttemptExecutor {
   public <I, R> List<R> executeAll(
       List<I> inputs, Function<I, R> attempt, Function<I, R> timedOut, Function<I, R> failed) {
     List<Future<R>> futures = new ArrayList<>(inputs.size());
-    List<AtomicBoolean> settled = new ArrayList<>(inputs.size());
+    List<AttemptState> states = new ArrayList<>(inputs.size());
     for (I input : inputs) {
-      // 시도 하나의 결말을 실행 스레드와 대기 스레드 중 <b>먼저 도달한 쪽</b>이 가져간다. 이 합의가
-      // 없으면 상한과 정상 종료가 겹칠 때 hung 수가 늘기만 하고 줄지 않는다.
-      AtomicBoolean attemptSettled = new AtomicBoolean();
-      settled.add(attemptSettled);
+      AttemptState state = new AttemptState();
+      states.add(state);
       futures.add(
           pool.submit(() -> {
+            if (!state.start()) {
+              // 시작하기 전에 대기 쪽이 포기했다. 결과는 읽히지 않는다.
+              return null;
+            }
             try {
               return attempt.apply(input);
             } finally {
-              if (!attemptSettled.compareAndSet(false, true)) {
-                // 대기 쪽이 먼저 상한으로 포기한 시도가 뒤늦게 돌아왔다. 슬롯이 회수된다.
-                hungAttempts.decrementAndGet();
-              }
+              state.finish();
             }
           }));
     }
@@ -125,7 +123,7 @@ public final class LlmAttemptExecutor {
       results.add(
           await(
               futures.get(i),
-              settled.get(i),
+              states.get(i),
               startedAtNanos,
               deadlineNanos,
               () -> timedOut.apply(input),
@@ -136,7 +134,7 @@ public final class LlmAttemptExecutor {
 
   private <R> R await(
       Future<R> future,
-      AtomicBoolean settled,
+      AttemptState state,
       long startedAtNanos,
       long deadlineNanos,
       Supplier<R> timedOut,
@@ -147,7 +145,7 @@ public final class LlmAttemptExecutor {
       // interrupt를 무시하는 호출이면 이 취소는 효과가 없고 슬롯은 계속 점유된다. 그래도 호출자는 대기에서
       // 풀려나 원장에 결과를 남길 수 있다.
       future.cancel(true);
-      markHungIfUnsettled(settled);
+      state.abandon();
       // 기준은 제출 시각이다. deadline을 기준으로 재면 초과분(거의 0)이 찍혀 상한 값을 조정할 때
       // 근거가 되지 못한다.
       log.warn(
@@ -159,7 +157,7 @@ public final class LlmAttemptExecutor {
       // 종료 중이다. 원장은 processing으로 남고 lease 만료 후 다음 인스턴스가 회수한다.
       Thread.currentThread().interrupt();
       future.cancel(true);
-      markHungIfUnsettled(settled);
+      state.abandon();
       return timedOut.get();
     } catch (ExecutionException e) {
       // 시도는 실패를 결과로 돌려주므로 여기까지 오는 것은 예상하지 못한 오류다. 재시도 가능한 것으로
@@ -169,10 +167,43 @@ public final class LlmAttemptExecutor {
     }
   }
 
-  /** 시도가 아직 끝나지 않았을 때만 hung으로 센다. 이미 끝났다면 실행 쪽이 결말을 가져갔으므로 셀 것이 없다. */
-  private void markHungIfUnsettled(AtomicBoolean settled) {
-    if (settled.compareAndSet(false, true)) {
-      hungAttempts.incrementAndGet();
+  /**
+   * 시도 하나의 시작·종료·포기를 실행 스레드와 대기 스레드가 같은 lock 안에서 기록한다.
+   *
+   * <p>hung은 시작했지만 끝나지 않은 채 포기한 시도만 센다. 시작 전에 포기한 시도는 {@code cancel}로 실행되지 않아 차감할 기회가 없으므로 세지 않는다.
+   * 포기와 증가를 한 lock 안에서 하므로, 포기 직후 돌아온 시도가 증가보다 먼저 차감해 값이 음수가 되는 일도 없다.
+   */
+  private final class AttemptState {
+
+    private boolean started;
+    private boolean finished;
+    private boolean abandoned;
+
+    /** 포기되지 않았으면 시작으로 기록하고 실행을 허락한다. */
+    synchronized boolean start() {
+      if (abandoned) {
+        return false;
+      }
+      started = true;
+      return true;
+    }
+
+    synchronized void finish() {
+      finished = true;
+      if (abandoned) {
+        // 대기 쪽이 상한으로 포기한 시도가 뒤늦게 돌아왔다. 슬롯이 회수된다.
+        hungAttempts.decrementAndGet();
+      }
+    }
+
+    synchronized void abandon() {
+      if (abandoned || finished) {
+        return;
+      }
+      abandoned = true;
+      if (started) {
+        hungAttempts.incrementAndGet();
+      }
     }
   }
 
