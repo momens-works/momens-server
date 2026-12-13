@@ -10,7 +10,7 @@
 
 ## 1. momens-server는 무엇인가
 
-`momens-server`는 기존 Go/Gin 기반 `momens-api`를 대체하는 **새 Java Spring 제품 API
+`momens-server`는 기존 Go/Gin 기반 `momens-api`를 대체한 **Java Spring 제품 API
 서버**입니다. 하나의 배포 가능한 Spring Boot 애플리케이션이며, 내부는 Gradle 멀티모듈
 + Spring Modulith로 경계를 두는 **modular modulith**를 지향합니다.
 
@@ -21,7 +21,7 @@ Momens는 여러 레포로 나뉘어 있습니다.
 | 레포 | 역할 |
 | --- | --- |
 | [`teams`](https://github.com/momens-works/teams) | PRD·ADR·용어집·product language (제품 단일 출처) |
-| `momens-api` | 레거시 Go/Gin API (대체 대상) |
+| `momens-api` | 종료된 레거시 Go/Gin API (archive) |
 | **`momens-server`** | **새 Java Spring 제품 API 서버 (여기)** |
 | `momens-worker` | 외부 소스 수집·큐레이션 워커 |
 | `momens-retrieval` | 검색 read-model 서버 (gRPC) |

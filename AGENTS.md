@@ -73,7 +73,7 @@ require constant clarification.
 | Repository | Role |
 | --- | --- |
 | `teams` | Product requirements, ADRs, glossary, product language |
-| `momens-api` | Legacy Go/Gin user-facing API to be replaced |
+| `momens-api` | Retired legacy Go/Gin API (archived) |
 | `momens-server` | New Java Spring product API server |
 | `momens-worker` | External source ingestion and curation worker |
 | `momens-retrieval` | Java Spring retrieval read-model server |
