@@ -173,7 +173,7 @@ momens:
           client-id: ${MOMENS_SOURCE_OAUTH_FIGMA_CLIENT_ID:}
           client-secret: ${MOMENS_SOURCE_OAUTH_FIGMA_CLIENT_SECRET:}
 
-# 헬스체크는 Actuator 기본 /actuator/health 만 노출합니다.
+# Actuator endpoint는 health만 노출합니다.
 management:
   endpoints:
     web:
