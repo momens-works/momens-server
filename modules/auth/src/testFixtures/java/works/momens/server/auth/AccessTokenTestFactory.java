@@ -2,6 +2,7 @@ package works.momens.server.auth;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -38,6 +39,7 @@ public class AccessTokenTestFactory {
     JwtClaimsSet claims =
         JwtClaimsSet.builder()
             .subject(userId.toString())
+            .audience(List.of(JwtTokenService.ACCESS_TOKEN_AUDIENCE))
             .issuedAt(expiredAt.minusSeconds(60))
             .expiresAt(expiredAt)
             .build();
