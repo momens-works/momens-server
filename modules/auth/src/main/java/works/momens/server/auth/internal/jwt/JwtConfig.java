@@ -9,8 +9,10 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import works.momens.server.auth.internal.config.AuthProperties;
@@ -40,9 +42,15 @@ class JwtConfig {
     return new NimbusJwtEncoder(new ImmutableSecret<>(accessTokenKey));
   }
 
+  /** 같은 키로 서명한 다른 용도의 토큰(source OAuth state 등)을 access token으로 받지 않도록 audience를 검증합니다. */
   @Bean
   JwtDecoder accessTokenDecoder() {
-    return NimbusJwtDecoder.withSecretKey(accessTokenKey).macAlgorithm(MacAlgorithm.HS256).build();
+    NimbusJwtDecoder decoder =
+        NimbusJwtDecoder.withSecretKey(accessTokenKey).macAlgorithm(MacAlgorithm.HS256).build();
+    decoder.setJwtValidator(
+        JwtValidators.createDefaultWithValidators(
+            new JwtAudienceValidator(JwtTokenService.ACCESS_TOKEN_AUDIENCE)));
+    return decoder;
   }
 
   /** 토큰 만료 계산용. 테스트에서 고정 Clock으로 교체해 만료 동작을 검증합니다. */

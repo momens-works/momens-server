@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -31,6 +32,8 @@ import works.momens.server.common.api.BusinessException;
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public class JwtTokenService {
 
+  public static final String ACCESS_TOKEN_AUDIENCE = "momens-server";
+
   private static final int REFRESH_TOKEN_BYTES = 32;
   private static final int MAX_DEVICE_LENGTH = 255;
 
@@ -45,6 +48,7 @@ public class JwtTokenService {
     JwtClaimsSet claims =
         JwtClaimsSet.builder()
             .subject(userId.toString())
+            .audience(List.of(ACCESS_TOKEN_AUDIENCE))
             .issuedAt(now)
             .expiresAt(now.plus(properties.accessTtl()))
             .build();
