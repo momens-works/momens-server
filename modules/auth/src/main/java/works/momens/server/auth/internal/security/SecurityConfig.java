@@ -29,6 +29,7 @@ class SecurityConfig {
 
   private static final String[] PUBLIC_PATHS = {
     "/actuator/health/**",
+    "/api/health",
     "/api/auth/google/token",
     "/api/auth/google/login",
     "/api/auth/google/callback",
