@@ -31,14 +31,26 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "서버가 마지막으로 지표를 보낸 뒤 지난 시간입니다. 전송 주기가 1분이므로 2~3분을 넘으면 서버가 멈췄거나 전송이 끊긴 것입니다.",
+      "description": "서버가 마지막으로 지표를 보낸 뒤 지난 시간입니다. 전송 주기가 1분이므로 2~3분을 넘으면 서버가 멈췄거나 전송이 끊긴 것입니다. 1시간 넘게 끊기면 \"수신 없음\"으로 표시합니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
           "decimals": 0,
-          "mappings": [],
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "수신 없음",
+                  "color": "red",
+                  "index": 0
+                }
+              }
+            }
+          ],
           "noValue": "수신 없음",
           "thresholds": {
             "mode": "absolute",
@@ -88,7 +100,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "time() - max(timestamp(process_uptime_seconds{job=\"momens-server\"}))",
+          "expr": "time() - max(max_over_time(timestamp(process_uptime_seconds{job=\"momens-server\"})[1h:1m]))",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -214,7 +226,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*|/api/health\"}[$__rate_interval])) * 60",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -285,7 +297,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "(sum(rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*\"}[$__rate_interval]))",
+          "expr": "(sum(rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*|/api/health\", uri!~\"/actuator.*|/api/health\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*|/api/health\"}[$__rate_interval]))",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -356,7 +368,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "histogram_quantile(0.95, sum(rate(traces_spanmetrics_latency{service=\"momens-server\", span_kind=\"SPAN_KIND_SERVER\", span_name!~\".*actuator.*\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum(rate(traces_spanmetrics_latency{service=\"momens-server\", span_kind=\"SPAN_KIND_SERVER\", span_name!~\".*actuator.*|.*/api/health\"}[$__rate_interval])))",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -505,7 +517,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (method, uri) (rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*\"}[$__rate_interval])) * 60",
+          "expr": "sum by (method, uri) (rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*|/api/health\"}[$__rate_interval])) * 60",
           "legendFormat": "{{method}} {{uri}}",
           "range": true,
           "refId": "A"
@@ -569,7 +581,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (status) (rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*\"}[$__rate_interval])) * 60",
+          "expr": "sum by (status) (rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*|/api/health\"}[$__rate_interval])) * 60",
           "legendFormat": "{{status}}",
           "range": true,
           "refId": "A"
@@ -633,7 +645,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "histogram_quantile(0.5, sum by (span_name) (rate(traces_spanmetrics_latency{service=\"momens-server\", span_kind=\"SPAN_KIND_SERVER\", span_name!~\".*actuator.*\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.5, sum by (span_name) (rate(traces_spanmetrics_latency{service=\"momens-server\", span_kind=\"SPAN_KIND_SERVER\", span_name!~\".*actuator.*|.*/api/health\"}[$__rate_interval])))",
           "legendFormat": "p50 {{span_name}}",
           "range": true,
           "refId": "A"
@@ -643,7 +655,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "histogram_quantile(0.95, sum by (span_name) (rate(traces_spanmetrics_latency{service=\"momens-server\", span_kind=\"SPAN_KIND_SERVER\", span_name!~\".*actuator.*\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (span_name) (rate(traces_spanmetrics_latency{service=\"momens-server\", span_kind=\"SPAN_KIND_SERVER\", span_name!~\".*actuator.*|.*/api/health\"}[$__rate_interval])))",
           "legendFormat": "p95 {{span_name}}",
           "range": true,
           "refId": "B"
@@ -653,7 +665,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "histogram_quantile(0.99, sum by (span_name) (rate(traces_spanmetrics_latency{service=\"momens-server\", span_kind=\"SPAN_KIND_SERVER\", span_name!~\".*actuator.*\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.99, sum by (span_name) (rate(traces_spanmetrics_latency{service=\"momens-server\", span_kind=\"SPAN_KIND_SERVER\", span_name!~\".*actuator.*|.*/api/health\"}[$__rate_interval])))",
           "legendFormat": "p99 {{span_name}}",
           "range": true,
           "refId": "C"
@@ -717,7 +729,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (uri) (rate(http_server_requests_seconds_sum{job=\"momens-server\", uri!~\"/actuator.*\"}[$__rate_interval])) / sum by (uri) (rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*\"}[$__rate_interval]))",
+          "expr": "sum by (uri) (rate(http_server_requests_seconds_sum{job=\"momens-server\", uri!~\"/actuator.*|/api/health\"}[$__rate_interval])) / sum by (uri) (rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*|/api/health\"}[$__rate_interval]))",
           "legendFormat": "평균 {{uri}}",
           "range": true,
           "refId": "A"
@@ -727,7 +739,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max by (uri) (http_server_requests_max_seconds{job=\"momens-server\", uri!~\"/actuator.*\"})",
+          "expr": "max by (uri) (http_server_requests_max_seconds{job=\"momens-server\", uri!~\"/actuator.*|/api/health\"})",
           "legendFormat": "최대 {{uri}}",
           "range": true,
           "refId": "B"
@@ -804,7 +816,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (uri, status) (rate(http_server_requests_seconds_count{job=\"momens-server\", status=~\"5..\"}[$__rate_interval])) * 60",
+          "expr": "sum by (uri, status) (rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*|/api/health\", status=~\"5..\"}[$__rate_interval])) * 60",
           "legendFormat": "{{status}} {{uri}}",
           "range": true,
           "refId": "A"
@@ -868,7 +880,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (uri, status) (rate(http_server_requests_seconds_count{job=\"momens-server\", status=~\"4..\"}[$__rate_interval])) * 60",
+          "expr": "sum by (uri, status) (rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*|/api/health\", status=~\"4..\"}[$__rate_interval])) * 60",
           "legendFormat": "{{status}} {{uri}}",
           "range": true,
           "refId": "A"

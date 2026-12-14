@@ -39,10 +39,12 @@ prod momens-server가 Grafana Cloud(무료 등급)로 지표와 trace를 OTLP로
 - **대시보드**: 정의는 [`grafana/dashboards/`](../../grafana/dashboards)에 두고
   [`scripts/grafana-dashboards.sh`](../../scripts/grafana-dashboards.sh)로 Grafana의 `momens-server` 폴더와
   주고받습니다. 화면에서 고친 대시보드는 `pull`로 받아 PR로 올립니다. 화면에서만 고치면 다음 `push`가
-  그 변경을 덮어씁니다. 실행에는 `GRAFANA_URL`과 Editor 역할 service account의 `GRAFANA_TOKEN`이
+  그 변경을 덮어씁니다. 대시보드를 바꾼 PR은 머지 뒤 `push`로 반영하고, 지표 이름이 바뀌었으면 prod
+  배포 뒤에 `push`합니다. 먼저 올리면 배포 전까지 패널이 비어 보입니다. 실행에는 `GRAFANA_URL`과 Editor 역할 service account의 `GRAFANA_TOKEN`이
   필요합니다.
 - **스택 교체**: 앱 코드는 바꾸지 않습니다. 새 스택의 값으로 `OTLP_ENDPOINT`와 `OTLP_AUTHORIZATION`만
-  바꿔 배포하고, 새 스택에 `push`로 대시보드를 다시 만듭니다. 지표 이력은 옮기지 않습니다.
+  바꿔 배포하고, 새 스택에 `push`로 대시보드를 다시 만듭니다. 지연 패널은 Grafana Cloud가 trace로 만드는
+  `traces_spanmetrics_*` 지표를 쓰므로 새 스택에서도 이 지표 생성을 켭니다. 지표 이력은 옮기지 않습니다.
 
 ## 가동 점검
 
@@ -72,7 +74,7 @@ momens.<모듈>.<대상>.<측정>
 ```
 
 - 소문자와 점만 씁니다. Micrometer가 백엔드별 표기로 변환하므로 백엔드 표기를 코드에 직접 쓰지
-  않습니다(`http.server.requests` → Prometheus `http_server_requests_duration_seconds`).
+  않습니다(`http.server.requests` → Prometheus `http_server_requests_seconds_count`).
 - `<모듈>`은 모듈 이름입니다. 단일 배포 단위이므로 서비스 구분이 아니라 도메인 구분입니다.
 - `<대상>`은 모듈 내부에서 쓰는 개념 이름을 그대로 씁니다.
 - `<측정>`은 재는 대상입니다. counter·summary는 복수 명사, Observation은 동사를 씁니다.
