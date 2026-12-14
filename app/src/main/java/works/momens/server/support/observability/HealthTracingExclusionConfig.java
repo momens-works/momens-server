@@ -2,6 +2,7 @@ package works.momens.server.support.observability;
 
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationPredicate;
+import io.micrometer.observation.ObservationView;
 import io.micrometer.tracing.exporter.SpanExportingPredicate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -19,10 +20,18 @@ public class HealthTracingExclusionConfig {
   @Bean
   ObservationPredicate healthRequestChildObservationPredicate() {
     return (name, context) -> {
-      Observation.ContextView root = rootOf(context);
-      if (root == context
-          || !(root instanceof ServerRequestObservationContext serverContext)
-          || serverContext.getCarrier() == null) {
+      Observation.ContextView current = context;
+      ObservationView parent;
+      while ((parent = current.getParentObservation()) != null) {
+        // 꺼진 자식의 scope 안에서 만든 observation은 부모가 noop으로 보여 요청 경로를 알 수 없습니다.
+        // 이 경우를 켜 두면 부모 없는 span이 export되므로 함께 끕니다.
+        if (parent instanceof Observation observation && observation.isNoop()) {
+          return false;
+        }
+        current = parent.getContextView();
+      }
+      if (current == context
+          || !(current instanceof ServerRequestObservationContext serverContext)) {
         return true;
       }
       return !isHealthPath(serverContext.getCarrier().getRequestURI());
@@ -33,14 +42,6 @@ public class HealthTracingExclusionConfig {
   SpanExportingPredicate healthRequestSpanExportingPredicate() {
     // 서버 span의 http.url은 쿼리를 뺀 경로입니다.
     return span -> !isHealthPath(span.getTags().get("http.url"));
-  }
-
-  private static Observation.ContextView rootOf(Observation.ContextView context) {
-    Observation.ContextView current = context;
-    while (current.getParentObservation() != null) {
-      current = current.getParentObservation().getContextView();
-    }
-    return current;
   }
 
   private static boolean isHealthPath(String path) {
