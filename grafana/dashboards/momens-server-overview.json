@@ -383,7 +383,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "로그 본문은 GKE Cloud Logging에서 봅니다.",
+      "description": "로그 본문은 GKE Cloud Logging에서 봅니다. increase()는 1시간 안에 새로 생긴 시계열의 첫 값을 빼므로, 새 시계열은 값 전체를 셉니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -439,7 +439,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(increase(logback_events_total{job=\"momens-server\", level=\"error\"}[1h]))",
+          "expr": "sum(clamp_min(logback_events_total{job=\"momens-server\", level=\"error\"} - logback_events_total{job=\"momens-server\", level=\"error\"} offset 1h, 0) or logback_events_total{job=\"momens-server\", level=\"error\"})",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -766,7 +766,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "",
+      "description": "경로·상태 조합이 처음 생길 때의 첫 요청은 rate에 잡히지 않습니다.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -830,7 +830,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "",
+      "description": "경로·상태 조합이 처음 생길 때의 첫 요청은 rate에 잡히지 않습니다.",
       "fieldConfig": {
         "defaults": {
           "custom": {
