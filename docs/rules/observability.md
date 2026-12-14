@@ -42,8 +42,13 @@ prod momens-server가 Grafana Cloud(무료 등급)로 지표와 trace를 OTLP로
   쿼리까지 담습니다. 외부 API에 비밀 값을 보낼 때는 쿼리가 아닌 헤더나 본문에 싣습니다.
 - **GCP 프로젝트 이사**: 앱과 Grafana Cloud 쪽에서 다시 할 일은 없습니다. 새 클러스터에 배포할 때
   `k8s` 저장소의 배포 워크플로가 Secret과 ConfigMap을 다시 만듭니다.
+- **대시보드**: 정의는 [`grafana/dashboards/`](../../grafana/dashboards)에 두고
+  [`scripts/grafana-dashboards.sh`](../../scripts/grafana-dashboards.sh)로 Grafana의 `momens-server` 폴더와
+  주고받습니다. 화면에서 고친 대시보드는 `pull`로 받아 PR로 올립니다. 화면에서만 고치면 다음 `push`가
+  그 변경을 덮어씁니다. 실행에는 `GRAFANA_URL`과 Editor 역할 service account의 `GRAFANA_TOKEN`이
+  필요합니다.
 - **스택 교체**: 앱 코드는 바꾸지 않습니다. 새 스택의 값으로 `OTLP_ENDPOINT`와 `OTLP_AUTHORIZATION`만
-  바꿔 배포합니다. 지표 이력은 옮기지 않습니다.
+  바꿔 배포하고, 새 스택에 `push`로 대시보드를 다시 만듭니다. 지표 이력은 옮기지 않습니다.
 
 ## 가동 점검
 
@@ -63,7 +68,8 @@ prod momens-server의 다운은 같은 Grafana Cloud 스택의 Synthetic Monitor
 ## 지표 규약
 
 지표는 Micrometer로 계측합니다. 아래는 수집 백엔드가 바뀌어도 그대로 유효한 규칙만 담습니다.
-지표를 추가·개명·삭제하는 PR은 [지표 인벤토리](../design/metrics-inventory.md)를 함께 고칩니다.
+지표를 추가·개명·삭제하는 PR은 [지표 인벤토리](../design/metrics-inventory.md)와 그 지표를 쓰는
+[대시보드](../../grafana/dashboards)를 함께 고칩니다.
 
 ### 이름
 
