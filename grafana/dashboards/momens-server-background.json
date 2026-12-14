@@ -295,8 +295,8 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (code_function) (rate(tasks_scheduled_execution_seconds_count{job=\"momens-server\"}[$__rate_interval])) * 60",
-          "legendFormat": "{{code_function}}",
+          "expr": "label_replace(sum by (code_namespace, code_function) (rate(tasks_scheduled_execution_seconds_count{job=\"momens-server\"}[$__rate_interval])) * 60, \"class\", \"$1\", \"code_namespace\", \".*\\\\.(.*)\")",
+          "legendFormat": "{{class}}.{{code_function}}",
           "range": true,
           "refId": "A"
         }
@@ -359,8 +359,8 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (code_function, exception) (rate(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[$__rate_interval])) * 60",
-          "legendFormat": "{{code_function}} {{exception}}",
+          "expr": "label_replace(sum by (code_namespace, code_function, exception) (rate(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[$__rate_interval])) * 60, \"class\", \"$1\", \"code_namespace\", \".*\\\\.(.*)\")",
+          "legendFormat": "{{class}}.{{code_function}} {{exception}}",
           "range": true,
           "refId": "A"
         }
@@ -423,8 +423,8 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (code_function) (rate(tasks_scheduled_execution_seconds_sum{job=\"momens-server\"}[$__rate_interval])) / sum by (code_function) (rate(tasks_scheduled_execution_seconds_count{job=\"momens-server\"}[$__rate_interval]))",
-          "legendFormat": "{{code_function}}",
+          "expr": "label_replace(sum by (code_namespace, code_function) (rate(tasks_scheduled_execution_seconds_sum{job=\"momens-server\"}[$__rate_interval])) / sum by (code_namespace, code_function) (rate(tasks_scheduled_execution_seconds_count{job=\"momens-server\"}[$__rate_interval])), \"class\", \"$1\", \"code_namespace\", \".*\\\\.(.*)\")",
+          "legendFormat": "{{class}}.{{code_function}}",
           "range": true,
           "refId": "A"
         }
@@ -487,8 +487,8 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max by (code_function) (tasks_scheduled_execution_max_seconds{job=\"momens-server\"})",
-          "legendFormat": "{{code_function}}",
+          "expr": "label_replace(max by (code_namespace, code_function) (tasks_scheduled_execution_max_seconds{job=\"momens-server\"}), \"class\", \"$1\", \"code_namespace\", \".*\\\\.(.*)\")",
+          "legendFormat": "{{class}}.{{code_function}}",
           "range": true,
           "refId": "A"
         }

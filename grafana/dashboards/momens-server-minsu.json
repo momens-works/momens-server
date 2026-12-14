@@ -827,7 +827,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max(momens_minsu_task_draft_drain_hung_attempts{job=\"momens-server\"})",
+          "expr": "sum(momens_minsu_task_draft_drain_hung_attempts{job=\"momens-server\"})",
           "legendFormat": "멈춘 시도",
           "range": true,
           "refId": "C"

@@ -849,7 +849,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max(hikaricp_connections_max{job=\"momens-server\"})",
+          "expr": "sum(hikaricp_connections_max{job=\"momens-server\"})",
           "legendFormat": "max",
           "range": true,
           "refId": "D"
