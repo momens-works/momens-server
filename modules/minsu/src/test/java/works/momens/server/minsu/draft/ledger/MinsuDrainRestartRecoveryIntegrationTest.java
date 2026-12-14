@@ -41,7 +41,7 @@ import works.momens.server.project.task.TaskRole;
  * 포화 중 claim이 중단되고 재시작 뒤 lease 만료 원장이 scheduler를 통해 처리되는 연결을 검증한다.
  *
  * <p>실행기는 mock으로 두고, 결과 없이 커밋된 claim과 0인 빈 슬롯으로 프로세스 중단 상태를 재현한다. interrupt를 무시하는 호출의 실제 스레드 점유는
- * {@code AsyncTaskDraftExecutorTest}가 검증한다.
+ * {@code LlmAttemptExecutorTest}가 검증한다.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
