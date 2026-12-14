@@ -6,7 +6,6 @@ import static org.mockito.Mockito.mock;
 
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationPredicate;
-import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.tracing.exporter.FinishedSpan;
 import io.micrometer.tracing.exporter.SpanExportingPredicate;
 import java.util.Map;
@@ -57,22 +56,12 @@ class HealthTracingExclusionConfigTest {
   }
 
   @Test
-  @DisplayName("health 요청 아래의 자식 observation은 끈다")
-  void disablesChildOfHealthRequest() {
-    assertThat(
-            observationPredicate.test(
-                "spring.security.authorizations",
-                childOf(serverContext("/actuator/health/readiness"))))
-        .isFalse();
-  }
+  @DisplayName("꺼진 observation의 scope 안에서 만든 observation은 끈다")
+  void disablesObservationUnderNoopParent() {
+    Observation.Context context = new Observation.Context();
+    context.setParentObservation(Observation.NOOP);
 
-  @Test
-  @DisplayName("health 경로가 아닌 요청 아래의 자식 observation은 켠다")
-  void keepsChildOfOtherRequest() {
-    assertThat(
-            observationPredicate.test(
-                "spring.security.authorizations", childOf(serverContext("/api/v1/workspaces"))))
-        .isTrue();
+    assertThat(observationPredicate.test("spring.security.authorizations", context)).isFalse();
   }
 
   @Test
@@ -91,14 +80,5 @@ class HealthTracingExclusionConfigTest {
   private static ServerRequestObservationContext serverContext(String path) {
     return new ServerRequestObservationContext(
         new MockHttpServletRequest("GET", path), new MockHttpServletResponse());
-  }
-
-  private static Observation.Context childOf(ServerRequestObservationContext serverContext) {
-    ObservationRegistry registry = ObservationRegistry.create();
-    registry.observationConfig().observationHandler(context -> true);
-    Observation parent = Observation.start("http.server.requests", () -> serverContext, registry);
-    Observation.Context child = new Observation.Context();
-    child.setParentObservation(parent);
-    return child;
   }
 }
