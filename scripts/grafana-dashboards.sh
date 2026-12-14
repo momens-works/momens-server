@@ -25,17 +25,26 @@ readonly DASHBOARD_DIR="$repo_root/grafana/dashboards"
 : "${GRAFANA_URL:?GRAFANA_URL이 필요합니다}"
 : "${GRAFANA_TOKEN:?GRAFANA_TOKEN이 필요합니다}"
 
+# 실패하면 Grafana의 오류 본문을 stderr로 보낸다. 호출하는 쪽이 stdout을 버려도 원인이 남는다.
 api() {
-    local method="$1" path="$2"
+    local method="$1" path="$2" out
     shift 2
-    curl -sS --fail-with-body -X "$method" \
+    if ! out="$(curl -sS --fail-with-body -X "$method" \
         -H "Authorization: Bearer $GRAFANA_TOKEN" \
         -H "Content-Type: application/json" \
-        "${GRAFANA_URL%/}$path" "$@"
+        "${GRAFANA_URL%/}$path" "$@")"; then
+        printf '%s\n' "$out" >&2
+        return 1
+    fi
+    printf '%s\n' "$out"
 }
 
+# 받는 도중 멈추면 임시 파일이 남지 않도록 지운다.
+tmp=""
+trap 'rm -f "$tmp"' EXIT
+
 pull() {
-    local uids uid tmp
+    local uids uid
     mkdir -p "$DASHBOARD_DIR"
     # 명령 치환을 for에 바로 쓰면 검색이 실패해도 빈 목록으로 성공한다. 변수에 받아 실패를 멈춘다.
     uids="$(api GET "/api/search?type=dash-db&folderUIDs=$FOLDER_UID" | jq -r '.[].uid')"
@@ -43,10 +52,7 @@ pull() {
         # 받기에 실패해도 기존 파일이 비지 않도록 임시 파일에 받은 뒤 바꾼다.
         tmp="$(mktemp "$DASHBOARD_DIR/.$uid.XXXXXX")"
         # id와 version은 스택마다 다르게 매겨져 diff만 만든다. uid가 대시보드를 식별한다.
-        if ! api GET "/api/dashboards/uid/$uid" | jq '.dashboard | del(.id, .version)' > "$tmp"; then
-            rm -f "$tmp"
-            exit 1
-        fi
+        api GET "/api/dashboards/uid/$uid" | jq '.dashboard | del(.id, .version)' > "$tmp"
         chmod 644 "$tmp"
         mv "$tmp" "$DASHBOARD_DIR/$uid.json"
         echo "pulled $uid"
@@ -54,7 +60,9 @@ pull() {
 }
 
 push() {
-    local file uid
+    local file uid message
+    # Grafana 버전 이력에 어느 커밋을 올렸는지 남긴다.
+    message="momens-server $(git -C "$repo_root" rev-parse --short HEAD)"
     if ! api GET "/api/folders/$FOLDER_UID" > /dev/null 2>&1; then
         api POST /api/folders \
             -d "$(jq -n --arg uid "$FOLDER_UID" --arg title "$FOLDER_TITLE" '{uid: $uid, title: $title}')" \
@@ -63,9 +71,9 @@ push() {
     fi
     for file in "$DASHBOARD_DIR"/*.json; do
         uid="$(jq -r '.uid' "$file")"
-        jq --arg folder "$FOLDER_UID" \
-            '{dashboard: (. + {id: null}), folderUid: $folder, overwrite: true}' "$file" \
-            | api POST /api/dashboards/db -d @- > /dev/null
+        jq --arg folder "$FOLDER_UID" --arg message "$message" \
+            '{dashboard: (. + {id: null}), folderUid: $folder, overwrite: true, message: $message}' "$file" \
+            | api POST /api/dashboards/db --data-binary @- > /dev/null
         echo "pushed $uid"
     done
 }

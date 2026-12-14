@@ -574,8 +574,8 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (name) (executor_pool_max_threads{job=\"momens-server\"})",
-          "legendFormat": "{{name}} 최대",
+          "expr": "sum by (name) (executor_pool_core_threads{job=\"momens-server\"})",
+          "legendFormat": "{{name}} 풀 크기",
           "range": true,
           "refId": "B"
         }
