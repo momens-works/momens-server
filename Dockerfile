@@ -44,6 +44,10 @@ FROM eclipse-temurin:21-jre-jammy AS runtime
 WORKDIR /app
 RUN useradd -r -u 1000 momens
 COPY --from=build /workspace/app.jar /app/app.jar
+# 관측 데이터의 service.version입니다(application-prod.yml). 커밋마다 바뀌므로 빌드 스테이지 캐시를 깨지
+# 않도록 런타임 스테이지에서만 받습니다.
+ARG APP_VERSION=unknown
+ENV APP_VERSION=${APP_VERSION}
 USER momens
 EXPOSE 8080
 # exec form 으로 PID 1 에 SIGTERM 이 전달되도록 해 graceful shutdown 을 보존합니다.
