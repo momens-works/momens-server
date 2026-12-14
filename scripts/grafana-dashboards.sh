@@ -35,12 +35,20 @@ api() {
 }
 
 pull() {
-    local uid
+    local uids uid tmp
     mkdir -p "$DASHBOARD_DIR"
-    for uid in $(api GET "/api/search?type=dash-db&folderUIDs=$FOLDER_UID" | jq -r '.[].uid'); do
+    # 명령 치환을 for에 바로 쓰면 검색이 실패해도 빈 목록으로 성공한다. 변수에 받아 실패를 멈춘다.
+    uids="$(api GET "/api/search?type=dash-db&folderUIDs=$FOLDER_UID" | jq -r '.[].uid')"
+    for uid in $uids; do
+        # 받기에 실패해도 기존 파일이 비지 않도록 임시 파일에 받은 뒤 바꾼다.
+        tmp="$(mktemp "$DASHBOARD_DIR/.$uid.XXXXXX")"
         # id와 version은 스택마다 다르게 매겨져 diff만 만든다. uid가 대시보드를 식별한다.
-        api GET "/api/dashboards/uid/$uid" | jq '.dashboard | del(.id, .version)' \
-            > "$DASHBOARD_DIR/$uid.json"
+        if ! api GET "/api/dashboards/uid/$uid" | jq '.dashboard | del(.id, .version)' > "$tmp"; then
+            rm -f "$tmp"
+            exit 1
+        fi
+        chmod 644 "$tmp"
+        mv "$tmp" "$DASHBOARD_DIR/$uid.json"
         echo "pulled $uid"
     done
 }

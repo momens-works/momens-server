@@ -151,7 +151,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max(process_uptime_seconds{job=\"momens-server\"})",
+          "expr": "min(process_uptime_seconds{job=\"momens-server\"})",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -285,7 +285,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "(sum(rate(http_server_requests_seconds_count{job=\"momens-server\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*\"}[$__rate_interval]))",
+          "expr": "(sum(rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*\"}[$__rate_interval]))",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
