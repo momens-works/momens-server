@@ -32,17 +32,11 @@ prod momens-server가 Grafana Cloud(무료 등급)로 지표와 trace를 OTLP로
   이 구분을 적용합니다.
 - **표준 바인더 지표**: `executor.*`, `jvm.*` 같은 표준 바인더 지표는 `momens.*` 밖에 있습니다.
   `momens.*`만 훑는 필터를 쓰면 이 지표군이 빠집니다.
-- **health 요청**: k8s probe(`/actuator/health/**`)와 바깥 가동 점검(`/api/health`) 요청은 trace에서
-  뺍니다([`HealthTracingExclusionConfig`](../../app/src/main/java/works/momens/server/support/observability/HealthTracingExclusionConfig.java)).
-  sampling이 `1.0`이라 그대로 두면 trace 대부분이 점검 요청입니다. `http.server.requests` 지표에는
-  남으므로 대시보드와 경보는 쿼리에서 이 경로를 뺍니다.
-- **Spring Security 필터 체인**: `spring.security.filterchains` observation을 끕니다. 필터마다 지표
-  이름을 따로 만들고 요청마다 span 2개를 더하지만 대시보드와 경보에서 쓰지 않습니다. 인증·인가 결과는
-  `spring.security.authentications`·`spring.security.authorizations`와 trace의 `authorize request`
-  span에 남습니다.
-- **resource 속성**: prod는 `service.instance.id`(pod 이름), `service.version`(이미지의 커밋 SHA),
-  `deployment.environment`(`prod`)를 붙입니다. 지표에서는 `target_info`로 조회해 릴리스 전후를
-  나눕니다.
+- **health 요청**: k8s probe(`/actuator/health/**`)와 바깥 가동 점검(`/api/health`) 요청은 trace와
+  그 아래의 Spring Security 지표에서 빠지고 `http.server.requests` 지표에만 남습니다
+  ([`HealthTracingExclusionConfig`](../../app/src/main/java/works/momens/server/support/observability/HealthTracingExclusionConfig.java)).
+  대시보드와 경보는 쿼리에서 이 경로를 뺍니다.
+- **릴리스 구분**: 지표의 `target_info`에 붙는 `service_version`(이미지의 커밋 SHA)으로 나눕니다.
 - **trace의 URL**: 서버 span의 `http.url`은 쿼리를 뺀 경로만 담지만, 외부 호출 span의 `http.url`은
   쿼리까지 담습니다. 외부 API에 비밀 값을 보낼 때는 쿼리가 아닌 헤더나 본문에 싣습니다.
 - **GCP 프로젝트 이사**: 앱과 Grafana Cloud 쪽에서 다시 할 일은 없습니다. 새 클러스터에 배포할 때
