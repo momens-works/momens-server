@@ -100,6 +100,14 @@ momens:
           concurrency: ${MOMENS_MINSU_TASK_DRAFT_ASYNC_CONCURRENCY:4}
     signal-digest:
       enabled: ${MOMENS_MINSU_SIGNAL_DIGEST_ENABLED:false}
+      # 실행·재시도 정책. task draft 비동기 생성과 같은 잠정값이고 운영 지표로 조정합니다.
+      execution:
+        provider-timeout: ${MOMENS_MINSU_SIGNAL_DIGEST_PROVIDER_TIMEOUT:20s}
+        attempt-timeout: ${MOMENS_MINSU_SIGNAL_DIGEST_ATTEMPT_TIMEOUT:30s}
+        lease: ${MOMENS_MINSU_SIGNAL_DIGEST_LEASE:60s}
+        max-attempts: ${MOMENS_MINSU_SIGNAL_DIGEST_MAX_ATTEMPTS:4}
+        backoffs: ${MOMENS_MINSU_SIGNAL_DIGEST_BACKOFFS:10s,30s,2m}
+        concurrency: ${MOMENS_MINSU_SIGNAL_DIGEST_CONCURRENCY:4}
     llm:
       provider: ${MOMENS_MINSU_LLM_PROVIDER:google}
       model: ${MOMENS_MINSU_LLM_MODEL:gemini-3.5-flash-lite}
