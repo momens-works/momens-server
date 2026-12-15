@@ -86,7 +86,7 @@ momens:
       async:
         enroll: ${MOMENS_MINSU_TASK_DRAFT_ASYNC_ENROLL:false}
         drain: ${MOMENS_MINSU_TASK_DRAFT_ASYNC_DRAIN:false}
-        # 실행·재시도 정책(MOM-0819). 전부 잠정값이고 MOM-0824의 dev 재측정으로 조정합니다.
+        # 실행·재시도 정책(MOM-0819). 전부 잠정값입니다(ADR-0015).
         # 부등식 attempt-timeout < lease < (generation-deadline - apply-margin)은 부팅에서 강제합니다.
         # provider-timeout은 동기 경로의 momens.minsu.llm.timeout(8s)과 별도 키입니다. 비동기는
         # 아무도 기다리지 않으므로 더 크게 잡되, SDK가 wall-clock 상한보다 먼저 끊어야 슬롯이 정상

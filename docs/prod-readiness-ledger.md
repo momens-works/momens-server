@@ -162,7 +162,7 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
 
 설정의 정본은 [MinsuAsyncProperties](../modules/minsu/src/main/java/works/momens/server/minsu/draft/config/MinsuAsyncProperties.java), 실행 설정의
 [LlmExecutionProperties](../modules/minsu/src/main/java/works/momens/server/minsu/llm/LlmExecutionProperties.java)와 [application.yml](../app/src/main/resources/application.yml)이다. provider 20초·attempt 30초·lease 60초,
-백오프 10/30/120초·최대 4회·동시성 4, deadline 1시간·margin 5분은 **MOM-0824 실측 전 잠정값**이다.
+백오프 10/30/120초·최대 4회·동시성 4, deadline 1시간·margin 5분은 **잠정값**이다.
 동기 8초의 실측을 비동기 운영값 확정 근거로 사용하지 않는다.
 
 ```text
@@ -190,7 +190,8 @@ provider 설정이 무효하면 비동기 적재는 하되 claim하지 않는다
 
 prod 활성화 전에는 다음을 확인한다. 이번 문서 정리가 완료를 의미하지 않는다.
 
-- dev 재측정으로 timeout·lease·deadline·동시성 검증: **MOM-0824**.
+- 운영값 확정: [ADR-0015](adr/0015-minsu-async-task-draft-generation.md)는 dev 재측정으로 timeout·lease·deadline·동시성을
+  확정한 뒤 prod에서 켜도록 정했다.
 - `task.draft_generated` worker 소비 배포와 E2E projection: **MOM-0823**.
 - `draft_status`를 처리하는 앱 배포.
 - 배포 담당자는 prod 활성화·배포 전에 사용하는 model의 공식 lifecycle과 종료 일정을 다시 확인하고

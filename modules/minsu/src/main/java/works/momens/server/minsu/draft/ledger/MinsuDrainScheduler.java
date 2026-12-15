@@ -15,8 +15,7 @@ import works.momens.server.minsu.draft.generation.AsyncTaskDraftExecutor;
  * 생성 원장 drain. push 설정과 독립적으로 drain 설정이 빈 등록과 폴링 여부를 결정한다.
  *
  * <p>{@code fixedDelay}는 배치 결과 기록이 끝난 뒤부터 센다. 실행 중 빈 슬롯이 생겨도 다음 주기까지 신규 원장을 claim하지 않으므로, 설정한 주기가
- * 실제 claim 간격을 보장하지 않는다. 실행 대기에는 {@code execution.attempt-timeout} 상한을 적용하지만 DB 처리 시간은 별도다. 기본 주기의
- * dev 실측은 MOM-0824에서 다룬다.
+ * 실제 claim 간격을 보장하지 않는다. 실행 대기에는 {@code execution.attempt-timeout} 상한을 적용하지만 DB 처리 시간은 별도다.
  */
 @Slf4j
 @Component
