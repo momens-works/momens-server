@@ -19,9 +19,6 @@ record DueDateRange(LocalDate from, LocalDate to) {
   }
 
   boolean contains(LocalDate dueDate) {
-    if (dueDate == null) {
-      return false;
-    }
     return (from == null || !dueDate.isBefore(from)) && (to == null || !dueDate.isAfter(to));
   }
 }
