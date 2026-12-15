@@ -28,7 +28,7 @@
 | `momens.minsu.task.draft.drain.hung.attempts` | gauge | 없음 | wall-clock 상한을 넘긴 뒤에도 반환하지 않아 실행 슬롯을 점유한 시도 수를 판단한다. |
 | `momens.minsu.task.draft.drain.heartbeat.age` | gauge (`seconds`) | 없음 | drain scheduler의 마지막 성공 주기 이후 경과 시간으로 정지·지속 실패를 판단한다. |
 | `momens.minsu.signal.digest.hung.attempts` | gauge | 없음 | 요약 문단 생성에서 wall-clock 상한을 넘긴 뒤에도 반환하지 않아 실행 슬롯을 점유한 시도 수를 판단한다. |
-| `momens.minsu.signal.digest.heartbeat.age` | gauge (`seconds`) | 없음 | 요약 문단 생성 scheduler의 마지막 성공 주기 이후 경과 시간으로 정지·지속 실패를 판단한다. |
+| `momens.minsu.signal.digest.heartbeat.age` | gauge (`seconds`) | 없음 | 요약 문단 생성 scheduler가 마지막으로 예외 없이 끝난 주기 이후 경과 시간으로 정지와 예외로 끝나는 주기의 반복을 판단한다. |
 | `momens.minsu.task.draft.generations` | gauge | `status` (`pending`, `processing`) | 미종료 원장의 대기·처리 중 적체를 판단한다. 인스턴스별 같은 전역 값이므로 합이 아니라 최댓값으로 본다. |
 | `momens.minsu.task.draft.oldest.unfinished.age` | gauge (`seconds`) | 없음 | 가장 오래된 미종료 원장의 나이로 drain 정지를 판단한다. |
 | `momens.minsu.task.draft.expired.leases` | gauge | 없음 | 현재 lease가 만료된 `processing` 원장의 수를 판단한다. |
@@ -52,6 +52,9 @@ provider Observation은 lazy client 생성부터 응답까지 포함한다. prov
 
 - 미종료 건수/최대 나이, 만료 lease, deadline 초과, heartbeat와 지표 snapshot age를 함께 본다.
   pending만 보면 processing에서 멈춘 작업을 놓친다.
+- 요약 문단 생성의 heartbeat는 LLM 설정 무효, 빈 슬롯 없음, LLM 호출 실패에도 갱신된다. 이 셋은 각각
+  `momens.minsu.llm.config.valid`(`use.case=signal_digest`), `momens.minsu.signal.digest.hung.attempts`,
+  `momens.minsu.signal.digest.generate`의 `outcome`으로 본다.
 - retry_exhausted의 사유 구성비, user_edited, claim 대기·전체 생성 지연으로 품질과 속도를 판단한다.
 - provider 호출 수 / 종료 건수는 중복 실행 비용의 추정치이며 진행 중 작업이 분모에서 빠진다.
 - reclaim과 stale이 함께 오르면 lease 길이·갱신을 검토한다. 적재 실패율은 fail-closed 영향을 본다.
