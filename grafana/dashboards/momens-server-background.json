@@ -31,7 +31,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "메서드 밖으로 전파된 예외만 셉니다. 스케줄러 메서드는 RuntimeException을 안에서 잡아 ERROR 로그로 남기므로, 그 실패는 ERROR 로그로 봅니다. increase()는 1시간 안에 새로 생긴 시계열의 첫 값을 빼므로 그 첫 값을 더합니다.",
+      "description": "메서드 밖으로 전파된 예외만 셉니다. 스케줄러 메서드는 RuntimeException을 안에서 잡아 ERROR 로그로 남기므로, 그 실패는 ERROR 로그로 봅니다. 지표 스냅샷 갱신은 실패가 시작될 때만 ERROR를 남기므로 계속 실패하는지는 Minsu 대시보드의 「지표 스냅샷 나이」로 봅니다. increase()는 1시간 안에 새로 생긴 시계열의 첫 값을 빼므로, 새 시계열(직전 하루에 없던 시계열)은 최댓값을 누적 건수로 셉니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -83,7 +83,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "(sum(increase(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1h])) or vector(0)) + (sum(min_over_time(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1h]) unless last_over_time(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1h] offset 1h)) or vector(0))",
+          "expr": "(sum(increase(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1h]) and last_over_time(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1d] offset 1h)) or vector(0)) + (sum(max_over_time(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1h]) unless last_over_time(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1d] offset 1h)) or vector(0))",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -309,7 +309,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "메서드 밖으로 전파된 예외만 셉니다. 스케줄러 메서드는 RuntimeException을 안에서 잡아 ERROR 로그로 남기므로, 그 실패는 ERROR 로그로 봅니다. 작업·예외 조합의 첫 실패는 rate에 잡히지 않으므로 「스케줄러 실패 (1시간)」에서 봅니다.",
+      "description": "메서드 밖으로 전파된 예외만 셉니다. 스케줄러 메서드는 RuntimeException을 안에서 잡아 ERROR 로그로 남기므로, 그 실패는 ERROR 로그로 봅니다. 지표 스냅샷 갱신은 실패가 시작될 때만 ERROR를 남기므로 계속 실패하는지는 Minsu 대시보드의 「지표 스냅샷 나이」로 봅니다. 작업·예외 조합의 첫 실패는 rate에 잡히지 않으므로 「스케줄러 실패 (1시간)」에서 봅니다.",
       "fieldConfig": {
         "defaults": {
           "custom": {
