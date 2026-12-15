@@ -178,7 +178,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "health check(/actuator)를 뺀 요청입니다.",
+      "description": "health check(/actuator, /api/health)를 뺀 요청입니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -297,7 +297,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "(sum(rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*|/api/health\", uri!~\"/actuator.*|/api/health\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*|/api/health\"}[$__rate_interval]))",
+          "expr": "(sum(rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*|/api/health\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_requests_seconds_count{job=\"momens-server\", uri!~\"/actuator.*|/api/health\"}[$__rate_interval]))",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -383,7 +383,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "로그 본문은 GKE Cloud Logging에서 봅니다. increase()는 1시간 안에 새로 생긴 시계열의 첫 값을 빼므로, 새 시계열은 값 전체를 셉니다.",
+      "description": "로그 본문은 GKE Cloud Logging에서 봅니다. increase()는 1시간 안에 새로 생긴 시계열의 첫 값을 빼므로 그 첫 값을 더합니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -439,7 +439,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(clamp_min(logback_events_total{job=\"momens-server\", level=\"error\"} - logback_events_total{job=\"momens-server\", level=\"error\"} offset 1h, 0) or logback_events_total{job=\"momens-server\", level=\"error\"})",
+          "expr": "(sum(increase(logback_events_total{job=\"momens-server\", level=\"error\"}[1h])) or vector(0)) + (sum(min_over_time(logback_events_total{job=\"momens-server\", level=\"error\"}[1h]) unless last_over_time(logback_events_total{job=\"momens-server\", level=\"error\"}[1h] offset 1h)) or vector(0))",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,

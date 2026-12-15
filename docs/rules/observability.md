@@ -45,12 +45,14 @@ prod momens-server가 Grafana Cloud(무료 등급)로 지표와 trace를 OTLP로
 - **대시보드**: 정의는 [`grafana/dashboards/`](../../grafana/dashboards)에 두고
   [`scripts/grafana-dashboards.sh`](../../scripts/grafana-dashboards.sh)로 Grafana의 `momens-server` 폴더와
   주고받습니다. 화면에서 고친 대시보드는 `pull`로 받아 PR로 올립니다. 화면에서만 고치면 다음 `push`가
-  그 변경을 덮어씁니다. 대시보드를 바꾼 PR은 머지 뒤 `push`로 반영하고, 지표 이름이 바뀌었으면 prod
-  배포 뒤에 `push`합니다. 먼저 올리면 배포 전까지 패널이 비어 보입니다. 실행에는 `GRAFANA_URL`과 Editor 역할 service account의 `GRAFANA_TOKEN`이
-  필요합니다.
+  그 변경을 덮어씁니다. 대시보드를 바꾼 PR은 머지 뒤 `push`로 반영합니다. `push`는 대시보드 전체를
+  올리므로, 지표 이름을 바꾼 PR이 머지된 뒤에는 그 변경이 prod에 배포될 때까지 어떤 대시보드도
+  `push`하지 않습니다. 먼저 올리면 배포 전까지 패널이 비어 보입니다. 실행에는 `GRAFANA_URL`과 Editor
+  역할 service account의 `GRAFANA_TOKEN`이 필요합니다.
 - **스택 교체**: 앱 코드는 바꾸지 않습니다. 새 스택의 값으로 `OTLP_ENDPOINT`와 `OTLP_AUTHORIZATION`만
   바꿔 배포하고, 새 스택에 `push`로 대시보드를 다시 만듭니다. 지연 패널은 Grafana Cloud가 trace로 만드는
-  `traces_spanmetrics_*` 지표를 쓰므로 새 스택에서도 이 지표 생성을 켭니다. 지표 이력은 옮기지 않습니다.
+  `traces_spanmetrics_*` 지표를 native histogram으로 읽으므로, 새 스택에서도 이 지표 생성을 켜고
+  histogram 형식에 native를 포함합니다. 지표 이력은 옮기지 않습니다.
 
 ## 가동 점검
 

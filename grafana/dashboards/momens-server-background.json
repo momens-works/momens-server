@@ -31,7 +31,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "increase()는 1시간 안에 새로 생긴 시계열의 첫 값을 빼므로, 새 시계열은 값 전체를 셉니다.",
+      "description": "메서드 밖으로 전파된 예외만 셉니다. 스케줄러 메서드는 RuntimeException을 안에서 잡아 ERROR 로그로 남기므로, 그 실패는 ERROR 로그로 봅니다. increase()는 1시간 안에 새로 생긴 시계열의 첫 값을 빼므로 그 첫 값을 더합니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -83,7 +83,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(clamp_min(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"} - tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"} offset 1h, 0) or tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}) or vector(0)",
+          "expr": "(sum(increase(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1h])) or vector(0)) + (sum(min_over_time(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1h]) unless last_over_time(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1h] offset 1h)) or vector(0))",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -309,7 +309,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "작업·예외 조합의 첫 실패는 rate에 잡히지 않습니다. 첫 실패는 「스케줄러 실패 (1시간)」에서 봅니다.",
+      "description": "메서드 밖으로 전파된 예외만 셉니다. 스케줄러 메서드는 RuntimeException을 안에서 잡아 ERROR 로그로 남기므로, 그 실패는 ERROR 로그로 봅니다. 작업·예외 조합의 첫 실패는 rate에 잡히지 않으므로 「스케줄러 실패 (1시간)」에서 봅니다.",
       "fieldConfig": {
         "defaults": {
           "custom": {
