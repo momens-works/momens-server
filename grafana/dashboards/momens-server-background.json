@@ -83,7 +83,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "(sum(increase(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1h]) and last_over_time(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1d] offset 1h)) or vector(0)) + (sum(max_over_time(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1h]) unless last_over_time(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[1d] offset 1h)) or vector(0))",
+          "expr": "(sum(increase(tasks_scheduled_execution_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\", outcome!=\"SUCCESS\"}[1h]) and last_over_time(tasks_scheduled_execution_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\", outcome!=\"SUCCESS\"}[1d] offset 1h)) or vector(0)) + (sum(max_over_time(tasks_scheduled_execution_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\", outcome!=\"SUCCESS\"}[1h]) unless last_over_time(tasks_scheduled_execution_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\", outcome!=\"SUCCESS\"}[1d] offset 1h)) or vector(0))",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -154,7 +154,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(executor_queued_tasks{job=\"momens-server\", name!=\"taskScheduler\"})",
+          "expr": "sum(executor_queued_tasks{job=\"momens-server\", deployment_environment_name=\"$env\", name!=\"taskScheduler\"})",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -217,7 +217,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(executor_active_threads{job=\"momens-server\"})",
+          "expr": "sum(executor_active_threads{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -295,7 +295,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "label_replace(sum by (code_namespace, code_function) (rate(tasks_scheduled_execution_seconds_count{job=\"momens-server\"}[$__rate_interval])) * 60, \"class\", \"$1\", \"code_namespace\", \".*\\\\.(.*)\")",
+          "expr": "label_replace(sum by (code_namespace, code_function) (rate(tasks_scheduled_execution_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) * 60, \"class\", \"$1\", \"code_namespace\", \".*\\\\.(.*)\")",
           "legendFormat": "{{class}}.{{code_function}}",
           "range": true,
           "refId": "A"
@@ -359,7 +359,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "label_replace(sum by (code_namespace, code_function, exception) (rate(tasks_scheduled_execution_seconds_count{job=\"momens-server\", outcome!=\"SUCCESS\"}[$__rate_interval])) * 60, \"class\", \"$1\", \"code_namespace\", \".*\\\\.(.*)\")",
+          "expr": "label_replace(sum by (code_namespace, code_function, exception) (rate(tasks_scheduled_execution_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\", outcome!=\"SUCCESS\"}[$__rate_interval])) * 60, \"class\", \"$1\", \"code_namespace\", \".*\\\\.(.*)\")",
           "legendFormat": "{{class}}.{{code_function}} {{exception}}",
           "range": true,
           "refId": "A"
@@ -423,7 +423,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "label_replace(sum by (code_namespace, code_function) (rate(tasks_scheduled_execution_seconds_sum{job=\"momens-server\"}[$__rate_interval])) / sum by (code_namespace, code_function) (rate(tasks_scheduled_execution_seconds_count{job=\"momens-server\"}[$__rate_interval])), \"class\", \"$1\", \"code_namespace\", \".*\\\\.(.*)\")",
+          "expr": "label_replace(sum by (code_namespace, code_function) (rate(tasks_scheduled_execution_seconds_sum{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) / sum by (code_namespace, code_function) (rate(tasks_scheduled_execution_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])), \"class\", \"$1\", \"code_namespace\", \".*\\\\.(.*)\")",
           "legendFormat": "{{class}}.{{code_function}}",
           "range": true,
           "refId": "A"
@@ -487,7 +487,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "label_replace(max by (code_namespace, code_function) (tasks_scheduled_execution_max_seconds{job=\"momens-server\"}), \"class\", \"$1\", \"code_namespace\", \".*\\\\.(.*)\")",
+          "expr": "label_replace(max by (code_namespace, code_function) (tasks_scheduled_execution_max_seconds{job=\"momens-server\", deployment_environment_name=\"$env\"}), \"class\", \"$1\", \"code_namespace\", \".*\\\\.(.*)\")",
           "legendFormat": "{{class}}.{{code_function}}",
           "range": true,
           "refId": "A"
@@ -564,7 +564,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (name) (executor_active_threads{job=\"momens-server\"})",
+          "expr": "sum by (name) (executor_active_threads{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "legendFormat": "{{name}}",
           "range": true,
           "refId": "A"
@@ -574,7 +574,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (name) (executor_pool_core_threads{job=\"momens-server\"})",
+          "expr": "sum by (name) (executor_pool_core_threads{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "legendFormat": "{{name}} 풀 크기",
           "range": true,
           "refId": "B"
@@ -638,7 +638,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (name) (executor_queued_tasks{job=\"momens-server\", name!=\"taskScheduler\"})",
+          "expr": "sum by (name) (executor_queued_tasks{job=\"momens-server\", deployment_environment_name=\"$env\", name!=\"taskScheduler\"})",
           "legendFormat": "{{name}}",
           "range": true,
           "refId": "A"
@@ -702,7 +702,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (name) (rate(executor_completed_tasks_total{job=\"momens-server\"}[$__rate_interval])) * 60",
+          "expr": "sum by (name) (rate(executor_completed_tasks_total{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) * 60",
           "legendFormat": "{{name}}",
           "range": true,
           "refId": "A"
@@ -718,7 +718,32 @@
     "momens-server"
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "env",
+        "label": "환경",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "grafanacloud-prom"
+        },
+        "definition": "label_values(process_uptime_seconds{job=\"momens-server\"}, deployment_environment_name)",
+        "query": {
+          "qryType": 1,
+          "query": "label_values(process_uptime_seconds{job=\"momens-server\"}, deployment_environment_name)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "current": {
+          "text": "prod",
+          "value": "prod"
+        },
+        "refresh": 1,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "sort": 1
+      }
+    ]
   },
   "time": {
     "from": "now-6h",
