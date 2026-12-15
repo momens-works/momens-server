@@ -9,6 +9,7 @@ import io.micrometer.observation.ObservationPredicate;
 import io.micrometer.tracing.exporter.FinishedSpan;
 import io.micrometer.tracing.exporter.SpanExportingPredicate;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,6 +17,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.server.observation.ServerRequestObservationContext;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 class HealthTracingExclusionConfigTest {
 
@@ -51,17 +54,31 @@ class HealthTracingExclusionConfigTest {
   @Test
   @DisplayName("health 요청 observation은 켜 두어 http.server.requests 지표를 남긴다")
   void keepsHealthRequestObservation() {
+    bindRequest("/api/health");
+
     assertThat(observationPredicate.test("http.server.requests", serverContext("/api/health")))
         .isTrue();
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"/api/health", "/actuator/health/liveness"})
+  @DisplayName("health 요청을 처리하는 동안 생기는 observation은 끈다")
+  void disablesObservationDuringHealthRequest(String path) {
+    bindRequest(path);
+
+    assertThat(
+            observationPredicate.test("spring.security.authorizations", new Observation.Context()))
+        .isFalse();
+  }
+
   @Test
-  @DisplayName("꺼진 observation의 scope 안에서 만든 observation은 끈다")
-  void disablesObservationUnderNoopParent() {
+  @DisplayName("health가 아닌 요청을 처리하는 동안 생기는 observation은 부모가 꺼져 있어도 켠다")
+  void keepsObservationDuringOtherRequestUnderNoopParent() {
+    bindRequest("/api/v1/workspaces");
     Observation.Context context = new Observation.Context();
     context.setParentObservation(Observation.NOOP);
 
-    assertThat(observationPredicate.test("spring.security.authorizations", context)).isFalse();
+    assertThat(observationPredicate.test("spring.security.authorizations", context)).isTrue();
   }
 
   @Test
@@ -69,6 +86,16 @@ class HealthTracingExclusionConfigTest {
   void keepsObservationOutsideRequest() {
     assertThat(observationPredicate.test("tasks.scheduled.execution", new Observation.Context()))
         .isTrue();
+  }
+
+  @AfterEach
+  void resetRequest() {
+    RequestContextHolder.resetRequestAttributes();
+  }
+
+  private static void bindRequest(String path) {
+    RequestContextHolder.setRequestAttributes(
+        new ServletRequestAttributes(new MockHttpServletRequest("GET", path)));
   }
 
   private static FinishedSpan spanWithUrl(String url) {
