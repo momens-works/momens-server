@@ -83,7 +83,7 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
-  @DisplayName("보드는 모든 필터에 맞는 태스크만 전체 roles와 함께 반환하고 unassigned 필터도 적용한다")
+  @DisplayName("담당자 및 마감일 미지정 조건을 포함한 모든 필터를 충족하는 태스크만 반환하며, 각 태스크에 지정된 역할은 필터 조건과 관계없이 모두 반환한다")
   void boardReturnsOnlyTasksMatchingFiltersWithFullRoles() throws Exception {
     UserProfile cheolsu = userService.findOrCreate("tasks-it-filter@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("tasks-filter");
@@ -113,6 +113,10 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
         insertTask(workspace, project, "other-assignee", "todo", "high", "design"),
         other.id(),
         dueDate);
+    assign(
+        insertTask(workspace, project, "no-due-date", "todo", "high", "design"),
+        cheolsu.id(),
+        null);
     String token = "Bearer " + accessTokens.issueAccessToken(cheolsu.id());
 
     mockMvc
@@ -142,6 +146,18 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
         .andExpect(jsonPath("$.groups[0].count").value(1))
         .andExpect(jsonPath("$.groups[0].tasks[0].title").value("unassigned"))
         .andExpect(jsonPath("$.groups[1].count").value(0));
+
+    mockMvc
+        .perform(
+            get("/api/mobile/projects/{projectId}/tasks", project)
+                .header("Authorization", token)
+                .header("API-Version", "1")
+                .param("due_date_unassigned", "true")
+                .param("assignee_ids", cheolsu.id().toString()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.groups[0].count").value(0))
+        .andExpect(jsonPath("$.groups[1].count").value(1))
+        .andExpect(jsonPath("$.groups[1].tasks[0].title").value("no-due-date"));
   }
 
   @Test
