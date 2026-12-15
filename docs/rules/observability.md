@@ -26,9 +26,10 @@ prod와 dev momens-server가 같은 Grafana Cloud(무료 등급) 스택으로 �
   시간 지표는 초로 보냅니다(`base-time-unit: seconds`). 단위를 바꾸면 백엔드의 지표 이름과 값이
   함께 바뀌어 이력이 끊기므로 바꾸지 않습니다.
 - **무료 한도**: 활성 시계열 1만 개, 보존 14일이고 prod와 dev가 나눠 씁니다. histogram은 bucket 수만큼 시계열을 늘립니다.
-- **histogram**: `distribution.percentiles-histogram`은 켜지 않습니다. 분포를 볼 Minsu 비동기 지표는
-  비동기 처리가 꺼진 prod에서 관측값이 없어 분포를 확인할 수 없으므로, 켤 지표와 bucket 방식은
-  그 값을 쓰는 MOM-0824에서 정합니다.
+- **histogram**: `distribution.percentiles-histogram`은 켜지 않습니다. 분포가 필요해지면 켤 지표를 그때
+  정합니다. 경계를 미리 정하기 어려운 시간 지표는 지수 histogram(`histogram-flavor:
+  base2_exponential_bucket_histogram`)으로 보내면 Grafana Cloud에 native histogram으로 저장되어 bucket
+  수만큼 시계열이 늘지 않습니다. `slo` 경계를 준 지표는 이 설정과 관계없이 고정 bucket으로 나갑니다.
 - **집계**: 모든 pod가 같은 값을 내는 전역 상태 gauge(예: `momens.minsu.task.draft.generations`)는
   `max`로, 인스턴스마다 값이 다른 사건 counter는 `sum`으로 묶습니다. 대시보드와 경보를 만들 때
   이 구분을 적용합니다.
