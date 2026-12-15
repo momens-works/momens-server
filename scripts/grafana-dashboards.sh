@@ -57,12 +57,20 @@ pull() {
         mv "$tmp" "$DASHBOARD_DIR/$uid.json"
         echo "pulled $uid"
     done
+    # pull은 파일을 지우지 않는다. Grafana에서 지운 대시보드는 파일이 남아 다음 push가 되살리므로 알린다.
+    [ -n "$uids" ] || echo "Grafana의 $FOLDER_UID 폴더에 대시보드가 없습니다" >&2
+    local file
+    for file in "$DASHBOARD_DIR"/*.json; do
+        [ -e "$file" ] || continue
+        uid="$(basename "$file" .json)"
+        grep -qxF "$uid" <<< "$uids" || echo "Grafana에 없는 대시보드 파일: ${file#"$repo_root"/}" >&2
+    done
 }
 
 push() {
     local file uid message
     # Grafana 버전 이력에 어느 커밋을 올렸는지 남긴다.
-    message="momens-server $(git -C "$repo_root" rev-parse --short HEAD)"
+    message="momens-server $(git -C "$repo_root" describe --always --dirty)"
     if ! api GET "/api/folders/$FOLDER_UID" > /dev/null 2>&1; then
         api POST /api/folders \
             -d "$(jq -n --arg uid "$FOLDER_UID" --arg title "$FOLDER_TITLE" '{uid: $uid, title: $title}')" \
