@@ -45,6 +45,7 @@ class ProjectTaskController implements ProjectTaskControllerDocs {
       @RequestParam(name = DueDateRange.DUE_DATE_TO, required = false)
           @DateTimeFormat(iso = ISO.DATE)
           LocalDate dueDateTo,
+      @RequestParam(name = "due_date_unassigned", defaultValue = "false") boolean dueDateUnassigned,
       @RequestParam(name = "assignee_ids", required = false) List<UUID> assigneeIds,
       @RequestParam(name = "unassigned", defaultValue = "false") boolean unassigned,
       Principal principal) {
@@ -55,6 +56,7 @@ class ProjectTaskController implements ProjectTaskControllerDocs {
             dueDateFrom == null && dueDateTo == null
                 ? null
                 : new DueDateRange(dueDateFrom, dueDateTo),
+            dueDateUnassigned,
             assigneeIds == null ? null : new HashSet<>(assigneeIds),
             unassigned);
     return TaskBoardResponse.from(
