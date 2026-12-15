@@ -15,15 +15,17 @@ WAS 운영 중 요청 흐름을 추적하기 위한 metrics · traces · logs �
 
 ## 수집 백엔드
 
-prod momens-server가 Grafana Cloud(무료 등급)로 지표와 trace를 OTLP로 직접 보냅니다. 클러스터 안에
+prod와 dev momens-server가 같은 Grafana Cloud(무료 등급) 스택으로 지표와 trace를 OTLP로 직접 보냅니다. 클러스터 안에
 수집기를 두지 않습니다. GCP 프로젝트를 옮겨도 대시보드·경보·지표 이력이 Grafana Cloud에 남도록 GCP
 밖에 둡니다.
 
-- **설정**: export는 공통 설정에서 끄고 [prod 프로필](../../app/src/main/resources/application-prod.yml)에서만
-  켭니다. 주소(`OTLP_ENDPOINT`)와 인증 헤더(`OTLP_AUTHORIZATION`)는 환경변수로 받습니다.
+- **설정**: export는 공통 설정에서 끄고 [prod](../../app/src/main/resources/application-prod.yml)와
+  [dev](../../app/src/main/resources/application-dev.yml) 프로필에서만 켭니다. 주소(`OTLP_ENDPOINT`)와
+  인증 헤더(`OTLP_AUTHORIZATION`)는 환경변수로 받습니다. dev는 측정할 때만 `OTLP_EXPORT_ENABLED=true`로
+  켭니다.
   시간 지표는 초로 보냅니다(`base-time-unit: seconds`). 단위를 바꾸면 백엔드의 지표 이름과 값이
   함께 바뀌어 이력이 끊기므로 바꾸지 않습니다.
-- **무료 한도**: 활성 시계열 1만 개, 보존 14일입니다. histogram은 bucket 수만큼 시계열을 늘립니다.
+- **무료 한도**: 활성 시계열 1만 개, 보존 14일이고 prod와 dev가 나눠 씁니다. histogram은 bucket 수만큼 시계열을 늘립니다.
 - **histogram**: `distribution.percentiles-histogram`은 켜지 않습니다. 분포를 볼 Minsu 비동기 지표는
   비동기 처리가 꺼진 prod에서 관측값이 없어 분포를 확인할 수 없으므로, 켤 지표와 bucket 방식은
   그 값을 쓰는 MOM-0824에서 정합니다.
@@ -36,6 +38,8 @@ prod momens-server가 Grafana Cloud(무료 등급)로 지표와 trace를 OTLP로
   그 아래의 Spring Security 지표에서 빠지고 `http.server.requests` 지표에만 남습니다
   ([`HealthTracingExclusionConfig`](../../app/src/main/java/works/momens/server/support/observability/HealthTracingExclusionConfig.java)).
   대시보드와 경보는 쿼리에서 이 경로를 뺍니다.
+- **환경 구분**: 모든 지표에 붙는 `deployment_environment_name`(`prod`, `dev`)으로 나눕니다. 대시보드와
+  경보는 이 label로 환경을 골라야 합니다. 고르지 않으면 dev 값이 prod 집계에 섞입니다.
 - **릴리스 구분**: Grafana Cloud가 모든 지표에 label로 붙이는 `service_version`(이미지의 커밋 SHA)으로
   나눕니다. `target_info`와 join하지 않고 `sum by (service_version)`으로 묶습니다.
 - **trace의 URL**: 서버 span의 `http.url`은 쿼리를 뺀 경로만 담지만, 외부 호출 span의 `http.url`은
