@@ -22,7 +22,6 @@ momens:
         - member@momens.works
 
 # 지표와 trace를 prod와 같은 Grafana Cloud 스택으로 보내고 deployment.environment.name으로 구분합니다.
-# 대시보드와 경보는 이 label로 환경을 골라야 dev 값이 prod 집계에 섞이지 않습니다.
 # 측정할 때만 보내도록 OTLP_EXPORT_ENABLED 하나로 지표와 trace export를 함께 켜고 끕니다.
 management:
   opentelemetry:

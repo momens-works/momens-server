@@ -11,7 +11,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * <p>값은 모두 <b>잠정값</b>이다. 근거가 되는 실측은 동기 경로의 8초(MOM-0806) 하나뿐이고 그 값은 원탭 action의 사용자 체감 기준이라 비동기의 근거가
  * 되지 못한다. 비동기 실측이 없으므로 <b>넉넉한 쪽</b>으로 잡았다. 값이 짧으면 정상 호출이 잘려 재시도로 낭비되고 {@code retry_exhausted}가 올라
- * 측정 자체가 오염되는 반면, 길면 생성 중 상태가 길어질 뿐이다.
+ * 운영 지표가 실제 원인을 가리는 반면, 길면 생성 중 상태가 길어질 뿐이다.
  *
  * <p>{@code providerTimeout}과 {@code attemptTimeout}이 둘 다 필요한 이유는 SDK timeout이 호출 전체를 덮지 못하기 때문이다.
  * {@code HttpOptions.timeout}은 OkHttp {@code Call} 구간에만 걸리고 ADC 탐색·client 생성·token refresh는 그 밖이다.

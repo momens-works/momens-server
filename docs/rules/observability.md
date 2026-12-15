@@ -15,9 +15,9 @@ WAS 운영 중 요청 흐름을 추적하기 위한 metrics · traces · logs �
 
 ## 수집 백엔드
 
-prod와 dev momens-server가 같은 Grafana Cloud(무료 등급) 스택으로 지표와 trace를 OTLP로 직접 보냅니다. 클러스터 안에
-수집기를 두지 않습니다. GCP 프로젝트를 옮겨도 대시보드·경보·지표 이력이 Grafana Cloud에 남도록 GCP
-밖에 둡니다.
+prod와 dev momens-server가 같은 Grafana Cloud(무료 등급) 스택으로 지표와 trace를 OTLP로 직접
+보냅니다. 클러스터 안에 수집기를 두지 않습니다. GCP 프로젝트를 옮겨도 대시보드·경보·지표 이력이
+Grafana Cloud에 남도록 GCP 밖에 둡니다.
 
 - **설정**: export는 공통 설정에서 끄고 [prod](../../app/src/main/resources/application-prod.yml)와
   [dev](../../app/src/main/resources/application-dev.yml) 프로필에서만 켭니다. 주소(`OTLP_ENDPOINT`)와
@@ -25,11 +25,10 @@ prod와 dev momens-server가 같은 Grafana Cloud(무료 등급) 스택으로 �
   켭니다.
   시간 지표는 초로 보냅니다(`base-time-unit: seconds`). 단위를 바꾸면 백엔드의 지표 이름과 값이
   함께 바뀌어 이력이 끊기므로 바꾸지 않습니다.
-- **무료 한도**: 활성 시계열 1만 개, 보존 14일이고 prod와 dev가 나눠 씁니다. histogram은 bucket 수만큼 시계열을 늘립니다.
-- **histogram**: `distribution.percentiles-histogram`은 켜지 않습니다. 분포가 필요해지면 켤 지표를 그때
-  정합니다. 경계를 미리 정하기 어려운 시간 지표는 지수 histogram(`histogram-flavor:
-  base2_exponential_bucket_histogram`)으로 보내면 Grafana Cloud에 native histogram으로 저장되어 bucket
-  수만큼 시계열이 늘지 않습니다. `slo` 경계를 준 지표는 이 설정과 관계없이 고정 bucket으로 나갑니다.
+- **무료 한도**: 활성 시계열 1만 개, 보존 14일이고 prod와 dev가 나눠 씁니다. histogram은 bucket
+  수만큼 시계열을 늘립니다.
+- **histogram**: `distribution.percentiles-histogram`은 켜지 않습니다. 분포가 필요해지면 켤 지표와
+  bucket 방식을 그때 정합니다.
 - **집계**: 모든 pod가 같은 값을 내는 전역 상태 gauge(예: `momens.minsu.task.draft.generations`)는
   `max`로, 인스턴스마다 값이 다른 사건 counter는 `sum`으로 묶습니다. 대시보드와 경보를 만들 때
   이 구분을 적용합니다.
