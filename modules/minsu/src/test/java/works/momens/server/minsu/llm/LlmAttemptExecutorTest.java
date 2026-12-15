@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -133,17 +134,52 @@ class LlmAttemptExecutorTest {
   }
 
   @Test
-  @DisplayName("빈 슬롯을 넘지 않는 배치는 모두 즉시 시작해 같은 상한을 받는다")
-  void everySubmittedAttemptStartsImmediately() {
+  @DisplayName("빈 슬롯을 넘지 않는 배치는 모두 즉시 시작하고 배치 전체가 하나의 상한을 받는다")
+  void everySubmittedAttemptStartsImmediatelyUnderOneDeadline() {
     executor = executor(meterRegistry);
+    AtomicInteger started = new AtomicInteger();
 
     long startedAt = System.nanoTime();
-    executeAll(List.of("하나", "둘"), input -> blockIgnoringInterrupt());
+    executeAll(
+        List.of("하나", "둘"),
+        input -> {
+          started.incrementAndGet();
+          return blockIgnoringInterrupt();
+        });
 
     // 슬롯 수만큼만 제출하므로 두 시도가 나란히 시작한다. 순차로 시작하면 뒤 시도는 상한의 남은 조각만
     // 받고, 실행되지도 않은 채 시도 횟수만 소모하는 경우가 생긴다.
+    assertThat(started).hasValue(2);
+    // 상한은 시도마다가 아니라 배치 제출 시각부터 한 번 잰다. 시도마다 재면 배치 전체의 대기가 lease를
+    // 넘겨 같은 작업이 중복 호출될 수 있다.
     assertThat(Duration.ofNanos(System.nanoTime() - startedAt))
         .isLessThan(ATTEMPT_TIMEOUT.multipliedBy(2));
+  }
+
+  @Test
+  @DisplayName("interrupt에 응답하는 시도는 상한을 넘기면 취소되어 슬롯이 바로 회수된다")
+  void cancelsInterruptibleAttemptPastWallClockLimit() throws InterruptedException {
+    executor = executor(meterRegistry);
+    CountDownLatch interrupted = new CountDownLatch(1);
+
+    List<String> results =
+        executeAll(
+            List.of("취소될 호출"),
+            input -> {
+              try {
+                Thread.sleep(Duration.ofSeconds(10));
+                return "늦게 도착";
+              } catch (InterruptedException e) {
+                interrupted.countDown();
+                return "interrupted";
+              }
+            });
+
+    assertThat(results).containsExactly("timeout:취소될 호출");
+    // 취소가 interrupt로 전달되어야 정상 SDK 호출이 슬롯을 놓는다. 전달되지 않으면 10초 동안 점유된다.
+    assertThat(interrupted.await(1, TimeUnit.SECONDS)).isTrue();
+    assertThat(awaitAvailableSlots(CONCURRENCY)).isEqualTo(CONCURRENCY);
+    assertThat(awaitHungAttempts(0)).isZero();
   }
 
   @Test
