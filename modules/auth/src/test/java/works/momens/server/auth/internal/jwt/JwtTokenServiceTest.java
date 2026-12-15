@@ -15,7 +15,11 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwtException;
 import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.internal.config.AuthProperties;
@@ -84,6 +88,26 @@ class JwtTokenServiceTest {
   }
 
   @Test
+  @DisplayName("같은 키로 서명했어도 source OAuth state처럼 audience가 다른 토큰은 자체 decoder가 거부한다")
+  void ownDecoderRejectsTokenWithOtherAudience() {
+    JwtConfig config = new JwtConfig(properties(SECRET));
+    String stateLike = sign(config, List.of("source-oauth"));
+
+    assertThatThrownBy(() -> config.accessTokenDecoder().decode(stateLike))
+        .isInstanceOf(JwtException.class);
+  }
+
+  @Test
+  @DisplayName("audience가 없는 토큰은 자체 decoder가 거부한다")
+  void ownDecoderRejectsTokenWithoutAudience() {
+    JwtConfig config = new JwtConfig(properties(SECRET));
+    String withoutAudience = sign(config, null);
+
+    assertThatThrownBy(() -> config.accessTokenDecoder().decode(withoutAudience))
+        .isInstanceOf(JwtException.class);
+  }
+
+  @Test
   @DisplayName("refresh는 토큰을 회전하고 옛 토큰을 재사용하면 회전된 토큰까지 거부한다")
   void refreshRotatesTokenAndRejectsReusedRefreshToken() {
     JwtConfig config = new JwtConfig(properties(SECRET));
@@ -146,6 +170,23 @@ class JwtTokenServiceTest {
           assertThat(storedDevice.codePointCount(0, storedDevice.length())).isEqualTo(255);
           assertThat(storedDevice).endsWith("😀");
         });
+  }
+
+  private static String sign(JwtConfig config, List<String> audience) {
+    Instant now = Instant.now();
+    JwtClaimsSet.Builder claims =
+        JwtClaimsSet.builder()
+            .subject(UUID.randomUUID().toString())
+            .issuedAt(now)
+            .expiresAt(now.plus(Duration.ofMinutes(10)));
+    if (audience != null) {
+      claims.audience(audience);
+    }
+    return config
+        .accessTokenEncoder()
+        .encode(
+            JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims.build()))
+        .getTokenValue();
   }
 
   private static AuthProperties properties(String secret) {

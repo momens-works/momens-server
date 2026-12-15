@@ -239,7 +239,7 @@ context의 `EntityRelationReader`·`EntityRelationWriter`는 연결을 조회·�
   소비 replay의 중복 방지 기록은 dispatch가 소유하고 SDK 타입은 fcm 밖으로 노출하지 않는다.
   설치 HTTP는 mobile이 `PushDeviceRegistrar`에 위임한다. 전달·복구 계약은
   [운영 준비 대장](../prod-readiness-ledger.md#signal-push-운영)에 모은다.
-- minsu의 draft는 시그널을 바탕으로 task draft를 생성하고 관리하는 책임을 담당하며, digest는 시그널 요약 문단의 생성과 조회를 담당한다. llm은 각 nested module에서 공통으로 사용하는 provider에 독립적인 LLM 호출 경계를 담당한다. Google adapter는 llm 내부에 두고 다른 Gradle 모듈에는 root 공개 계약만 노출한다.
+- minsu의 draft는 시그널을 바탕으로 task draft를 생성하고 관리하는 책임을 담당하며, digest는 시그널 요약 문단의 생성과 조회를 담당한다. llm은 각 nested module에서 공통으로 사용하는 provider에 독립적인 LLM 호출 경계와, 원장 기반 비동기 호출의 실행기(동시 실행 슬롯·시도 시간 상한)와 실행 설정(timeout·lease·재시도·동시 실행 수)을 담당한다. Google adapter는 llm 내부에 두고 다른 Gradle 모듈에는 root 공개 계약만 노출한다.
   [아래 생성·반영 경계](#minsu-생성반영-경계)와 [ADR-0015](../adr/0015-minsu-async-task-draft-generation.md)를 따른다.
 
 ### Dev Signal 생성 경계
@@ -250,8 +250,8 @@ source-ref·Signal·evidence·`signal.created`를 한 트랜잭션으로 저장�
 push 성공을 기다리지 않는다. 전용 insert 경로를 사용하고 `@Immutable` 읽기 엔티티를 재사용하지 않는다.
 `DevSourceRefWriter`와 `OutboxAppender`는 호출자 트랜잭션에 참여한다.
 worker도 같은 backing과 빈 payload·`signal.created:{signal_id}` 멱등키를 사용하며 producer만 바뀐다.
-생산 시작 전 **MOM-0916**의 UUID 생성 방식·FK·삭제 정책 재검토를 완료해야 한다
-([worker Signal 생산 전 확인](../prod-readiness-ledger.md#worker-signal-생산-전-확인)).
+생산 시작 전 worker의 `outbox_events`·`signals` 쓰기 권한과 `signals.id` 기본값·FK를 정리하는
+**MOM-0936**을 닫아야 한다.
 도구 제거는 MOM-0944가 소유하고, worker 입력의 `file` 등 proto 정합성 검증도 별도로 남는다.
 
 ### Minsu 생성·반영 경계

@@ -21,6 +21,7 @@ env:
 jobs:
   build-and-dispatch:
     runs-on: ubuntu-latest
+    environment: production
     # step if 에서 참조하려면 job 레벨 env 여야 합니다.
     env:
       K8S_DISPATCH_TOKEN: ${{ secrets.K8S_REPO_DISPATCH_TOKEN }}
@@ -45,6 +46,8 @@ jobs:
           context: .
           file: Dockerfile
           push: true
+          build-args: |
+            APP_VERSION=${{ github.sha }}
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest

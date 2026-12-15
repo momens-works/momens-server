@@ -25,9 +25,13 @@ management:
       endpoint: ${OTLP_ENDPOINT}
       headers:
         Authorization: ${OTLP_AUTHORIZATION}
-    # 롤링 배포 중 두 pod의 시계열이 섞이지 않도록 pod 이름(Kubernetes가 HOSTNAME에 넣음)으로 구분합니다.
     resource-attributes:
+      # 롤링 배포 중 두 pod의 시계열이 섞이지 않도록 pod 이름(Kubernetes가 HOSTNAME에 넣음)으로 구분합니다.
       "[service.instance.id]": ${HOSTNAME:}
+      # 릴리스 전후를 나누는 커밋 SHA입니다. 이미지 빌드 때 Dockerfile이 APP_VERSION에 넣습니다.
+      # 배포가 주입하는 값이 아니므로 기본값을 두어 운영 준비 대장의 필수 설정에서 뺍니다.
+      "[service.version]": ${APP_VERSION:unknown}
+      "[deployment.environment.name]": prod
   tracing:
     export:
       enabled: true

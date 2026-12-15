@@ -44,6 +44,9 @@ FROM eclipse-temurin:21-jre-jammy AS runtime
 WORKDIR /app
 RUN useradd -r -u 1000 momens
 COPY --from=build /workspace/app.jar /app/app.jar
+# 관측 데이터의 service.version(application-prod.yml)으로 쓰는 커밋 SHA입니다.
+ARG APP_VERSION=unknown
+ENV APP_VERSION=${APP_VERSION}
 USER momens
 EXPOSE 8080
 # exec form 으로 PID 1 에 SIGTERM 이 전달되도록 해 graceful shutdown 을 보존합니다.

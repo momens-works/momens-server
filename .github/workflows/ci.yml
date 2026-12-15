@@ -106,6 +106,8 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    environment: development
+
     permissions:
       contents: read
       packages: write

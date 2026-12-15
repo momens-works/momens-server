@@ -36,6 +36,7 @@ class OAuthStateSigner {
 
   private static final String HMAC_ALGORITHM = "HmacSHA256";
   private static final int NONCE_BYTES = 16;
+  private static final int MIN_SECRET_BYTES = 32;
 
   private final NimbusJwtEncoder encoder;
   private final NimbusJwtDecoder decoder;
@@ -55,7 +56,13 @@ class OAuthStateSigner {
   }
 
   OAuthStateSigner(String secret, Duration ttl, Clock clock) {
-    SecretKey key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), HMAC_ALGORITHM);
+    byte[] secretBytes = secret == null ? new byte[0] : secret.getBytes(StandardCharsets.UTF_8);
+    // HS256 서명은 256비트 미만 키를 거부합니다. 첫 연결 시도가 아니라 기동 시점에 실패하게 합니다.
+    if (secretBytes.length < MIN_SECRET_BYTES) {
+      throw new IllegalArgumentException(
+          "momens.source.oauth.state-secret must be at least " + MIN_SECRET_BYTES + " bytes");
+    }
+    SecretKey key = new SecretKeySpec(secretBytes, HMAC_ALGORITHM);
     this.encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
     this.decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
     this.decoder.setJwtValidator(token -> OAuth2TokenValidatorResult.success());

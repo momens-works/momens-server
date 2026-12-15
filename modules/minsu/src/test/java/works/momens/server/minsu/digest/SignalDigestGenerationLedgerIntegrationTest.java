@@ -192,7 +192,7 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
     LlmConfigStatus invalid = mock(LlmConfigStatus.class);
     when(invalid.valid()).thenReturn(false);
 
-    new SignalDigestScheduler(ledger, executor, invalid).runPass();
+    new SignalDigestScheduler(ledger, executor, invalid, new SimpleMeterRegistry()).runPass();
 
     assertThat(repository.findAll())
         .filteredOn(digest -> digest.getProjectId().equals(input.projectId()))
@@ -341,8 +341,10 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
 
     @Bean
     SignalDigestExecutor signalDigestExecutor(
-        SignalDigestAttempt attempt, MinsuSignalDigestProperties properties) {
-      return new SignalDigestExecutor(attempt, properties);
+        SignalDigestAttempt attempt,
+        MinsuSignalDigestProperties properties,
+        MeterRegistry meterRegistry) {
+      return new SignalDigestExecutor(attempt, properties, meterRegistry);
     }
 
     @Bean
@@ -381,8 +383,9 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
     SignalDigestScheduler signalDigestScheduler(
         SignalDigestGenerationLedger ledger,
         SignalDigestExecutor executor,
-        LlmConfigStatus llmStatus) {
-      return new SignalDigestScheduler(ledger, executor, llmStatus);
+        LlmConfigStatus llmStatus,
+        MeterRegistry meterRegistry) {
+      return new SignalDigestScheduler(ledger, executor, llmStatus, meterRegistry);
     }
   }
 }

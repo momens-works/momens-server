@@ -32,6 +32,7 @@ import works.momens.server.minsu.draft.config.MinsuConfigStatus;
 import works.momens.server.minsu.draft.generation.AsyncGenerationResult;
 import works.momens.server.minsu.draft.generation.AsyncTaskDraftExecutor;
 import works.momens.server.minsu.draft.generation.GenerationOutcome;
+import works.momens.server.minsu.llm.LlmExecutionProperties;
 import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
@@ -40,7 +41,7 @@ import works.momens.server.project.task.TaskRole;
  * 포화 중 claim이 중단되고 재시작 뒤 lease 만료 원장이 scheduler를 통해 처리되는 연결을 검증한다.
  *
  * <p>실행기는 mock으로 두고, 결과 없이 커밋된 claim과 0인 빈 슬롯으로 프로세스 중단 상태를 재현한다. interrupt를 무시하는 호출의 실제 스레드 점유는
- * {@code AsyncTaskDraftExecutorTest}가 검증한다.
+ * {@code LlmAttemptExecutorTest}가 검증한다.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -71,7 +72,7 @@ class MinsuDrainRestartRecoveryIntegrationTest extends AbstractPostgresIntegrati
           true,
           Duration.ofMinutes(10),
           Duration.ofMinutes(1),
-          new MinsuAsyncProperties.Execution(
+          new LlmExecutionProperties(
               Duration.ofSeconds(1),
               Duration.ofSeconds(2),
               Duration.ofSeconds(5),

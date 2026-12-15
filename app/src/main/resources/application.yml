@@ -100,6 +100,14 @@ momens:
           concurrency: ${MOMENS_MINSU_TASK_DRAFT_ASYNC_CONCURRENCY:4}
     signal-digest:
       enabled: ${MOMENS_MINSU_SIGNAL_DIGEST_ENABLED:false}
+      # 실행·재시도 정책. task draft 비동기 생성과 같은 잠정값이고 운영 지표로 조정합니다.
+      execution:
+        provider-timeout: ${MOMENS_MINSU_SIGNAL_DIGEST_PROVIDER_TIMEOUT:20s}
+        attempt-timeout: ${MOMENS_MINSU_SIGNAL_DIGEST_ATTEMPT_TIMEOUT:30s}
+        lease: ${MOMENS_MINSU_SIGNAL_DIGEST_LEASE:60s}
+        max-attempts: ${MOMENS_MINSU_SIGNAL_DIGEST_MAX_ATTEMPTS:4}
+        backoffs: ${MOMENS_MINSU_SIGNAL_DIGEST_BACKOFFS:10s,30s,2m}
+        concurrency: ${MOMENS_MINSU_SIGNAL_DIGEST_CONCURRENCY:4}
     llm:
       provider: ${MOMENS_MINSU_LLM_PROVIDER:google}
       model: ${MOMENS_MINSU_LLM_MODEL:gemini-3.5-flash-lite}
@@ -189,6 +197,11 @@ management:
         external:
           include: ping
           additional-path: "server:/api/health"
+  # Spring Security 필터 체인 observation은 필터마다 지표 이름을 따로 만들고(spring.security.filterchains.<필터>.before/after)
+  # 요청마다 span 2개를 더합니다. 인증·인가 결과는 spring.security.authentications·authorizations가 따로 남깁니다.
+  observations:
+    enable:
+      "[spring.security.filterchains]": false
   # 로그 상관관계용 trace context(traceId/spanId)는 유지하되, 분산추적/메트릭/로그 OTLP
   # export는 기본으로 끕니다. 지표 export를 켜면 endpoint가 없는 환경에서 기본 endpoint(localhost:4318)로
   # 전송을 시도해 연결 오류가 납니다. 지표와 trace export는 prod 프로필에서만 켭니다.
