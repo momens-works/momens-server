@@ -107,7 +107,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "min(momens_minsu_llm_config_valid{job=\"momens-server\"})",
+          "expr": "min(momens_minsu_llm_config_valid{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -170,7 +170,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(max by (status) (momens_minsu_task_draft_generations{job=\"momens-server\"}))",
+          "expr": "sum(max by (status) (momens_minsu_task_draft_generations{job=\"momens-server\", deployment_environment_name=\"$env\"}))",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -241,7 +241,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max(momens_minsu_task_draft_oldest_unfinished_age_seconds{job=\"momens-server\"})",
+          "expr": "max(momens_minsu_task_draft_oldest_unfinished_age_seconds{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -312,7 +312,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max(momens_minsu_task_draft_snapshot_age_seconds{job=\"momens-server\"})",
+          "expr": "max(momens_minsu_task_draft_snapshot_age_seconds{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "instant": true,
           "legendFormat": "__auto",
           "range": false,
@@ -390,7 +390,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (outcome) (rate(momens_minsu_task_draft_requests_total{job=\"momens-server\"}[$__rate_interval])) * 60",
+          "expr": "sum by (outcome) (rate(momens_minsu_task_draft_requests_total{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) * 60",
           "legendFormat": "{{outcome}}",
           "range": true,
           "refId": "A"
@@ -454,7 +454,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (fallback_reason) (rate(momens_minsu_task_draft_requests_total{job=\"momens-server\", outcome=\"fallback\"}[$__rate_interval])) * 60",
+          "expr": "sum by (fallback_reason) (rate(momens_minsu_task_draft_requests_total{job=\"momens-server\", deployment_environment_name=\"$env\", outcome=\"fallback\"}[$__rate_interval])) * 60",
           "legendFormat": "{{fallback_reason}}",
           "range": true,
           "refId": "A"
@@ -518,7 +518,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (model, outcome) (rate(momens_minsu_task_draft_generate_seconds_sum{job=\"momens-server\"}[$__rate_interval])) / sum by (model, outcome) (rate(momens_minsu_task_draft_generate_seconds_count{job=\"momens-server\"}[$__rate_interval]))",
+          "expr": "sum by (model, outcome) (rate(momens_minsu_task_draft_generate_seconds_sum{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) / sum by (model, outcome) (rate(momens_minsu_task_draft_generate_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval]))",
           "legendFormat": "평균 {{model}} {{outcome}}",
           "range": true,
           "refId": "A"
@@ -528,7 +528,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max by (model) (momens_minsu_task_draft_generate_max_seconds{job=\"momens-server\"})",
+          "expr": "max by (model) (momens_minsu_task_draft_generate_max_seconds{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "legendFormat": "최대 {{model}}",
           "range": true,
           "refId": "B"
@@ -592,7 +592,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (use_case, type) (rate({__name__=~\"momens_minsu_llm_tokens.*_sum\", job=\"momens-server\"}[$__rate_interval])) * 60",
+          "expr": "sum by (use_case, type) (rate({__name__=~\"momens_minsu_llm_tokens.*_sum\", job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) * 60",
           "legendFormat": "{{use_case}} {{type}}",
           "range": true,
           "refId": "A"
@@ -669,7 +669,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max by (status) (momens_minsu_task_draft_generations{job=\"momens-server\"})",
+          "expr": "max by (status) (momens_minsu_task_draft_generations{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "legendFormat": "{{status}}",
           "range": true,
           "refId": "A"
@@ -733,7 +733,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max(momens_minsu_task_draft_oldest_unfinished_age_seconds{job=\"momens-server\"})",
+          "expr": "max(momens_minsu_task_draft_oldest_unfinished_age_seconds{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "legendFormat": "미종료 최대 나이",
           "range": true,
           "refId": "A"
@@ -743,7 +743,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max(momens_minsu_task_draft_expired_lease_max_age_seconds{job=\"momens-server\"})",
+          "expr": "max(momens_minsu_task_draft_expired_lease_max_age_seconds{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "legendFormat": "만료 lease 최대 나이",
           "range": true,
           "refId": "B"
@@ -807,7 +807,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max(momens_minsu_task_draft_expired_leases{job=\"momens-server\"})",
+          "expr": "max(momens_minsu_task_draft_expired_leases{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "legendFormat": "만료 lease",
           "range": true,
           "refId": "A"
@@ -817,7 +817,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max(momens_minsu_task_draft_deadline_exceeded_generations{job=\"momens-server\"})",
+          "expr": "max(momens_minsu_task_draft_deadline_exceeded_generations{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "legendFormat": "deadline 초과",
           "range": true,
           "refId": "B"
@@ -827,7 +827,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(momens_minsu_task_draft_drain_hung_attempts{job=\"momens-server\"})",
+          "expr": "sum(momens_minsu_task_draft_drain_hung_attempts{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "legendFormat": "멈춘 시도",
           "range": true,
           "refId": "C"
@@ -904,7 +904,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (completion_reason) (rate(momens_minsu_task_draft_completion_attempts_count{job=\"momens-server\"}[$__rate_interval])) * 60",
+          "expr": "sum by (completion_reason) (rate(momens_minsu_task_draft_completion_attempts_count{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) * 60",
           "legendFormat": "{{completion_reason}}",
           "range": true,
           "refId": "A"
@@ -968,7 +968,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (failure_reason) (rate(momens_minsu_task_draft_retry_exhaustions_total{job=\"momens-server\"}[$__rate_interval])) * 60",
+          "expr": "sum by (failure_reason) (rate(momens_minsu_task_draft_retry_exhaustions_total{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) * 60",
           "legendFormat": "{{failure_reason}}",
           "range": true,
           "refId": "A"
@@ -1032,7 +1032,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(rate(momens_minsu_task_draft_reclaims_total{job=\"momens-server\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(momens_minsu_task_draft_reclaims_total{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) * 60",
           "legendFormat": "lease 회수",
           "range": true,
           "refId": "A"
@@ -1042,7 +1042,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(rate(momens_minsu_task_draft_stale_results_total{job=\"momens-server\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(momens_minsu_task_draft_stale_results_total{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) * 60",
           "legendFormat": "stale 결과",
           "range": true,
           "refId": "B"
@@ -1052,7 +1052,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(rate(momens_minsu_task_draft_deadline_projections_total{job=\"momens-server\"}[$__rate_interval])) * 60",
+          "expr": "sum(rate(momens_minsu_task_draft_deadline_projections_total{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) * 60",
           "legendFormat": "deadline 투영",
           "range": true,
           "refId": "C"
@@ -1116,7 +1116,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (outcome) (rate(momens_minsu_task_draft_enrollments_total{job=\"momens-server\"}[$__rate_interval])) * 60",
+          "expr": "sum by (outcome) (rate(momens_minsu_task_draft_enrollments_total{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) * 60",
           "legendFormat": "{{outcome}}",
           "range": true,
           "refId": "A"
@@ -1180,7 +1180,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(rate(momens_minsu_task_draft_claim_wait_duration_seconds_sum{job=\"momens-server\"}[$__rate_interval])) / sum(rate(momens_minsu_task_draft_claim_wait_duration_seconds_count{job=\"momens-server\"}[$__rate_interval]))",
+          "expr": "sum(rate(momens_minsu_task_draft_claim_wait_duration_seconds_sum{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) / sum(rate(momens_minsu_task_draft_claim_wait_duration_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval]))",
           "legendFormat": "평균",
           "range": true,
           "refId": "A"
@@ -1190,7 +1190,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max(momens_minsu_task_draft_claim_wait_duration_max_seconds{job=\"momens-server\"})",
+          "expr": "max(momens_minsu_task_draft_claim_wait_duration_max_seconds{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "legendFormat": "최대",
           "range": true,
           "refId": "B"
@@ -1254,7 +1254,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum(rate(momens_minsu_task_draft_generation_duration_seconds_sum{job=\"momens-server\"}[$__rate_interval])) / sum(rate(momens_minsu_task_draft_generation_duration_seconds_count{job=\"momens-server\"}[$__rate_interval]))",
+          "expr": "sum(rate(momens_minsu_task_draft_generation_duration_seconds_sum{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) / sum(rate(momens_minsu_task_draft_generation_duration_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval]))",
           "legendFormat": "평균",
           "range": true,
           "refId": "A"
@@ -1264,7 +1264,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max(momens_minsu_task_draft_generation_duration_max_seconds{job=\"momens-server\"})",
+          "expr": "max(momens_minsu_task_draft_generation_duration_max_seconds{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "legendFormat": "최대",
           "range": true,
           "refId": "B"
@@ -1341,7 +1341,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (completion_reason) (rate(momens_minsu_signal_digest_completion_attempts_count{job=\"momens-server\"}[$__rate_interval])) * 60",
+          "expr": "sum by (completion_reason) (rate(momens_minsu_signal_digest_completion_attempts_count{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) * 60",
           "legendFormat": "{{completion_reason}}",
           "range": true,
           "refId": "A"
@@ -1405,7 +1405,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (model, outcome) (rate(momens_minsu_signal_digest_generate_seconds_sum{job=\"momens-server\"}[$__rate_interval])) / sum by (model, outcome) (rate(momens_minsu_signal_digest_generate_seconds_count{job=\"momens-server\"}[$__rate_interval]))",
+          "expr": "sum by (model, outcome) (rate(momens_minsu_signal_digest_generate_seconds_sum{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) / sum by (model, outcome) (rate(momens_minsu_signal_digest_generate_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval]))",
           "legendFormat": "평균 {{model}} {{outcome}}",
           "range": true,
           "refId": "A"
@@ -1415,7 +1415,7 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "max by (model) (momens_minsu_signal_digest_generate_max_seconds{job=\"momens-server\"})",
+          "expr": "max by (model) (momens_minsu_signal_digest_generate_max_seconds{job=\"momens-server\", deployment_environment_name=\"$env\"})",
           "legendFormat": "최대 {{model}}",
           "range": true,
           "refId": "B"
@@ -1431,7 +1431,32 @@
     "momens-server"
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "env",
+        "label": "환경",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "grafanacloud-prom"
+        },
+        "definition": "label_values(process_uptime_seconds{job=\"momens-server\"}, deployment_environment_name)",
+        "query": {
+          "qryType": 1,
+          "query": "label_values(process_uptime_seconds{job=\"momens-server\"}, deployment_environment_name)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "current": {
+          "text": "prod",
+          "value": "prod"
+        },
+        "refresh": 1,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "sort": 1
+      }
+    ]
   },
   "time": {
     "from": "now-6h",
