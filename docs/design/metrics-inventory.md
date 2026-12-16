@@ -59,3 +59,27 @@ provider Observation은 lazy client 생성부터 응답까지 포함한다. prov
 - provider 호출 수 / 종료 건수는 중복 실행 비용의 추정치이며 진행 중 작업이 분모에서 빠진다.
 - reclaim과 stale이 함께 오르면 lease 길이·갱신을 검토한다. 적재 실패율은 fail-closed 영향을 본다.
 - deadline 읽기 투영은 정상적으로 0이어야 한다. 경보 기준·구현은 **MOM-0832**에서 다룬다.
+
+## Notification
+
+| 지표 이름 | 계기 | 태그 | 무엇을 판단하는 값인가 |
+| --- | --- | --- | --- |
+| `momens.notification.push.delivery.completion.attempts` | summary (`attempts`) | `outcome` (`sent`, `failed`, `cancelled`), `failure.reason` (`none`, `invalid_token`, `retry_exhausted`, `installation_mismatch`, `event_unavailable`) | `_count`로 결과·사유별 종료 건수를, `_sum`으로 종료된 delivery가 소모한 claim 수를 판단한다. |
+| `momens.notification.push.delivery.reclaims` | counter | 없음 | lease 만료로 다시 claim한 delivery 수를 판단한다. `stale.results`와 함께 lease 길이를 평가한다. |
+| `momens.notification.push.delivery.stale.results` | counter | 없음 | claim token 불일치로 버린 lease 갱신·결과 수를 판단한다. `reclaims`와 함께 lease 길이를 평가한다. |
+| `momens.notification.push.pending.deliveries` | gauge | 없음 | 미종료 delivery 적체를 판단한다. 인스턴스별 같은 전역 값이므로 최댓값으로 본다. |
+| `momens.notification.push.oldest.pending.age` | gauge (`seconds`) | 없음 | 가장 오래된 미종료 delivery의 나이로 발송 정지를 판단한다. |
+| `momens.notification.push.snapshot.age` | gauge (`seconds`) | 없음 | 마지막 성공 스냅샷 이후 경과 시간으로 위 두 gauge의 신선도를 판단한다. |
+| `momens.notification.push.oldest.unconsumed.age` | gauge (`seconds`) | 없음 | watermark 이후 가장 오래된 outbox event의 나이로 소비 지연을 판단한다. 정상 값은 안전 지연 2초에 폴링 주기를 더한 정도다. |
+| `momens.notification.push.poll.heartbeat.age` | gauge (`seconds`) | 없음 | 폴링이 마지막으로 예외 없이 끝난 주기 이후 경과 시간으로 정지·지속 실패를 판단한다. |
+| `momens.notification.push.fcm.send` | timer | `outcome` (`completed`, `call_failed`), `error` | FCM multicast 호출 1회의 소요 시간과 호출 자체의 실패를 판단한다. |
+| `momens.notification.push.fcm.results` | counter | `outcome` (`sent`, `invalid_token`, `transient_failure`) | token별 즉시 결과로 재시도 전 일시 실패 비율을 판단한다. |
+
+### Notification 관측 시 해석
+
+- push가 꺼져 있으면 폴링 빈이 없어 `poll.heartbeat.age`가 사라지고 `oldest.unconsumed.age`는 0에 머문다. 원장
+  gauge는 push 설정과 무관하게 돌아 끈 뒤 남은 pending을 보여 준다.
+- 미종료 건수/최대 나이와 heartbeat, 스냅샷 나이를 함께 본다. claim된 채 멈춘 delivery도 `pending`이라 나이에 잡힌다.
+- `fcm.results`의 `transient_failure`는 재시도로 회복될 수 있다. 회복되지 못한 몫은 `completion.attempts`의
+  `retry_exhausted`로 남는다.
+- reclaim과 stale이 함께 오르면 처리 lease(30초) 길이를 검토한다.
