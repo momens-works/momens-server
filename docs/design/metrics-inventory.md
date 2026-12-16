@@ -7,6 +7,7 @@
 지표의 의미와 설계 배경은 표에 복제하지 않고 다음 문서를 따릅니다.
 
 - Minsu 생성·원장 운영: [운영 준비 대장](../prod-readiness-ledger.md#minsu-활성화와-복구)
+- Signal push 소비·발송: [운영 준비 대장](../prod-readiness-ledger.md#signal-push-운영)
 
 ## Minsu
 
@@ -64,22 +65,22 @@ provider Observation은 lazy client 생성부터 응답까지 포함한다. prov
 
 | 지표 이름 | 계기 | 태그 | 무엇을 판단하는 값인가 |
 | --- | --- | --- | --- |
-| `momens.notification.push.delivery.completion.attempts` | summary (`attempts`) | `outcome` (`sent`, `failed`, `cancelled`), `failure.reason` (`none`, `invalid_token`, `retry_exhausted`, `installation_mismatch`, `event_unavailable`) | `_count`로 결과·사유별 종료 건수를, `_sum`으로 종료된 delivery가 소모한 claim 수를 판단한다. |
-| `momens.notification.push.delivery.reclaims` | counter | 없음 | lease 만료로 다시 claim한 delivery 수를 판단한다. `stale.results`와 함께 lease 길이를 평가한다. |
-| `momens.notification.push.delivery.stale.results` | counter | 없음 | claim token 불일치로 버린 lease 갱신·결과 수를 판단한다. `reclaims`와 함께 lease 길이를 평가한다. |
-| `momens.notification.push.pending.deliveries` | gauge | 없음 | 미종료 delivery 적체를 판단한다. 인스턴스별 같은 전역 값이므로 최댓값으로 본다. |
-| `momens.notification.push.oldest.pending.age` | gauge (`seconds`) | 없음 | 가장 오래된 미종료 delivery의 나이로 발송 정지를 판단한다. |
-| `momens.notification.push.snapshot.age` | gauge (`seconds`) | 없음 | 마지막 성공 스냅샷 이후 경과 시간으로 위 두 gauge의 신선도를 판단한다. |
-| `momens.notification.push.oldest.unconsumed.age` | gauge (`seconds`) | 없음 | watermark 이후 가장 오래된 outbox event의 나이로 소비 지연을 판단한다. 정상 값은 안전 지연 2초에 폴링 주기를 더한 정도다. |
+| `momens.notification.push.delivery.completion.attempts` | summary (`attempts`) | `outcome` (`sent`, `failed`, `cancelled`), `completion.reason` (`none`, `invalid_token`, `retry_exhausted`, `installation_mismatch`, `event_unavailable`) | `_count`로 결과·사유별 종료 건수를, `_sum`으로 종료된 delivery가 소모한 claim 수를 판단한다. |
+| `momens.notification.push.delivery.reclaims` | counter | 없음 | lease 만료로 회수한 delivery 수를 판단한다. 회수 직후 시도 한도나 설치 불일치로 바로 닫히는 행도 포함한다. `stale.results`와 함께 lease 길이를 평가한다. |
+| `momens.notification.push.delivery.stale.results` | counter | 없음 | claim token 불일치로 반영하지 않은 lease 갱신·결과 기록·취소 수를 판단한다. `reclaims`와 함께 lease 길이를 평가한다. |
+| `momens.notification.push.delivery.pending` | gauge | 없음 | 미종료 delivery 적체를 판단한다. |
+| `momens.notification.push.delivery.oldest.pending.age` | gauge (`seconds`) | 없음 | 가장 오래된 미종료 delivery의 나이로 발송 정지를 판단한다. |
+| `momens.notification.push.delivery.snapshot.age` | gauge (`seconds`) | 없음 | 마지막 성공 스냅샷 이후 경과 시간으로 위 두 gauge의 신선도를 판단한다. |
+| `momens.notification.push.oldest.unconsumed.age` | gauge (`seconds`) | 없음 | 폴링이 소비 직전에 본 가장 오래된 미소비 outbox event의 나이로 소비 지연을 판단한다. 안전 지연을 지나지 않은 event만 남았으면 0이다. |
 | `momens.notification.push.poll.heartbeat.age` | gauge (`seconds`) | 없음 | 폴링이 마지막으로 예외 없이 끝난 주기 이후 경과 시간으로 정지·지속 실패를 판단한다. |
 | `momens.notification.push.fcm.send` | timer | `outcome` (`completed`, `call_failed`), `error` | FCM multicast 호출 1회의 소요 시간과 호출 자체의 실패를 판단한다. |
-| `momens.notification.push.fcm.results` | counter | `outcome` (`sent`, `invalid_token`, `transient_failure`) | token별 즉시 결과로 재시도 전 일시 실패 비율을 판단한다. |
 
 ### Notification 관측 시 해석
 
-- push가 꺼져 있으면 폴링 빈이 없어 `poll.heartbeat.age`가 사라지고 `oldest.unconsumed.age`는 0에 머문다. 원장
-  gauge는 push 설정과 무관하게 돌아 끈 뒤 남은 pending을 보여 준다.
+- push가 꺼진 채 기동하면 `oldest.unconsumed.age`, `poll.heartbeat.age`, `fcm.send`는 등록되지 않는다. 원장
+  gauge는 push 설정과 무관하게 등록돼 push를 끈 뒤 남은 pending을 보여 준다.
+- 원장 gauge와 `oldest.unconsumed.age`는 인스턴스별 같은 전역 값이므로 합이 아니라 최댓값으로 본다.
 - 미종료 건수/최대 나이와 heartbeat, 스냅샷 나이를 함께 본다. claim된 채 멈춘 delivery도 `pending`이라 나이에 잡힌다.
-- `fcm.results`의 `transient_failure`는 재시도로 회복될 수 있다. 회복되지 못한 몫은 `completion.attempts`의
-  `retry_exhausted`로 남는다.
-- reclaim과 stale이 함께 오르면 처리 lease(30초) 길이를 검토한다.
+- push를 다시 켜면 그동안 쌓인 outbox event를 따라잡는 동안 `oldest.unconsumed.age`가 높게 시작해 줄어든다.
+  heartbeat는 이 구간에서도 정상으로 보인다.
+- reclaim과 stale이 함께 오르면 처리 lease 길이를 검토한다.
