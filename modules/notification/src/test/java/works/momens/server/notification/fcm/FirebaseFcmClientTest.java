@@ -13,7 +13,6 @@ import com.google.firebase.messaging.FcmTestResponses;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.MessagingErrorCode;
 import com.google.firebase.messaging.MulticastMessage;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.tck.TestObservationRegistry;
 import io.micrometer.observation.tck.TestObservationRegistryAssert;
 import java.util.Collections;
@@ -35,7 +34,6 @@ class FirebaseFcmClientTest {
   @Mock private FirebaseMessaging firebaseMessaging;
 
   private final TestObservationRegistry observationRegistry = TestObservationRegistry.create();
-  private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
   @Test
   @DisplayName("성공·무효 token·일시 실패를 token 순서대로 분류한다")
@@ -104,8 +102,8 @@ class FirebaseFcmClientTest {
   }
 
   @Test
-  @DisplayName("token별 결과를 counter로 세고 multicast 호출을 completed로 관측한다")
-  void countsResultsAndObservesCompletedCall() throws Exception {
+  @DisplayName("multicast 호출을 completed로 관측한다")
+  void observesCompletedCall() throws Exception {
     FirebaseFcmClient client = newClient();
     BatchResponse batch = mock(BatchResponse.class);
     when(batch.getResponses())
@@ -118,9 +116,6 @@ class FirebaseFcmClientTest {
 
     client.send(List.of("t1", "t2", "t3"), MESSAGE);
 
-    assertThat(result("sent")).isEqualTo(2);
-    assertThat(result("transient_failure")).isEqualTo(1);
-    assertThat(result("invalid_token")).isZero();
     TestObservationRegistryAssert.assertThat(observationRegistry)
         .hasSingleObservationThat()
         .hasNameEqualTo("momens.notification.push.fcm.send")
@@ -137,7 +132,6 @@ class FirebaseFcmClientTest {
 
     client.send(List.of("t1", "t2"), MESSAGE);
 
-    assertThat(result("transient_failure")).isEqualTo(2);
     TestObservationRegistryAssert.assertThat(observationRegistry)
         .hasSingleObservationThat()
         .hasLowCardinalityKeyValue("outcome", "call_failed")
@@ -162,15 +156,7 @@ class FirebaseFcmClientTest {
   }
 
   private FirebaseFcmClient newClient() {
-    return new FirebaseFcmClient(firebaseMessaging, observationRegistry, meterRegistry);
-  }
-
-  private double result(String outcome) {
-    return meterRegistry
-        .get("momens.notification.push.fcm.results")
-        .tag("outcome", outcome)
-        .counter()
-        .count();
+    return new FirebaseFcmClient(firebaseMessaging, observationRegistry);
   }
 
   private static BatchResponse batchOfSuccess(int size) {

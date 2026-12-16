@@ -25,9 +25,9 @@ import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 @Import(JpaAuditingConfig.class)
 class PushDeliveryMetricsIntegrationTest extends AbstractPostgresIntegrationTest {
 
-  private static final String PENDING = "momens.notification.push.pending.deliveries";
-  private static final String OLDEST_AGE = "momens.notification.push.oldest.pending.age";
-  private static final String SNAPSHOT_AGE = "momens.notification.push.snapshot.age";
+  private static final String PENDING = "momens.notification.push.delivery.pending";
+  private static final String OLDEST_AGE = "momens.notification.push.delivery.oldest.pending.age";
+  private static final String SNAPSHOT_AGE = "momens.notification.push.delivery.snapshot.age";
 
   @Autowired private PushDeliveryRepository repository;
   @Autowired private EntityManager entityManager;
