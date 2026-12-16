@@ -36,9 +36,11 @@ class PushDeliveryLedger {
   static final String CATEGORY_INVALID_TOKEN = "invalid_token";
   static final String CATEGORY_RETRY_EXHAUSTED = "retry_exhausted";
   static final String CATEGORY_INSTALLATION_MISMATCH = "installation_mismatch";
+  static final String CATEGORY_EVENT_UNAVAILABLE = "event_unavailable";
 
   private final PushDeliveryRepository pushDeliveryRepository;
   private final PushInstallationDirectory pushInstallationDirectory;
+  private final PushDeliveryObservability observability;
 
   /**
    * 재시도 시각이 지난 pending delivery를 클레임한다. 전송 직전 installation이 활성이고 소유 사용자가 대상 사용자와 같은지 다시 확인해, FID가
@@ -56,11 +58,14 @@ class PushDeliveryLedger {
             .stream()
             .collect(Collectors.toMap(InstallationSnapshot::id, Function.identity()));
     Instant leaseUntil = pushDeliveryRepository.currentDatabaseTime().plus(PROCESSING_LEASE);
+    // claim token이 남은 pending은 결과 기록이나 재시도 예약 없이 lease가 만료된 행이다.
+    observability.recordReclaims(due.stream().filter(d -> d.getClaimToken() != null).count());
     List<ClaimedPushDelivery> claimed = new ArrayList<>();
     for (PushDelivery delivery : due) {
       if (delivery.isExhausted()) {
         // 클레임 후 전송 결과를 기록하기 전에 종료된 잔여 행. 재시도 한도를 넘겼으므로 종결한다.
         delivery.markFailed(CATEGORY_RETRY_EXHAUSTED);
+        observability.recordCompletion(delivery);
         continue;
       }
       InstallationSnapshot installation = installations.get(delivery.getInstallationId());
@@ -68,6 +73,7 @@ class PushDeliveryLedger {
           || !installation.active()
           || !installation.userId().equals(delivery.getTargetUserId())) {
         delivery.cancel(CATEGORY_INSTALLATION_MISMATCH);
+        observability.recordCompletion(delivery);
         continue;
       }
       UUID claimToken = UUID.randomUUID();
@@ -94,6 +100,7 @@ class PushDeliveryLedger {
             "만료된 push claim lease 갱신 무시 outboxEventId={} installationId={}",
             claim.outboxEventId(),
             claim.installationId());
+        observability.recordStaleResult();
         continue;
       }
       delivery.renewLease(leaseUntil);
@@ -114,6 +121,7 @@ class PushDeliveryLedger {
             "만료된 push claim 결과 무시 outboxEventId={} installationId={}",
             claim.outboxEventId(),
             claim.installationId());
+        observability.recordStaleResult();
         continue;
       }
       switch (results.get(i)) {
@@ -133,6 +141,9 @@ class PushDeliveryLedger {
         }
         default -> throw new IllegalStateException("unknown fcm send result");
       }
+      if (!delivery.isPending()) {
+        observability.recordCompletion(delivery);
+      }
     }
   }
 
@@ -143,6 +154,9 @@ class PushDeliveryLedger {
       PushDelivery delivery = lock(claim);
       if (delivery.isClaimedBy(claim.claimToken())) {
         delivery.cancel(failureCategory);
+        observability.recordCompletion(delivery);
+      } else {
+        observability.recordStaleResult();
       }
     }
   }

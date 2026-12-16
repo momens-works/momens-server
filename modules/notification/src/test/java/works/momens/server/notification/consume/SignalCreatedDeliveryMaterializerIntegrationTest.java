@@ -11,6 +11,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +24,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import works.momens.server.common.persistence.JpaAuditingConfig;
@@ -40,7 +45,11 @@ import works.momens.server.workspace.membership.WorkspaceMembershipReader;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({JpaAuditingConfig.class, SignalCreatedDeliveryMaterializer.class})
+@Import({
+  JpaAuditingConfig.class,
+  SignalCreatedDeliveryMaterializer.class,
+  SignalCreatedDeliveryMaterializerIntegrationTest.MeterRegistryConfig.class
+})
 class SignalCreatedDeliveryMaterializerIntegrationTest extends AbstractPostgresIntegrationTest {
 
   private static final UUID WORKSPACE_ID = UUID.randomUUID();
@@ -54,6 +63,7 @@ class SignalCreatedDeliveryMaterializerIntegrationTest extends AbstractPostgresI
 
   @Autowired private SignalCreatedDeliveryMaterializer materializer;
   @Autowired private NotificationConsumerOffsetRepository offsetRepository;
+  @Autowired private MeterRegistry meterRegistry;
 
   @MockitoBean private PushDispatcher pushDispatcher;
   @MockitoBean private PushInstallationDirectory pushInstallationDirectory;
@@ -141,6 +151,18 @@ class SignalCreatedDeliveryMaterializerIntegrationTest extends AbstractPostgresI
   }
 
   @Test
+  @DisplayName("watermark 이후 가장 오래된 event의 나이를 소비 지연으로 낸다")
+  void reportsOldestUnconsumedAge() {
+    when(outboxEventReader.latestIdBefore(any())).thenReturn(42L);
+    when(outboxEventReader.oldestAgeAfter(42L)).thenReturn(Duration.ofMillis(7_500));
+
+    materializer.materialize();
+
+    assertThat(meterRegistry.get("momens.notification.push.oldest.unconsumed.age").gauge().value())
+        .isEqualTo(7.5);
+  }
+
+  @Test
   @DisplayName("최초 실행은 watermark를 현재 outbox 끝으로 시드해 과거 event를 소급 발송하지 않는다")
   void firstRunSeedsWatermarkAtCurrentTail() {
     when(outboxEventReader.latestIdBefore(any())).thenReturn(42L);
@@ -180,5 +202,14 @@ class SignalCreatedDeliveryMaterializerIntegrationTest extends AbstractPostgresI
         .findById(SignalCreatedDeliveryMaterializer.CONSUMER_NAME)
         .orElseThrow()
         .getLastOutboxId();
+  }
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class MeterRegistryConfig {
+
+    @Bean
+    MeterRegistry meterRegistry() {
+      return new SimpleMeterRegistry();
+    }
   }
 }

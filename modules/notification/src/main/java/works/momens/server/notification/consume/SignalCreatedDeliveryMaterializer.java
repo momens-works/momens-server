@@ -1,9 +1,10 @@
 package works.momens.server.notification.consume;
 
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +28,6 @@ import works.momens.server.workspace.membership.WorkspaceMembershipReader;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 class SignalCreatedDeliveryMaterializer {
 
   static final String CONSUMER_NAME = "signal_created_push";
@@ -42,9 +42,40 @@ class SignalCreatedDeliveryMaterializer {
   private final SignalReader signalReader;
   private final WorkspaceMembershipReader workspaceMembershipReader;
 
+  /**
+   * watermark 이후 가장 오래된 event의 나이. 소비가 밀리면 자란다. 정상 값은 안전 지연에 폴링 주기를 더한 정도다.
+   *
+   * <p>폴링이 돌 때만 갱신되므로 push가 꺼져 있으면 0에 머문다. 폴링이 예외로 끝나 갱신이 멈춘 것은 heartbeat gauge가 본다.
+   */
+  private volatile double oldestUnconsumedAgeSeconds;
+
+  SignalCreatedDeliveryMaterializer(
+      NotificationConsumerOffsetRepository offsetRepository,
+      PushDispatcher pushDispatcher,
+      PushInstallationDirectory pushInstallationDirectory,
+      OutboxEventReader outboxEventReader,
+      SignalReader signalReader,
+      WorkspaceMembershipReader workspaceMembershipReader,
+      MeterRegistry meterRegistry) {
+    this.offsetRepository = offsetRepository;
+    this.pushDispatcher = pushDispatcher;
+    this.pushInstallationDirectory = pushInstallationDirectory;
+    this.outboxEventReader = outboxEventReader;
+    this.signalReader = signalReader;
+    this.workspaceMembershipReader = workspaceMembershipReader;
+    Gauge.builder(
+            "momens.notification.push.oldest.unconsumed.age",
+            this,
+            materializer -> materializer.oldestUnconsumedAgeSeconds)
+        .baseUnit("seconds")
+        .register(meterRegistry);
+  }
+
   @Transactional
   public void materialize() {
     NotificationConsumerOffset offset = lockOrSeed();
+    oldestUnconsumedAgeSeconds =
+        outboxEventReader.oldestAgeAfter(offset.getLastOutboxId()).toMillis() / 1000.0;
     List<OutboxEventView> events =
         outboxEventReader.readAfter(offset.getLastOutboxId(), SAFETY_LAG, BATCH_SIZE);
     if (events.isEmpty()) {

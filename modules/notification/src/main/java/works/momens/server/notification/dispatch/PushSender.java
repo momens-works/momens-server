@@ -28,7 +28,6 @@ class PushSender {
 
   private static final int CLAIM_BATCH_SIZE = 100;
   private static final int MAX_ROUNDS_PER_PASS = 10;
-  private static final String CATEGORY_EVENT_UNAVAILABLE = "event_unavailable";
 
   private final PushDeliveryLedger pushDeliveryLedger;
   private final OutboxEventReader outboxEventReader;
@@ -57,7 +56,7 @@ class PushSender {
           "발송 시점에 event 본문을 hydrate할 수 없어 delivery를 종결 outboxEventId={} devices={}",
           outboxEventId,
           claims.size());
-      pushDeliveryLedger.cancelAll(claims, CATEGORY_EVENT_UNAVAILABLE);
+      pushDeliveryLedger.cancelAll(claims, PushDeliveryLedger.CATEGORY_EVENT_UNAVAILABLE);
       return;
     }
     List<ClaimedPushDelivery> renewedClaims = pushDeliveryLedger.renewLease(claims);
