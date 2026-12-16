@@ -6,6 +6,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.core.instrument.DistributionSummary;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,6 +20,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -35,7 +40,12 @@ import works.momens.server.notification.fcm.FcmClient.FcmSendResult;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({JpaAuditingConfig.class, PushDeliveryLedger.class})
+@Import({
+  JpaAuditingConfig.class,
+  PushDeliveryLedger.class,
+  PushDeliveryObservability.class,
+  PushDeliveryLedgerIntegrationTest.MeterRegistryConfig.class
+})
 class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest {
 
   private static final long EVENT_ID = 7L;
@@ -46,6 +56,7 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
   @Autowired private PushDeliveryRepository deliveryRepository;
   @Autowired private EntityManager entityManager;
   @Autowired private PlatformTransactionManager transactionManager;
+  @Autowired private MeterRegistry meterRegistry;
 
   @MockitoBean private PushInstallationDirectory pushInstallationDirectory;
 
@@ -135,6 +146,10 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
   @DisplayName("lease 만료 후 재클레임되면 이전 claim의 결과를 무시한다")
   void staleClaimCannotOverwriteNewClaim() {
+    double reclaimsBefore = counter("momens.notification.push.delivery.reclaims");
+    double staleBefore = counter("momens.notification.push.delivery.stale.results");
+    long sentBefore = completion("sent", "none").count();
+    double sentAttemptsBefore = completion("sent", "none").totalAmount();
     try {
       inTransaction(this::materializePending);
       List<ClaimedPushDelivery> staleClaims = ledger.claimDue(10);
@@ -162,6 +177,12 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
                   .orElseThrow()
                   .getStatus())
           .isEqualTo("sent");
+      assertThat(counter("momens.notification.push.delivery.reclaims") - reclaimsBefore)
+          .isEqualTo(1);
+      assertThat(counter("momens.notification.push.delivery.stale.results") - staleBefore)
+          .isEqualTo(1);
+      assertThat(completion("sent", "none").count() - sentBefore).isEqualTo(1);
+      assertThat(completion("sent", "none").totalAmount() - sentAttemptsBefore).isEqualTo(2);
     } finally {
       inTransaction(
           () -> deliveryRepository.deleteById(new PushDeliveryId(EVENT_ID, INSTALLATION_ID)));
@@ -236,6 +257,31 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
     assertThat(reload().getStatus()).isEqualTo("cancelled");
   }
 
+  @Test
+  @DisplayName("종료 지표는 커밋된 뒤에만 기록해 롤백된 종료를 세지 않는다")
+  void completionIsRecordedOnlyAfterCommit() {
+    // 이 테스트는 테스트 트랜잭션 안에서 돌고 커밋되지 않는다.
+    long before = completion("failed", PushDeliveryLedger.CATEGORY_INVALID_TOKEN).count();
+    materializePending();
+    ledger.record(ledger.claimDue(10), List.of(FcmSendResult.INVALID_TOKEN));
+
+    assertThat(reload().getStatus()).isEqualTo("failed");
+    assertThat(completion("failed", PushDeliveryLedger.CATEGORY_INVALID_TOKEN).count())
+        .isEqualTo(before);
+  }
+
+  private double counter(String name) {
+    return meterRegistry.counter(name).count();
+  }
+
+  private DistributionSummary completion(String outcome, String failureReason) {
+    return meterRegistry
+        .get("momens.notification.push.delivery.completion.attempts")
+        .tag("outcome", outcome)
+        .tag("failure.reason", failureReason)
+        .summary();
+  }
+
   private void materializePending() {
     deliveryRepository.insertPendingIgnoringConflict(EVENT_ID, INSTALLATION_ID, USER_ID);
     entityManager.clear();
@@ -258,5 +304,14 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
   private void inTransaction(Runnable action) {
     new TransactionTemplate(transactionManager)
         .executeWithoutResult(transactionStatus -> action.run());
+  }
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class MeterRegistryConfig {
+
+    @Bean
+    MeterRegistry meterRegistry() {
+      return new SimpleMeterRegistry();
+    }
   }
 }

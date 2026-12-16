@@ -14,4 +14,13 @@ enum DeliveryStatus {
   String value() {
     return value;
   }
+
+  static DeliveryStatus from(String value) {
+    for (DeliveryStatus status : values()) {
+      if (status.value.equals(value)) {
+        return status;
+      }
+    }
+    throw new IllegalArgumentException("unknown delivery status: " + value);
+  }
 }
