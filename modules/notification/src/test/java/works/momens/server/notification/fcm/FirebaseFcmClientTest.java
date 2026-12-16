@@ -124,7 +124,7 @@ class FirebaseFcmClientTest {
   }
 
   @Test
-  @DisplayName("multicast 호출 자체가 실패하면 call_failed와 오류로 관측한다")
+  @DisplayName("multicast 호출 자체가 실패하면 예외를 넘기지 않고 call_failed로 관측한다")
   void observesFailedCall() throws Exception {
     FirebaseFcmClient client = newClient();
     when(firebaseMessaging.sendEachForMulticast(any(MulticastMessage.class)))
@@ -135,8 +135,7 @@ class FirebaseFcmClientTest {
     TestObservationRegistryAssert.assertThat(observationRegistry)
         .hasSingleObservationThat()
         .hasLowCardinalityKeyValue("outcome", "call_failed")
-        .assertThatError()
-        .isNotNull();
+        .doesNotHaveError();
   }
 
   @Test

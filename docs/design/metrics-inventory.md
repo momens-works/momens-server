@@ -73,7 +73,7 @@ provider Observation은 lazy client 생성부터 응답까지 포함한다. prov
 | `momens.notification.push.delivery.snapshot.age` | gauge (`seconds`) | 없음 | 마지막 성공 스냅샷 이후 경과 시간으로 위 두 gauge의 신선도를 판단한다. |
 | `momens.notification.push.oldest.unconsumed.age` | gauge (`seconds`) | 없음 | 폴링이 소비 직전에 본 가장 오래된 미소비 outbox event의 나이로 소비 지연을 판단한다. 안전 지연을 지나지 않은 event만 남았으면 0이다. |
 | `momens.notification.push.poll.heartbeat.age` | gauge (`seconds`) | 없음 | 폴링이 마지막으로 예외 없이 끝난 주기 이후 경과 시간으로 정지·지속 실패를 판단한다. |
-| `momens.notification.push.fcm.send` | timer | `outcome` (`completed`, `call_failed`), `error` | FCM multicast 호출 1회의 소요 시간과 호출 자체의 실패를 판단한다. |
+| `momens.notification.push.fcm.send` | timer | `outcome` (`completed`, `call_failed`), `error` (항상 `none`) | FCM multicast 호출 1회의 소요 시간과 호출 자체의 실패를 판단한다. 실패한 호출의 오류 코드는 로그로 본다. |
 
 ### Notification 관측 시 해석
 
