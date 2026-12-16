@@ -44,8 +44,9 @@ Grafana Cloud에 남도록 GCP 밖에 둡니다.
   나눕니다. `target_info`와 join하지 않고 `sum by (service_version)`으로 묶습니다.
 - **trace의 URL**: 서버 span의 `http.url`은 쿼리를 뺀 경로만 담지만, 외부 호출 span의 `http.url`은
   쿼리까지 담습니다. 외부 API에 비밀 값을 보낼 때는 쿼리가 아닌 헤더나 본문에 싣습니다.
-- **GCP 프로젝트 이사**: 앱과 Grafana Cloud 쪽에서 다시 할 일은 없습니다. 새 클러스터에 배포할 때
-  `k8s` 저장소의 배포 워크플로가 Secret과 ConfigMap을 다시 만듭니다.
+- **GCP 프로젝트 이사**: 앱과 Grafana Cloud 쪽에서 다시 할 일은 없습니다. prod는 새 클러스터에 배포할 때
+  `k8s` 저장소의 배포 워크플로가 Secret과 ConfigMap을 다시 만듭니다. dev Secret은 워크플로가 만들지
+  않으므로 `OTLP_AUTHORIZATION`을 `k8s` 저장소의 GCP 이사 runbook대로 다시 등록합니다.
 - **대시보드**: 정의는 [`grafana/dashboards/`](../../grafana/dashboards)에 두고
   [`scripts/grafana-dashboards.sh`](../../scripts/grafana-dashboards.sh)로 Grafana의 `momens-server` 폴더와
   주고받습니다. 화면에서 고친 대시보드는 `pull`로 받아 PR로 올립니다. 화면에서만 고치면 다음 `push`가
@@ -223,8 +224,8 @@ Micrometer Tracing 브리지를 함께 제공 — 브리지 단독 의존성으�
 starter가 OTLP exporter도 함께 들이므로, 지표 export를 켜면 endpoint가 없는 환경에서 기본
 endpoint(`localhost:4318`)로 전송을 시도해 연결 오류가 납니다. 따라서 trace context(로그 상관관계)는 유지하되 export는 공통 설정에서 끕니다
 (`management.tracing.export.enabled: false`, `management.otlp.metrics.export.enabled: false`,
-`management.logging.export.otlp.enabled: false`). prod는 지표와 trace export를 켭니다
-([수집 백엔드](#수집-백엔드) 참고).
+`management.logging.export.otlp.enabled: false`). prod는 지표와 trace export를 켜고,
+dev는 측정할 때만 켭니다([수집 백엔드](#수집-백엔드) 참고).
 
 | 목적 | 식별자 |
 | --- | --- |

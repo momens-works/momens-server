@@ -205,6 +205,14 @@ management:
   # 로그 상관관계용 trace context(traceId/spanId)는 유지하되, 분산추적/메트릭/로그 OTLP
   # export는 기본으로 끕니다. 지표 export를 켜면 endpoint가 없는 환경에서 기본 endpoint(localhost:4318)로
   # 전송을 시도해 연결 오류가 납니다. 지표와 trace export는 prod와 dev 프로필에서만 켭니다.
+  # 환경과 무관하게 같은 resource attribute와 시간 단위는 여기서 정하고, 환경 이름은 각 프로필이 정합니다.
+  opentelemetry:
+    resource-attributes:
+      # 롤링 배포 중 두 pod의 시계열이 섞이지 않도록 pod 이름(Kubernetes가 HOSTNAME에 넣음)으로 구분합니다.
+      "[service.instance.id]": ${HOSTNAME:}
+      # 릴리스 전후를 나누는 커밋 SHA입니다. 이미지 빌드 때 Dockerfile이 APP_VERSION에 넣습니다.
+      # 배포가 주입하는 값이 아니므로 기본값을 두어 운영 준비 대장의 필수 설정에서 뺍니다.
+      "[service.version]": ${APP_VERSION:unknown}
   tracing:
     export:
       enabled: false
@@ -212,6 +220,8 @@ management:
     metrics:
       export:
         enabled: false
+        # 기본값은 밀리초입니다. OpenTelemetry 권장에 맞춰 시간 지표를 초로 보냅니다.
+        base-time-unit: seconds
   logging:
     export:
       otlp:

@@ -161,8 +161,9 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
 설정을 고친 뒤 terminal 과거 건을 소급 생성하는 동작은 없다.
 
 설정의 정본은 [MinsuAsyncProperties](../modules/minsu/src/main/java/works/momens/server/minsu/draft/config/MinsuAsyncProperties.java), 실행 설정의
-[LlmExecutionProperties](../modules/minsu/src/main/java/works/momens/server/minsu/llm/LlmExecutionProperties.java)와 [application.yml](../app/src/main/resources/application.yml)이다. provider 20초·attempt 30초·lease 60초,
-백오프 10/30/120초·최대 4회·동시성 4, deadline 1시간·margin 5분은 **잠정값**이다.
+[LlmExecutionProperties](../modules/minsu/src/main/java/works/momens/server/minsu/llm/LlmExecutionProperties.java)와 [application.yml](../app/src/main/resources/application.yml), drain 주기는
+[MinsuDrainScheduler](../modules/minsu/src/main/java/works/momens/server/minsu/draft/ledger/MinsuDrainScheduler.java)다. provider 20초·attempt 30초·lease 60초,
+백오프 10/30/120초·최대 4회·동시성 4, deadline 1시간·margin 5분, drain 주기 1초는 **잠정값**이다.
 동기 8초의 실측을 비동기 운영값 확정 근거로 사용하지 않는다.
 
 ```text
