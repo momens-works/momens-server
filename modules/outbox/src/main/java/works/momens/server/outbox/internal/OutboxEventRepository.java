@@ -48,6 +48,21 @@ interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> {
       nativeQuery = true)
   long findLatestIdBeforeFreshPrefix(@Param("safetyLagMillis") long safetyLagMillis);
 
+  /**
+   * 음수는 0에서 자른다. {@code NOW()}는 트랜잭션 시작 시각이라, 이 조회 트랜잭션보다 늦게 시작해 먼저 커밋된 event의 {@code created_at}이
+   * 조회 기준 시각보다 클 수 있다.
+   */
+  @Query(
+      value =
+          """
+          SELECT GREATEST(
+              COALESCE(FLOOR(EXTRACT(EPOCH FROM NOW() - MIN(created_at)) * 1000), 0), 0)::bigint
+          FROM outbox_events
+          WHERE id > :afterId
+          """,
+      nativeQuery = true)
+  long findOldestAgeMillisAfter(@Param("afterId") long afterId);
+
   /** 멱등키 충돌은 실패가 아닌 무시로 처리해야 하므로 native INSERT의 {@code ON CONFLICT DO NOTHING}을 사용합니다. */
   @Modifying
   @Query(

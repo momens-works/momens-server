@@ -31,6 +31,12 @@ class OutboxEventReaderImpl implements OutboxEventReader {
 
   @Override
   @Transactional(readOnly = true)
+  public Duration oldestAgeAfter(long afterId) {
+    return Duration.ofMillis(outboxEventRepository.findOldestAgeMillisAfter(afterId));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
   public Optional<OutboxEventView> findById(long id) {
     return outboxEventRepository.findById(id).map(OutboxEventReaderImpl::toView);
   }
