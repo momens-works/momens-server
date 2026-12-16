@@ -30,8 +30,6 @@ management:
       headers:
         Authorization: ${OTLP_AUTHORIZATION}
     resource-attributes:
-      "[service.instance.id]": ${HOSTNAME:}
-      "[service.version]": ${APP_VERSION:unknown}
       "[deployment.environment.name]": dev
   tracing:
     export:
@@ -42,7 +40,6 @@ management:
     metrics:
       export:
         enabled: ${OTLP_EXPORT_ENABLED:false}
-        base-time-unit: seconds
 
 logging:
   level:
