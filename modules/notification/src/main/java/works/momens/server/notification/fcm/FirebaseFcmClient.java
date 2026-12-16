@@ -22,7 +22,8 @@ import org.springframework.stereotype.Component;
  * <p>multicast 요청은 Admin SDK 한도에 맞춰 최대 500개 token 단위로 분할한다. token·Firebase 인증 정보·notification 본문
  * 원문은 오류 로그에 남기지 않는다.
  *
- * <p>multicast 호출 1회를 Observation으로 남긴다. token별 최종 결과는 발송 원장의 종료 지표가 센다.
+ * <p>multicast 호출 1회를 Observation으로 남긴다. token별 최종 결과는 발송 원장의 종료 지표가 센다. 실패한 호출의 예외는 Observation에
+ * 넘기지 않는다. trace export가 켜진 환경에서는 예외 메시지가 span에 기록되므로 로그와 같은 기준을 적용한다.
  */
 @Slf4j
 @Component
@@ -69,7 +70,6 @@ class FirebaseFcmClient implements FcmClient {
       // 호출 자체가 실패하면(네트워크·인증 등) 전 기기 일시 실패로 두고 백오프 재시도에 맡긴다.
       log.warn(
           "FCM multicast 호출 실패 devices={} errorCode={}", tokens.size(), e.getMessagingErrorCode());
-      observation.error(e);
       return Collections.nCopies(tokens.size(), FcmSendResult.TRANSIENT_FAILURE);
     } finally {
       observation.stop();
