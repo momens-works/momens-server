@@ -17,8 +17,14 @@ class NotificationPushScheduler {
   private final SignalCreatedDeliveryMaterializer materializer;
   private final PushDispatcher pushDispatcher;
 
-  /** 마지막으로 예외 없이 끝난 주기 시각. 이 빈과 함께 push 설정에 걸려 있어, push를 끄면 지표도 사라진다. */
+  /** 마지막으로 예외 없이 끝난 주기 시각. 아래 두 gauge는 이 빈과 함께 push 설정에 걸려 있어, push가 꺼져 있으면 등록되지 않는다. */
   private volatile long lastSuccessNanos = System.nanoTime();
+
+  /**
+   * 직전 주기가 소비 전에 본 가장 오래된 미소비 event의 나이. outbox는 push와 무관하게 쌓이므로, push가 꺼진 동안 0을 보고하지 않도록 이 빈에 둔다.
+   * 주기가 예외로 끝나면 갱신하지 않으며 그 상태는 heartbeat가 본다.
+   */
+  private volatile double oldestUnconsumedAgeSeconds;
 
   NotificationPushScheduler(
       SignalCreatedDeliveryMaterializer materializer,
@@ -32,12 +38,18 @@ class NotificationPushScheduler {
             NotificationPushScheduler::heartbeatAge)
         .baseUnit("seconds")
         .register(meterRegistry);
+    Gauge.builder(
+            "momens.notification.push.oldest.unconsumed.age",
+            this,
+            scheduler -> scheduler.oldestUnconsumedAgeSeconds)
+        .baseUnit("seconds")
+        .register(meterRegistry);
   }
 
   @Scheduled(fixedDelayString = "1s")
   void poll() {
     try {
-      materializer.materialize();
+      oldestUnconsumedAgeSeconds = materializer.materialize().toMillis() / 1000.0;
       pushDispatcher.runSendPass();
       // 예외 없이 끝난 주기만 갱신한다. catch에서도 갱신하면 매 주기 실패하는 상태가 정상으로 보인다.
       lastSuccessNanos = System.nanoTime();

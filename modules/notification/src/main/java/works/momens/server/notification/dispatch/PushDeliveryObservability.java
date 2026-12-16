@@ -13,7 +13,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * <p>상태 gauge는 {@link PushDeliveryMetrics}가 주기 스냅샷으로 낸다. 여기는 사건이 일어난 자리에서 올리는 counter·summary만 모은다.
  *
  * <p><b>영속 상태를 주장하는 지표는 커밋 후에 올린다.</b> counter는 롤백되지 않으므로 트랜잭션이 뒤집히면 원장과 지표가 갈린다. 상태를 바꾸지 않는 stale
- * 결과는 즉시 올린다.
+ * 관측은 즉시 올린다.
  */
 @Component
 class PushDeliveryObservability {
@@ -27,11 +27,13 @@ class PushDeliveryObservability {
   PushDeliveryObservability(MeterRegistry meterRegistry) {
     this.meterRegistry = meterRegistry;
     // 종료 조합이 코드에 고정돼 있어 부팅 시점에 0으로 등록한다(지표 규약의 "0 선등록").
-    completionAttempts(DeliveryStatus.SENT, NO_REASON);
-    completionAttempts(DeliveryStatus.FAILED, PushDeliveryLedger.CATEGORY_INVALID_TOKEN);
-    completionAttempts(DeliveryStatus.FAILED, PushDeliveryLedger.CATEGORY_RETRY_EXHAUSTED);
-    completionAttempts(DeliveryStatus.CANCELLED, PushDeliveryLedger.CATEGORY_INSTALLATION_MISMATCH);
-    completionAttempts(DeliveryStatus.CANCELLED, PushDeliveryLedger.CATEGORY_EVENT_UNAVAILABLE);
+    completionAttempts(DeliveryStatus.SENT.value(), NO_REASON);
+    completionAttempts(DeliveryStatus.FAILED.value(), PushDeliveryLedger.CATEGORY_INVALID_TOKEN);
+    completionAttempts(DeliveryStatus.FAILED.value(), PushDeliveryLedger.CATEGORY_RETRY_EXHAUSTED);
+    completionAttempts(
+        DeliveryStatus.CANCELLED.value(), PushDeliveryLedger.CATEGORY_INSTALLATION_MISMATCH);
+    completionAttempts(
+        DeliveryStatus.CANCELLED.value(), PushDeliveryLedger.CATEGORY_EVENT_UNAVAILABLE);
     reclaims();
     staleResults();
   }
@@ -41,7 +43,7 @@ class PushDeliveryObservability {
    * delivery가 소모한 claim 수다. 설치 불일치는 첫 claim 전에도 닫히므로 시도 0이 기록될 수 있다.
    */
   void recordCompletion(PushDelivery delivery) {
-    DeliveryStatus outcome = DeliveryStatus.from(delivery.getStatus());
+    String outcome = delivery.getStatus();
     String reason =
         delivery.getFailureCategory() == null ? NO_REASON : delivery.getFailureCategory();
     int attempts = delivery.getAttemptCount();
@@ -55,16 +57,19 @@ class PushDeliveryObservability {
     }
   }
 
-  /** claim token 불일치로 버린 결과 수. 회수 수와 함께 오르면 lease가 짧다는 신호다. */
+  /**
+   * claim token 불일치로 반영하지 않은 lease 갱신·결과 기록·취소 수. 이미 다른 claim이 가져간 delivery라는 뜻이며, 회수 수와 함께 오르면
+   * lease가 짧다는 신호다.
+   */
   void recordStaleResult() {
     staleResults().increment();
   }
 
-  private DistributionSummary completionAttempts(DeliveryStatus outcome, String failureReason) {
+  private DistributionSummary completionAttempts(String outcome, String completionReason) {
     return DistributionSummary.builder(COMPLETION_ATTEMPTS)
         .baseUnit("attempts")
-        .tag("outcome", outcome.value())
-        .tag("failure.reason", failureReason)
+        .tag("outcome", outcome)
+        .tag("completion.reason", completionReason)
         .register(meterRegistry);
   }
 

@@ -6,13 +6,12 @@ import com.google.firebase.messaging.MessagingErrorCode;
 import com.google.firebase.messaging.MulticastMessage;
 import com.google.firebase.messaging.Notification;
 import com.google.firebase.messaging.SendResponse;
-import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -23,11 +22,11 @@ import org.springframework.stereotype.Component;
  * <p>multicast 요청은 Admin SDK 한도에 맞춰 최대 500개 token 단위로 분할한다. token·Firebase 인증 정보·notification 본문
  * 원문은 오류 로그에 남기지 않는다.
  *
- * <p>multicast 호출 1회를 Observation으로 남기고, token별 결과를 counter로 센다. 일시 실패가 재시도로 회복되면 원장 종료 지표에는 남지
- * 않으므로 즉시 결과는 여기서만 보인다.
+ * <p>multicast 호출 1회를 Observation으로 남긴다. token별 최종 결과는 발송 원장의 종료 지표가 센다.
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 @ConditionalOnProperty(name = "momens.notification.push.enabled", havingValue = "true")
 class FirebaseFcmClient implements FcmClient {
 
@@ -35,23 +34,9 @@ class FirebaseFcmClient implements FcmClient {
   private static final int MULTICAST_LIMIT = 500;
 
   private static final String OBSERVATION_NAME = "momens.notification.push.fcm.send";
-  private static final String RESULTS = "momens.notification.push.fcm.results";
 
   private final FirebaseMessaging firebaseMessaging;
   private final ObservationRegistry observationRegistry;
-  private final MeterRegistry meterRegistry;
-
-  FirebaseFcmClient(
-      FirebaseMessaging firebaseMessaging,
-      ObservationRegistry observationRegistry,
-      MeterRegistry meterRegistry) {
-    this.firebaseMessaging = firebaseMessaging;
-    this.observationRegistry = observationRegistry;
-    this.meterRegistry = meterRegistry;
-    for (FcmSendResult result : FcmSendResult.values()) {
-      meterRegistry.counter(RESULTS, "outcome", tagValue(result));
-    }
-  }
 
   @Override
   public List<FcmSendResult> send(List<String> tokens, PushMessage message) {
@@ -60,8 +45,6 @@ class FirebaseFcmClient implements FcmClient {
       List<String> chunk = tokens.subList(from, Math.min(from + MULTICAST_LIMIT, tokens.size()));
       results.addAll(sendChunk(chunk, message));
     }
-    results.forEach(
-        result -> meterRegistry.counter(RESULTS, "outcome", tagValue(result)).increment());
     return results;
   }
 
@@ -73,7 +56,10 @@ class FirebaseFcmClient implements FcmClient {
                 Notification.builder().setTitle(message.title()).setBody(message.body()).build())
             .putAllData(message.data())
             .build();
-    Observation observation = Observation.start(OBSERVATION_NAME, observationRegistry);
+    // 성공했을 때만 completed로 덮어쓴다. 예상하지 못한 예외로 끝나도 시계열마다 태그 집합이 같다.
+    Observation observation =
+        Observation.start(OBSERVATION_NAME, observationRegistry)
+            .lowCardinalityKeyValue("outcome", "call_failed");
     try {
       List<SendResponse> responses =
           firebaseMessaging.sendEachForMulticast(multicast).getResponses();
@@ -83,21 +69,11 @@ class FirebaseFcmClient implements FcmClient {
       // 호출 자체가 실패하면(네트워크·인증 등) 전 기기 일시 실패로 두고 백오프 재시도에 맡긴다.
       log.warn(
           "FCM multicast 호출 실패 devices={} errorCode={}", tokens.size(), e.getMessagingErrorCode());
-      observation.lowCardinalityKeyValue("outcome", "call_failed");
       observation.error(e);
       return Collections.nCopies(tokens.size(), FcmSendResult.TRANSIENT_FAILURE);
-    } catch (RuntimeException e) {
-      // 예상하지 못한 예외는 그대로 던지되, 시계열마다 태그 집합이 같도록 outcome을 채운다.
-      observation.lowCardinalityKeyValue("outcome", "call_failed");
-      observation.error(e);
-      throw e;
     } finally {
       observation.stop();
     }
-  }
-
-  private static String tagValue(FcmSendResult result) {
-    return result.name().toLowerCase(Locale.ROOT);
   }
 
   private static FcmSendResult classify(SendResponse response) {

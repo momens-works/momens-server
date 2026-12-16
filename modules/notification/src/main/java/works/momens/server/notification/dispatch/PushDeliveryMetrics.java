@@ -35,17 +35,17 @@ class PushDeliveryMetrics {
   PushDeliveryMetrics(PushDeliveryRepository repository, MeterRegistry meterRegistry) {
     this.repository = repository;
     Gauge.builder(
-            "momens.notification.push.pending.deliveries",
+            "momens.notification.push.delivery.pending",
             this,
             metrics -> metrics.snapshot.get().pending())
         .register(meterRegistry);
     Gauge.builder(
-            "momens.notification.push.oldest.pending.age",
+            "momens.notification.push.delivery.oldest.pending.age",
             this,
             metrics -> metrics.snapshot.get().oldestPendingAgeSeconds())
         .baseUnit(SECONDS)
         .register(meterRegistry);
-    Gauge.builder("momens.notification.push.snapshot.age", this, PushDeliveryMetrics::age)
+    Gauge.builder("momens.notification.push.delivery.snapshot.age", this, PushDeliveryMetrics::age)
         .baseUnit(SECONDS)
         .register(meterRegistry);
   }

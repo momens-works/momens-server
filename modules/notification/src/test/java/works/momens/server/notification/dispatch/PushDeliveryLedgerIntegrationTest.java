@@ -274,11 +274,11 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
     return meterRegistry.counter(name).count();
   }
 
-  private DistributionSummary completion(String outcome, String failureReason) {
+  private DistributionSummary completion(String outcome, String completionReason) {
     return meterRegistry
         .get("momens.notification.push.delivery.completion.attempts")
         .tag("outcome", outcome)
-        .tag("failure.reason", failureReason)
+        .tag("completion.reason", completionReason)
         .summary();
   }
 

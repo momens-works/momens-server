@@ -18,7 +18,7 @@ class PushDeliveryObservabilityTest {
     assertThat(
             meterRegistry.get("momens.notification.push.delivery.completion.attempts").summaries())
         .extracting(summary ->
-            summary.getId().getTag("outcome") + "/" + summary.getId().getTag("failure.reason"))
+            summary.getId().getTag("outcome") + "/" + summary.getId().getTag("completion.reason"))
         .containsExactlyInAnyOrder(
             "sent/none",
             "failed/invalid_token",

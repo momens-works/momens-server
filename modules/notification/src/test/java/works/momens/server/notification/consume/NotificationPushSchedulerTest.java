@@ -3,9 +3,11 @@ package works.momens.server.notification.consume;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.lang.ref.Reference;
+import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.notification.dispatch.PushDispatcher;
@@ -44,6 +46,20 @@ class NotificationPushSchedulerTest {
     scheduler.poll();
 
     assertThat(heartbeat(scheduler)).isGreaterThan(before);
+  }
+
+  @Test
+  @DisplayName("materialize가 돌려준 소비 지연을 gauge로 낸다")
+  void reportsOldestUnconsumedAge() {
+    when(materializer.materialize()).thenReturn(Duration.ofMillis(7_500));
+    NotificationPushScheduler scheduler =
+        new NotificationPushScheduler(materializer, pushDispatcher, meterRegistry);
+
+    scheduler.poll();
+
+    assertThat(meterRegistry.get("momens.notification.push.oldest.unconsumed.age").gauge().value())
+        .isEqualTo(7.5);
+    Reference.reachabilityFence(scheduler);
   }
 
   // gauge는 관찰 대상 객체를 weak reference로만 참조하므로, 값을 읽은 직후까지 객체를 살려 둔다.
