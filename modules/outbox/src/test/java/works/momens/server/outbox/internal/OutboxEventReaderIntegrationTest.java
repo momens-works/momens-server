@@ -85,6 +85,20 @@ class OutboxEventReaderIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("watermark 이후 가장 오래된 event의 나이를 DB 시계로 돌려주고, event가 없으면 0이다")
+  void oldestAgeAfterWatermark() {
+    Instant now = Instant.now();
+    long consumed =
+        insertEventCreatedAt("signal.created", "consumed", now.minus(60, ChronoUnit.SECONDS));
+    insertEventCreatedAt("signal.created", "oldest", now.minus(10, ChronoUnit.SECONDS));
+    long latest = insertEventCreatedAt("task.created", "latest", now);
+
+    assertThat(reader.oldestAgeAfter(consumed))
+        .isBetween(Duration.ofSeconds(9), Duration.ofSeconds(30));
+    assertThat(reader.oldestAgeAfter(latest)).isZero();
+  }
+
+  @Test
   @DisplayName("id 한 건 조회는 aggregateId를 포함한 view를 돌려준다")
   void findsById() {
     long id = insertEventCreatedAt("signal.created", "agg-1", Instant.now());

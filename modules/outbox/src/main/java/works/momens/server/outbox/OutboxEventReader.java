@@ -25,6 +25,11 @@ public interface OutboxEventReader {
   /** 안전 지연을 지난 연속 prefix의 마지막 id. 없으면 0(consumer 최초 watermark 시드용). */
   long latestIdBefore(Duration safetyLag);
 
+  /**
+   * watermark({@code afterId}) 이후 가장 오래된 event의 나이. 없으면 0이다. 소비 지연 지표용이며, 나이는 생산자와 같은 DB 시계로 계산한다.
+   */
+  Duration oldestAgeAfter(long afterId);
+
   /** id 한 건 조회. 발송 시점에 event의 {@code aggregateId}로 본문을 hydrate할 때 사용한다. */
   Optional<OutboxEventView> findById(long id);
 }
