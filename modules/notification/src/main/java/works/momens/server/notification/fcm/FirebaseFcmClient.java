@@ -11,6 +11,7 @@ import io.micrometer.observation.ObservationRegistry;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -40,8 +41,8 @@ class FirebaseFcmClient implements FcmClient {
   private final ObservationRegistry observationRegistry;
 
   @Override
-  public List<FcmSendResult> send(List<String> tokens, PushMessage message) {
-    List<FcmSendResult> results = new ArrayList<>(tokens.size());
+  public List<FcmSendResponse> send(List<String> tokens, PushMessage message) {
+    List<FcmSendResponse> results = new ArrayList<>(tokens.size());
     for (int from = 0; from < tokens.size(); from += MULTICAST_LIMIT) {
       List<String> chunk = tokens.subList(from, Math.min(from + MULTICAST_LIMIT, tokens.size()));
       results.addAll(sendChunk(chunk, message));
@@ -49,7 +50,7 @@ class FirebaseFcmClient implements FcmClient {
     return results;
   }
 
-  private List<FcmSendResult> sendChunk(List<String> tokens, PushMessage message) {
+  private List<FcmSendResponse> sendChunk(List<String> tokens, PushMessage message) {
     MulticastMessage multicast =
         MulticastMessage.builder()
             .addAllTokens(tokens)
@@ -58,6 +59,8 @@ class FirebaseFcmClient implements FcmClient {
             .putAllData(message.data())
             .build();
     // 성공했을 때만 completed로 덮어쓴다. 예상하지 못한 예외로 끝나도 시계열마다 태그 집합이 같다.
+    // timer는 Observation handler가 첫 호출에서 만든다. 호출이 있을 때만 의미가 있는 시계열이라 0으로 미리
+    // 등록하지 않는다. 첫 호출 전에 시계열이 없는 것이 정상이다.
     Observation observation =
         Observation.start(OBSERVATION_NAME, observationRegistry)
             .lowCardinalityKeyValue("outcome", "call_failed");
@@ -70,15 +73,18 @@ class FirebaseFcmClient implements FcmClient {
       // 호출 자체가 실패하면(네트워크·인증 등) 전 기기 일시 실패로 두고 백오프 재시도에 맡긴다.
       log.warn(
           "FCM multicast 호출 실패 devices={} errorCode={}", tokens.size(), e.getMessagingErrorCode());
-      return Collections.nCopies(tokens.size(), FcmSendResult.TRANSIENT_FAILURE);
+      return Collections.nCopies(
+          tokens.size(),
+          new FcmSendResponse(
+              FcmSendResult.TRANSIENT_FAILURE, errorCodeValue(e.getMessagingErrorCode())));
     } finally {
       observation.stop();
     }
   }
 
-  private static FcmSendResult classify(SendResponse response) {
+  private static FcmSendResponse classify(SendResponse response) {
     if (response.isSuccessful()) {
-      return FcmSendResult.SENT;
+      return FcmSendResponse.sent();
     }
     MessagingErrorCode errorCode =
         response.getException() == null ? null : response.getException().getMessagingErrorCode();
@@ -88,8 +94,12 @@ class FirebaseFcmClient implements FcmClient {
     // 멀쩡한 기기를 무더기로 비활성화하는 오작동을 막기 위해 일시 실패로 두고 재시도 경로에 맡긴다.
     if (errorCode == MessagingErrorCode.UNREGISTERED
         || errorCode == MessagingErrorCode.SENDER_ID_MISMATCH) {
-      return FcmSendResult.INVALID_TOKEN;
+      return new FcmSendResponse(FcmSendResult.INVALID_TOKEN, errorCodeValue(errorCode));
     }
-    return FcmSendResult.TRANSIENT_FAILURE;
+    return new FcmSendResponse(FcmSendResult.TRANSIENT_FAILURE, errorCodeValue(errorCode));
+  }
+
+  private static String errorCodeValue(MessagingErrorCode errorCode) {
+    return errorCode == null ? NO_ERROR_CODE : errorCode.name().toLowerCase(Locale.ROOT);
   }
 }

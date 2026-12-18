@@ -65,13 +65,13 @@ class PushSender {
     }
     List<String> tokens =
         renewedClaims.stream().map(ClaimedPushDelivery::fcmRegistrationToken).toList();
-    List<FcmClient.FcmSendResult> results = fcmClient.send(tokens, message.get());
+    List<FcmClient.FcmSendResponse> results = fcmClient.send(tokens, message.get());
     pushDeliveryLedger.record(renewedClaims, results);
     log.info(
         "signal push 발송 시도 outboxEventId={} devices={} sent={}",
         outboxEventId,
         renewedClaims.size(),
-        results.stream().filter(FcmClient.FcmSendResult.SENT::equals).count());
+        results.stream().filter(r -> r.result() == FcmClient.FcmSendResult.SENT).count());
   }
 
   private Optional<PushMessage> buildMessage(long outboxEventId) {
