@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import works.momens.server.notification.fcm.FcmClient.FcmSendResponse;
 import works.momens.server.notification.fcm.FcmClient.FcmSendResult;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,11 +49,13 @@ class FirebaseFcmClientTest {
                 FcmTestResponses.failure(MessagingErrorCode.UNAVAILABLE)));
     when(firebaseMessaging.sendEachForMulticast(any(MulticastMessage.class))).thenReturn(batch);
 
-    List<FcmSendResult> results = client.send(List.of("t1", "t2", "t3"), MESSAGE);
+    List<FcmSendResponse> results = client.send(List.of("t1", "t2", "t3"), MESSAGE);
 
     assertThat(results)
         .containsExactly(
-            FcmSendResult.SENT, FcmSendResult.INVALID_TOKEN, FcmSendResult.TRANSIENT_FAILURE);
+            FcmSendResponse.sent(),
+            new FcmSendResponse(FcmSendResult.INVALID_TOKEN, "unregistered"),
+            new FcmSendResponse(FcmSendResult.TRANSIENT_FAILURE, "unavailable"));
   }
 
   @Test
@@ -66,9 +69,10 @@ class FirebaseFcmClientTest {
         .thenReturn(List.of(FcmTestResponses.failure(MessagingErrorCode.INVALID_ARGUMENT)));
     when(firebaseMessaging.sendEachForMulticast(any(MulticastMessage.class))).thenReturn(batch);
 
-    List<FcmSendResult> results = client.send(List.of("t1"), MESSAGE);
+    List<FcmSendResponse> results = client.send(List.of("t1"), MESSAGE);
 
-    assertThat(results).containsExactly(FcmSendResult.TRANSIENT_FAILURE);
+    assertThat(results)
+        .containsExactly(new FcmSendResponse(FcmSendResult.TRANSIENT_FAILURE, "invalid_argument"));
   }
 
   @Test
@@ -82,9 +86,9 @@ class FirebaseFcmClientTest {
         .thenReturn(secondChunk);
 
     List<String> tokens = IntStream.range(0, 600).mapToObj(i -> "token-" + i).toList();
-    List<FcmSendResult> results = client.send(tokens, MESSAGE);
+    List<FcmSendResponse> results = client.send(tokens, MESSAGE);
 
-    assertThat(results).hasSize(600).allMatch(FcmSendResult.SENT::equals);
+    assertThat(results).hasSize(600).allMatch(FcmSendResponse.sent()::equals);
     verify(firebaseMessaging, times(2)).sendEachForMulticast(any(MulticastMessage.class));
   }
 
@@ -95,10 +99,10 @@ class FirebaseFcmClientTest {
     when(firebaseMessaging.sendEachForMulticast(any(MulticastMessage.class)))
         .thenThrow(FcmTestResponses.messagingException(MessagingErrorCode.INTERNAL));
 
-    List<FcmSendResult> results = client.send(List.of("t1", "t2"), MESSAGE);
+    List<FcmSendResponse> results = client.send(List.of("t1", "t2"), MESSAGE);
 
-    assertThat(results)
-        .containsExactly(FcmSendResult.TRANSIENT_FAILURE, FcmSendResult.TRANSIENT_FAILURE);
+    FcmSendResponse callFailure = new FcmSendResponse(FcmSendResult.TRANSIENT_FAILURE, "internal");
+    assertThat(results).containsExactly(callFailure, callFailure);
   }
 
   @Test

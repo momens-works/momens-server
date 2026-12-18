@@ -6,6 +6,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import works.momens.server.notification.fcm.FcmClient;
 
 /**
  * 발송 원장의 사건 지표.
@@ -36,6 +37,8 @@ class PushDeliveryObservability {
         DeliveryStatus.CANCELLED.value(), PushDeliveryLedger.CATEGORY_EVENT_UNAVAILABLE);
     reclaims();
     staleResults();
+    FcmClient.TRANSIENT_ERROR_CODES.forEach(this::retryExhaustions);
+    retryExhaustions(FcmClient.NO_ERROR_CODE);
   }
 
   /**
@@ -65,6 +68,14 @@ class PushDeliveryObservability {
     staleResults().increment();
   }
 
+  /**
+   * 재시도 한도에 걸려 종료된 delivery의 마지막 시도 오류 코드. 종료 지표의 {@code retry_exhausted}만으로는 payload 오류처럼 서버가 고칠
+   * 실패와 FCM 장애처럼 기다릴 실패가 구분되지 않는다. 오류 코드 없이 닫히는 잔여 행과 네트워크 오류는 {@code none}이다.
+   */
+  void recordRetryExhaustion(String errorCode) {
+    afterCommit(() -> retryExhaustions(errorCode).increment());
+  }
+
   private DistributionSummary completionAttempts(String outcome, String completionReason) {
     return DistributionSummary.builder(COMPLETION_ATTEMPTS)
         .baseUnit("attempts")
@@ -75,6 +86,11 @@ class PushDeliveryObservability {
 
   private Counter reclaims() {
     return meterRegistry.counter("momens.notification.push.delivery.reclaims");
+  }
+
+  private Counter retryExhaustions(String failureReason) {
+    return meterRegistry.counter(
+        "momens.notification.push.delivery.retry.exhaustions", "failure.reason", failureReason);
   }
 
   private Counter staleResults() {

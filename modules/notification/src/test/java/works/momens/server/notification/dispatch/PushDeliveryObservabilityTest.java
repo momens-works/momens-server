@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class PushDeliveryObservabilityTest {
 
   @Test
-  @DisplayName("종료 조합과 회수·stale counter를 부팅 시점에 0으로 등록한다")
+  @DisplayName("종료 조합과 회수·stale·재시도 소진 counter를 부팅 시점에 0으로 등록한다")
   void preRegistersFixedTagCombinations() {
     SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
@@ -30,5 +30,14 @@ class PushDeliveryObservabilityTest {
     assertThat(
             meterRegistry.get("momens.notification.push.delivery.stale.results").counter().count())
         .isZero();
+    assertThat(meterRegistry.get("momens.notification.push.delivery.retry.exhaustions").counters())
+        .extracting(counter -> counter.getId().getTag("failure.reason"))
+        .containsExactlyInAnyOrder(
+            "invalid_argument",
+            "third_party_auth_error",
+            "internal",
+            "quota_exceeded",
+            "unavailable",
+            "none");
   }
 }

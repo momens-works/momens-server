@@ -32,6 +32,7 @@ import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.notification.device.PushInstallationDirectory;
 import works.momens.server.notification.device.PushInstallationDirectory.InstallationSnapshot;
+import works.momens.server.notification.fcm.FcmClient.FcmSendResponse;
 import works.momens.server.notification.fcm.FcmClient.FcmSendResult;
 
 /**
@@ -93,7 +94,7 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
     Instant databaseNow = deliveryRepository.currentDatabaseTime();
     List<ClaimedPushDelivery> claims = ledger.claimDue(10);
 
-    ledger.record(claims, List.of(FcmSendResult.TRANSIENT_FAILURE));
+    ledger.record(claims, List.of(transientFailure("unavailable")));
 
     PushDelivery delivery = reload();
     assertThat(delivery.isPending()).isTrue();
@@ -121,7 +122,7 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
     materializePending();
     List<ClaimedPushDelivery> claims = ledger.claimDue(10);
 
-    ledger.record(claims, List.of(FcmSendResult.SENT));
+    ledger.record(claims, List.of(FcmSendResponse.sent()));
 
     PushDelivery delivery = reload();
     assertThat(delivery.getStatus()).isEqualTo("sent");
@@ -134,7 +135,8 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
     materializePending();
     List<ClaimedPushDelivery> claims = ledger.claimDue(10);
 
-    ledger.record(claims, List.of(FcmSendResult.INVALID_TOKEN));
+    ledger.record(
+        claims, List.of(new FcmSendResponse(FcmSendResult.INVALID_TOKEN, "unregistered")));
 
     PushDelivery delivery = reload();
     assertThat(delivery.getStatus()).isEqualTo("failed");
@@ -160,7 +162,8 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
       assertThat(currentClaims.getFirst().claimToken())
           .isNotEqualTo(staleClaims.getFirst().claimToken());
 
-      ledger.record(staleClaims, List.of(FcmSendResult.INVALID_TOKEN));
+      ledger.record(
+          staleClaims, List.of(new FcmSendResponse(FcmSendResult.INVALID_TOKEN, "unregistered")));
 
       PushDelivery afterStaleResult =
           deliveryRepository.findById(new PushDeliveryId(EVENT_ID, INSTALLATION_ID)).orElseThrow();
@@ -170,7 +173,7 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
       verify(pushInstallationDirectory, never())
           .deactivateIfTokenMatches(INSTALLATION_ID, "token-1");
 
-      ledger.record(currentClaims, List.of(FcmSendResult.SENT));
+      ledger.record(currentClaims, List.of(FcmSendResponse.sent()));
       assertThat(
               deliveryRepository
                   .findById(new PushDeliveryId(EVENT_ID, INSTALLATION_ID))
@@ -213,7 +216,7 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
       backdateNextAttempt();
       List<ClaimedPushDelivery> claims = ledger.claimDue(10);
       assertThat(claims).hasSize(1);
-      ledger.record(claims, List.of(FcmSendResult.TRANSIENT_FAILURE));
+      ledger.record(claims, List.of(transientFailure("unavailable")));
       entityManager.flush();
       entityManager.clear();
 
@@ -247,6 +250,32 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @DisplayName("재시도 한도에 걸린 종료는 마지막 시도의 FCM 오류 코드로, 결과 없이 남은 행은 none으로 센다")
+  void retryExhaustionIsCountedByLastErrorCode() {
+    double unavailableBefore = exhaustions("unavailable");
+    double noneBefore = exhaustions("none");
+    try {
+      inTransaction(this::materializePending);
+      inTransaction(() -> setAttemptCount(3));
+      ledger.record(ledger.claimDue(10), List.of(transientFailure("unavailable")));
+
+      assertThat(exhaustions("unavailable") - unavailableBefore).isEqualTo(1);
+
+      inTransaction(
+          () -> deliveryRepository.deleteById(new PushDeliveryId(EVENT_ID, INSTALLATION_ID)));
+      inTransaction(this::materializePending);
+      inTransaction(() -> setAttemptCount(4));
+      assertThat(ledger.claimDue(10)).isEmpty();
+
+      assertThat(exhaustions("none") - noneBefore).isEqualTo(1);
+    } finally {
+      inTransaction(
+          () -> deliveryRepository.deleteById(new PushDeliveryId(EVENT_ID, INSTALLATION_ID)));
+    }
+  }
+
+  @Test
   @DisplayName("event 본문을 hydrate할 수 없는 delivery는 cancelled로 종결한다")
   void cancelAllMarksCancelled() {
     materializePending();
@@ -263,11 +292,34 @@ class PushDeliveryLedgerIntegrationTest extends AbstractPostgresIntegrationTest 
     // 이 테스트는 테스트 트랜잭션 안에서 돌고 커밋되지 않는다.
     long before = completion("failed", PushDeliveryLedger.CATEGORY_INVALID_TOKEN).count();
     materializePending();
-    ledger.record(ledger.claimDue(10), List.of(FcmSendResult.INVALID_TOKEN));
+    ledger.record(
+        ledger.claimDue(10),
+        List.of(new FcmSendResponse(FcmSendResult.INVALID_TOKEN, "unregistered")));
 
     assertThat(reload().getStatus()).isEqualTo("failed");
     assertThat(completion("failed", PushDeliveryLedger.CATEGORY_INVALID_TOKEN).count())
         .isEqualTo(before);
+  }
+
+  private static FcmSendResponse transientFailure(String errorCode) {
+    return new FcmSendResponse(FcmSendResult.TRANSIENT_FAILURE, errorCode);
+  }
+
+  private double exhaustions(String failureReason) {
+    return meterRegistry
+        .counter(
+            "momens.notification.push.delivery.retry.exhaustions", "failure.reason", failureReason)
+        .count();
+  }
+
+  private void setAttemptCount(int attemptCount) {
+    entityManager
+        .createNativeQuery(
+            "UPDATE push_deliveries SET attempt_count = :attemptCount,"
+                + " next_attempt_at = NOW() - interval '1 minute'")
+        .setParameter("attemptCount", attemptCount)
+        .executeUpdate();
+    entityManager.clear();
   }
 
   private double counter(String name) {

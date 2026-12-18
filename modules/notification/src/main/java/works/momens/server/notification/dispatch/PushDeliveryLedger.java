@@ -14,7 +14,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.notification.device.PushInstallationDirectory;
 import works.momens.server.notification.device.PushInstallationDirectory.InstallationSnapshot;
-import works.momens.server.notification.fcm.FcmClient.FcmSendResult;
+import works.momens.server.notification.fcm.FcmClient;
+import works.momens.server.notification.fcm.FcmClient.FcmSendResponse;
 
 /**
  * delivery 클레임·결과 기록 트랜잭션.
@@ -66,6 +67,8 @@ class PushDeliveryLedger {
         // 클레임 후 전송 결과를 기록하기 전에 종료된 잔여 행. 재시도 한도를 넘겼으므로 종결한다.
         delivery.markFailed(CATEGORY_RETRY_EXHAUSTED);
         observability.recordCompletion(delivery);
+        // 마지막 시도의 결과를 기록하지 못한 행이라 오류 코드가 없다.
+        observability.recordRetryExhaustion(FcmClient.NO_ERROR_CODE);
         continue;
       }
       InstallationSnapshot installation = installations.get(delivery.getInstallationId());
@@ -111,7 +114,7 @@ class PushDeliveryLedger {
 
   /** token별 전송 결과를 기록한다. 무효 token은 재시도하지 않고 설치를 비활성화한다. */
   @Transactional
-  public void record(List<ClaimedPushDelivery> claims, List<FcmSendResult> results) {
+  public void record(List<ClaimedPushDelivery> claims, List<FcmSendResponse> results) {
     Instant recordedAt = pushDeliveryRepository.currentDatabaseTime();
     for (int i = 0; i < claims.size(); i++) {
       ClaimedPushDelivery claim = claims.get(i);
@@ -124,7 +127,8 @@ class PushDeliveryLedger {
         observability.recordStaleResult();
         continue;
       }
-      switch (results.get(i)) {
+      FcmSendResponse response = results.get(i);
+      switch (response.result()) {
         case SENT -> delivery.markSent();
         case INVALID_TOKEN -> {
           delivery.markFailed(CATEGORY_INVALID_TOKEN);
@@ -134,6 +138,7 @@ class PushDeliveryLedger {
         case TRANSIENT_FAILURE -> {
           if (delivery.isExhausted()) {
             delivery.markFailed(CATEGORY_RETRY_EXHAUSTED);
+            observability.recordRetryExhaustion(response.errorCode());
           } else {
             delivery.scheduleRetry(recordedAt.plus(retryBackoffFor(delivery.getAttemptCount())));
           }

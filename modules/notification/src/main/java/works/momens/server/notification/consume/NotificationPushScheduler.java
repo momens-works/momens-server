@@ -21,8 +21,8 @@ class NotificationPushScheduler {
   private volatile long lastSuccessNanos = System.nanoTime();
 
   /**
-   * 직전 주기가 소비 전에 본 가장 오래된 미소비 event의 나이. outbox는 push와 무관하게 쌓이므로, push가 꺼진 동안 0을 보고하지 않도록 이 빈에 둔다.
-   * 주기가 예외로 끝나면 갱신하지 않으며 그 상태는 heartbeat가 본다.
+   * 이 인스턴스가 직전 주기에 소비하기 전 본 가장 오래된 미소비 event의 나이. outbox는 push와 무관하게 쌓이므로, push가 꺼진 동안 0을 보고하지 않도록
+   * 이 빈에 둔다. {@code materialize()}가 예외로 끝나면 갱신하지 않으며 그 상태는 heartbeat가 본다.
    */
   private volatile double oldestUnconsumedAgeSeconds;
 

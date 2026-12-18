@@ -291,10 +291,10 @@ class SignalPushEndToEndIntegrationTest extends AbstractPostgresIntegrationTest 
     private volatile PushMessage lastMessage;
 
     @Override
-    public List<FcmSendResult> send(List<String> tokens, PushMessage message) {
+    public List<FcmSendResponse> send(List<String> tokens, PushMessage message) {
       sentTokens.addAll(tokens);
       lastMessage = message;
-      return Collections.nCopies(tokens.size(), FcmSendResult.SENT);
+      return Collections.nCopies(tokens.size(), FcmSendResponse.sent());
     }
 
     List<String> sentTokens() {

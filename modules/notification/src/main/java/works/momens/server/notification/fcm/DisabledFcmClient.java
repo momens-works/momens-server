@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 class DisabledFcmClient implements FcmClient {
 
   @Override
-  public List<FcmSendResult> send(List<String> tokens, PushMessage message) {
+  public List<FcmSendResponse> send(List<String> tokens, PushMessage message) {
     throw new IllegalStateException("push가 비활성화된 환경에서 FCM 전송이 호출됐습니다");
   }
 }
