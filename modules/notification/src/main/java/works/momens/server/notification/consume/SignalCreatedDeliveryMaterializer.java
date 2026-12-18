@@ -1,6 +1,7 @@
 package works.momens.server.notification.consume;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -42,20 +43,28 @@ class SignalCreatedDeliveryMaterializer {
   private final SignalReader signalReader;
   private final WorkspaceMembershipReader workspaceMembershipReader;
 
+  /**
+   * watermark 이후 event를 소비하고, 소비 직전 가장 오래된 미소비 event의 나이를 돌려준다.
+   *
+   * <p>나이는 안전 지연을 지난 event만 본다. 밀린 event가 없거나 아직 안전 지연을 지난 event가 없으면 0이다. 현재 시각은 애플리케이션 시계이고
+   * {@code createdAt}은 DB 시계라 시계 편차로 음수가 나올 수 있어 0에서 자른다.
+   */
   @Transactional
-  public void materialize() {
+  public Duration materialize() {
     NotificationConsumerOffset offset = lockOrSeed();
     List<OutboxEventView> events =
         outboxEventReader.readAfter(offset.getLastOutboxId(), SAFETY_LAG, BATCH_SIZE);
     if (events.isEmpty()) {
-      return;
+      return Duration.ZERO;
     }
+    Duration oldestUnconsumedAge = Duration.between(events.getFirst().createdAt(), Instant.now());
     for (OutboxEventView event : events) {
       if (EVENT_SIGNAL_CREATED.equals(event.eventType())) {
         materializeOne(event);
       }
     }
     offset.advanceTo(events.getLast().id());
+    return oldestUnconsumedAge.isNegative() ? Duration.ZERO : oldestUnconsumedAge;
   }
 
   private NotificationConsumerOffset lockOrSeed() {

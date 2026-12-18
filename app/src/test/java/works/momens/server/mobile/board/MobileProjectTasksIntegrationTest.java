@@ -145,6 +145,42 @@ class MobileProjectTasksIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("마감일 미지정 필터와 담당자 필터를 함께 적용하면 두 필터를 모두 충족하는 태스크만 반환한다")
+  void boardReturnsOnlyTasksWithoutDueDateForSelectedAssignee() throws Exception {
+    UserProfile cheolsu =
+        userService.findOrCreate("tasks-it-no-due-date@momens.works", "김철수", null);
+    UserProfile other =
+        userService.findOrCreate("tasks-it-no-due-date-other@momens.works", "Other", null);
+    UUID workspace = insertWorkspace("tasks-no-due-date");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "tasks-no-due-date-project");
+    assign(
+        insertTask(workspace, project, "no-due-date", "todo", "high", "design"),
+        cheolsu.id(),
+        null);
+    assign(
+        insertTask(workspace, project, "with-due-date", "todo", "high", "design"),
+        cheolsu.id(),
+        LocalDate.of(2026, 10, 27));
+    assign(
+        insertTask(workspace, project, "other-assignee", "todo", "high", "design"),
+        other.id(),
+        null);
+    String token = "Bearer " + accessTokens.issueAccessToken(cheolsu.id());
+
+    mockMvc
+        .perform(
+            get("/api/mobile/projects/{projectId}/tasks", project)
+                .header("Authorization", token)
+                .header("API-Version", "1")
+                .param("due_date_unassigned", "true")
+                .param("assignee_ids", cheolsu.id().toString()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.groups[1].count").value(1))
+        .andExpect(jsonPath("$.groups[1].tasks[0].title").value("no-due-date"));
+  }
+
+  @Test
   @DisplayName("due_date_from이 due_date_to보다 늦으면 COMMON_VALIDATION_FAILED와 due_date_from 필드를 응답한다")
   void boardRejectsDueDateFromAfterDueDateTo() throws Exception {
     UserProfile cheolsu = userService.findOrCreate("tasks-it-due-range@momens.works", "김철수", null);

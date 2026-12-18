@@ -71,9 +71,8 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
   Flyway 업그레이드가 이력 테이블 ALTER를 요구하면 DML만으로 충분하다고 가정하지 않습니다.
 - 소유권을 되돌릴 때 이전 runtime의 DML이 유지된다고 가정하지 않습니다. 소유권 변경 **후** 필요한
   테이블 DML·시퀀스 권한을 재부여하고 실제 읽기/쓰기를 검증합니다. `ddl-auto=validate`는 이를 검사하지 않습니다.
-- 새 공유 테이블·시퀀스의 권한은 [영속성 규칙](rules/persistence.md)을 따릅니다. 기존 누락 판단과
-  보완은 MOM-0936, migration Job 분리는 MOM-0917이 소유합니다.
-  문서 이관으로 이 작업들이 해결된 것은 아닙니다.
+- 새 공유 테이블·시퀀스의 권한은 [영속성 규칙](rules/persistence.md)을 따릅니다. migration Job
+  분리는 MOM-0917이 소유합니다.
 - **MOM-0925는 `todo / urgent`인 익명 Data API 접근 차단 작업입니다.** 티켓의 2026-08-25 실측은
   공개 anon 키와 과도한 권한·RLS 미적용으로 서버 인증·워크스페이스 인가를 우회해 데이터를
   읽고 변경할 수 있음을 기록했습니다. 이번 문서 검토에서는 현재 운영 환경의 노출 여부를 재검증하지
@@ -161,8 +160,9 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
 설정을 고친 뒤 terminal 과거 건을 소급 생성하는 동작은 없다.
 
 설정의 정본은 [MinsuAsyncProperties](../modules/minsu/src/main/java/works/momens/server/minsu/draft/config/MinsuAsyncProperties.java), 실행 설정의
-[LlmExecutionProperties](../modules/minsu/src/main/java/works/momens/server/minsu/llm/LlmExecutionProperties.java)와 [application.yml](../app/src/main/resources/application.yml)이다. provider 20초·attempt 30초·lease 60초,
-백오프 10/30/120초·최대 4회·동시성 4, deadline 1시간·margin 5분은 **MOM-0824 실측 전 잠정값**이다.
+[LlmExecutionProperties](../modules/minsu/src/main/java/works/momens/server/minsu/llm/LlmExecutionProperties.java)와 [application.yml](../app/src/main/resources/application.yml), drain 주기는
+[MinsuDrainScheduler](../modules/minsu/src/main/java/works/momens/server/minsu/draft/ledger/MinsuDrainScheduler.java)다. provider 20초·attempt 30초·lease 60초,
+백오프 10/30/120초·최대 4회·동시성 4, deadline 1시간·margin 5분, drain 주기 1초는 **잠정값**이다.
 동기 8초의 실측을 비동기 운영값 확정 근거로 사용하지 않는다.
 
 ```text
@@ -190,7 +190,9 @@ provider 설정이 무효하면 비동기 적재는 하되 claim하지 않는다
 
 prod 활성화 전에는 다음을 확인한다. 이번 문서 정리가 완료를 의미하지 않는다.
 
-- dev 재측정으로 timeout·lease·deadline·동시성 검증: **MOM-0824**.
+- 운영값 확정: **MOM-1282**. [ADR-0015](adr/0015-minsu-async-task-draft-generation.md)는 dev 재측정으로
+  timeout·lease·deadline·동시성을 확정한 뒤 prod에서 켜도록 정했다. 재측정 없이 켜려면 후속 ADR로 이 조건을
+  바꾼다.
 - `task.draft_generated` worker 소비 배포와 E2E projection: **MOM-0823**.
 - `draft_status`를 처리하는 앱 배포.
 - 배포 담당자는 prod 활성화·배포 전에 사용하는 model의 공식 lifecycle과 종료 일정을 다시 확인하고

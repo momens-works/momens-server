@@ -179,10 +179,8 @@ GRANT USAGE, SELECT ON SEQUENCE some_shared_table_id_seq TO postgres;
 
 서버만 쓰는 테이블에는 쓰지 않습니다. 기본 `SELECT`로 충분합니다.
 
-부트스트랩이 만드는 12개 테이블 중 어디에 이 GRANT가 필요한지는 MOM-0936이 판정합니다
-(최소 `outbox_events` — ADR-0009상 worker가 `signal.created`를 발행합니다). `outbox_events`는
-`id BIGSERIAL PRIMARY KEY`이므로 **`outbox_events_id_seq`까지 함께 부여해야** worker의 INSERT가
-성립합니다.
+`outbox_events`는 `id`·`created_at`을 DB 기본값으로만 정하도록 컬럼 단위로 `INSERT`를 부여합니다.
+이 테이블에 컬럼을 추가하면 그 컬럼의 `INSERT` 권한도 함께 부여합니다.
 
 ## 시간 · 식별자
 

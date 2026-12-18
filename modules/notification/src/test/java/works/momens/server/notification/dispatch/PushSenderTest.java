@@ -22,6 +22,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import works.momens.server.notification.fcm.FcmClient;
+import works.momens.server.notification.fcm.FcmClient.FcmSendResponse;
 import works.momens.server.notification.fcm.FcmClient.FcmSendResult;
 import works.momens.server.notification.fcm.PushMessage;
 import works.momens.server.outbox.OutboxEventReader;
@@ -63,7 +64,10 @@ class PushSenderTest {
     when(ledger.renewLease(claims)).thenReturn(claims);
     stubHydration();
     when(fcmClient.send(anyList(), any()))
-        .thenReturn(List.of(FcmSendResult.SENT, FcmSendResult.TRANSIENT_FAILURE));
+        .thenReturn(
+            List.of(
+                FcmSendResponse.sent(),
+                new FcmSendResponse(FcmSendResult.TRANSIENT_FAILURE, "unavailable")));
 
     pushSender.runSendPass();
 
@@ -77,7 +81,12 @@ class PushSenderTest {
         .containsEntry("signal_id", SIGNAL_ID.toString())
         .containsEntry("project_id", PROJECT_ID.toString())
         .containsEntry("workspace_id", WORKSPACE_ID.toString());
-    verify(ledger).record(claims, List.of(FcmSendResult.SENT, FcmSendResult.TRANSIENT_FAILURE));
+    verify(ledger)
+        .record(
+            claims,
+            List.of(
+                FcmSendResponse.sent(),
+                new FcmSendResponse(FcmSendResult.TRANSIENT_FAILURE, "unavailable")));
   }
 
   @Test

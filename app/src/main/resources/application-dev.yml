@@ -21,6 +21,26 @@ momens:
         - owner@momens.works
         - member@momens.works
 
+# 지표와 trace를 prod와 같은 Grafana Cloud 스택으로 보내고 deployment.environment.name으로 구분합니다.
+# 측정할 때만 보내도록 OTLP_EXPORT_ENABLED 하나로 지표와 trace export를 함께 켜고 끕니다.
+management:
+  opentelemetry:
+    otlp:
+      endpoint: ${OTLP_ENDPOINT}
+      headers:
+        Authorization: ${OTLP_AUTHORIZATION}
+    resource-attributes:
+      "[deployment.environment.name]": dev
+  tracing:
+    export:
+      enabled: ${OTLP_EXPORT_ENABLED:false}
+    sampling:
+      probability: 1.0
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTLP_EXPORT_ENABLED:false}
+
 logging:
   level:
     # dev 에서는 문제 발생 시 kubectl logs 로 원인을 자주 추적하므로 애플리케이션 패키지만 DEBUG 로

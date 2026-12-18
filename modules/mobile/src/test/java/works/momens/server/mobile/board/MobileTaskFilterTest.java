@@ -32,6 +32,7 @@ class MobileTaskFilterTest {
             Set.of(TaskRole.DESIGN, TaskRole.PM),
             Set.of(TaskPriority.HIGH, TaskPriority.URGENT),
             null,
+            false,
             null,
             false);
 
@@ -47,6 +48,7 @@ class MobileTaskFilterTest {
             Set.of(TaskRole.DESIGN),
             Set.of(TaskPriority.HIGH),
             new DueDateRange(DUE_DATE, DUE_DATE),
+            false,
             Set.of(ASSIGNEE_ID),
             false);
 
@@ -78,9 +80,30 @@ class MobileTaskFilterTest {
   }
 
   @Test
+  @DisplayName("마감일 미지정 조건만 적용하면 마감일이 지정되지 않은 태스크만 조회한다")
+  void dueDateUnassignedMatchesOnlyTaskWithoutDueDate() {
+    MobileTaskFilter filter = new MobileTaskFilter(Set.of(), Set.of(), null, true, null, false);
+
+    assertThat(filter.matches(task(List.of(), "low", null, null))).isTrue();
+    assertThat(filter.matches(task(List.of(), "low", null, DUE_DATE))).isFalse();
+  }
+
+  @Test
+  @DisplayName("마감일 조회 기간과 미지정 조건을 함께 적용하면 두 조건 중 하나라도 충족하는 태스크를 조회한다")
+  void dueDateRangeAndUnassignedAreCombinedWithOr() {
+    MobileTaskFilter filter =
+        new MobileTaskFilter(
+            Set.of(), Set.of(), new DueDateRange(DUE_DATE, DUE_DATE), true, null, false);
+
+    assertThat(filter.matches(task(List.of(), "low", null, DUE_DATE))).isTrue();
+    assertThat(filter.matches(task(List.of(), "low", null, null))).isTrue();
+    assertThat(filter.matches(task(List.of(), "low", null, DUE_DATE.plusDays(1)))).isFalse();
+  }
+
+  @Test
   @DisplayName("unassigned 필터는 담당자가 없는 task만 포함한다")
   void unassignedMatchesOnlyTaskWithoutAssignee() {
-    MobileTaskFilter filter = new MobileTaskFilter(Set.of(), Set.of(), null, null, true);
+    MobileTaskFilter filter = new MobileTaskFilter(Set.of(), Set.of(), null, false, null, true);
 
     assertThat(filter.matches(task(List.of(), "low", null, null))).isTrue();
     assertThat(filter.matches(task(List.of(), "low", ASSIGNEE_ID, null))).isFalse();
@@ -91,7 +114,8 @@ class MobileTaskFilterTest {
   void selectedAssigneesAreCombinedWithOr() {
     UUID otherAssigneeId = UUID.randomUUID();
     MobileTaskFilter filter =
-        new MobileTaskFilter(Set.of(), Set.of(), null, Set.of(ASSIGNEE_ID, otherAssigneeId), false);
+        new MobileTaskFilter(
+            Set.of(), Set.of(), null, false, Set.of(ASSIGNEE_ID, otherAssigneeId), false);
 
     assertThat(filter.matches(task(List.of(), "low", ASSIGNEE_ID, null))).isTrue();
     assertThat(filter.matches(task(List.of(), "low", otherAssigneeId, null))).isTrue();
@@ -103,7 +127,7 @@ class MobileTaskFilterTest {
   @DisplayName("선택한 담당자와 unassigned는 OR로 결합한다")
   void selectedAssigneesAndUnassignedAreCombinedWithOr() {
     MobileTaskFilter filter =
-        new MobileTaskFilter(Set.of(), Set.of(), null, Set.of(ASSIGNEE_ID), true);
+        new MobileTaskFilter(Set.of(), Set.of(), null, false, Set.of(ASSIGNEE_ID), true);
 
     assertThat(filter.matches(task(List.of(), "low", ASSIGNEE_ID, null))).isTrue();
     assertThat(filter.matches(task(List.of(), "low", null, null))).isTrue();
@@ -111,7 +135,7 @@ class MobileTaskFilterTest {
   }
 
   private static MobileTaskFilter dueDateFilter(LocalDate from, LocalDate to) {
-    return new MobileTaskFilter(Set.of(), Set.of(), new DueDateRange(from, to), null, false);
+    return new MobileTaskFilter(Set.of(), Set.of(), new DueDateRange(from, to), false, null, false);
   }
 
   private static BoardTask task(

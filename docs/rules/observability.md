@@ -15,18 +15,20 @@ WAS 운영 중 요청 흐름을 추적하기 위한 metrics · traces · logs �
 
 ## 수집 백엔드
 
-prod momens-server가 Grafana Cloud(무료 등급)로 지표와 trace를 OTLP로 직접 보냅니다. 클러스터 안에
-수집기를 두지 않습니다. GCP 프로젝트를 옮겨도 대시보드·경보·지표 이력이 Grafana Cloud에 남도록 GCP
-밖에 둡니다.
+prod와 dev momens-server가 같은 Grafana Cloud(무료 등급) 스택으로 지표와 trace를 OTLP로 직접
+보냅니다. 클러스터 안에 수집기를 두지 않습니다. GCP 프로젝트를 옮겨도 대시보드·경보·지표 이력이
+Grafana Cloud에 남도록 GCP 밖에 둡니다.
 
-- **설정**: export는 공통 설정에서 끄고 [prod 프로필](../../app/src/main/resources/application-prod.yml)에서만
-  켭니다. 주소(`OTLP_ENDPOINT`)와 인증 헤더(`OTLP_AUTHORIZATION`)는 환경변수로 받습니다.
+- **설정**: export는 공통 설정에서 끄고 [prod](../../app/src/main/resources/application-prod.yml)와
+  [dev](../../app/src/main/resources/application-dev.yml) 프로필에서만 켭니다. 주소(`OTLP_ENDPOINT`)와
+  인증 헤더(`OTLP_AUTHORIZATION`)는 환경변수로 받습니다. dev는 측정할 때만 `OTLP_EXPORT_ENABLED=true`로
+  켭니다.
   시간 지표는 초로 보냅니다(`base-time-unit: seconds`). 단위를 바꾸면 백엔드의 지표 이름과 값이
   함께 바뀌어 이력이 끊기므로 바꾸지 않습니다.
-- **무료 한도**: 활성 시계열 1만 개, 보존 14일입니다. histogram은 bucket 수만큼 시계열을 늘립니다.
-- **histogram**: `distribution.percentiles-histogram`은 켜지 않습니다. 분포를 볼 Minsu 비동기 지표는
-  비동기 처리가 꺼진 prod에서 관측값이 없어 분포를 확인할 수 없으므로, 켤 지표와 bucket 방식은
-  그 값을 쓰는 MOM-0824에서 정합니다.
+- **무료 한도**: 활성 시계열 1만 개, 보존 14일이고 prod와 dev가 나눠 씁니다. histogram은 bucket
+  수만큼 시계열을 늘립니다.
+- **histogram**: `distribution.percentiles-histogram`은 켜지 않습니다. 분포가 필요해지면 켤 지표와
+  bucket 방식을 그때 정합니다.
 - **집계**: 모든 pod가 같은 값을 내는 전역 상태 gauge(예: `momens.minsu.task.draft.generations`)는
   `max`로, 인스턴스마다 값이 다른 사건 counter는 `sum`으로 묶습니다. 대시보드와 경보를 만들 때
   이 구분을 적용합니다.
@@ -36,14 +38,26 @@ prod momens-server가 Grafana Cloud(무료 등급)로 지표와 trace를 OTLP로
   그 아래의 Spring Security 지표에서 빠지고 `http.server.requests` 지표에만 남습니다
   ([`HealthTracingExclusionConfig`](../../app/src/main/java/works/momens/server/support/observability/HealthTracingExclusionConfig.java)).
   대시보드와 경보는 쿼리에서 이 경로를 뺍니다.
+- **환경 구분**: 모든 지표에 붙는 `deployment_environment_name`(`prod`, `dev`)으로 나눕니다. 대시보드와
+  경보는 이 label로 환경을 골라야 합니다. 고르지 않으면 dev 값이 prod 집계에 섞입니다.
 - **릴리스 구분**: Grafana Cloud가 모든 지표에 label로 붙이는 `service_version`(이미지의 커밋 SHA)으로
   나눕니다. `target_info`와 join하지 않고 `sum by (service_version)`으로 묶습니다.
 - **trace의 URL**: 서버 span의 `http.url`은 쿼리를 뺀 경로만 담지만, 외부 호출 span의 `http.url`은
   쿼리까지 담습니다. 외부 API에 비밀 값을 보낼 때는 쿼리가 아닌 헤더나 본문에 싣습니다.
-- **GCP 프로젝트 이사**: 앱과 Grafana Cloud 쪽에서 다시 할 일은 없습니다. 새 클러스터에 배포할 때
-  `k8s` 저장소의 배포 워크플로가 Secret과 ConfigMap을 다시 만듭니다.
+- **GCP 프로젝트 이사**: 앱과 Grafana Cloud 쪽에서 다시 할 일은 없습니다. prod는 새 클러스터에 배포할 때
+  `k8s` 저장소의 배포 워크플로가 Secret과 ConfigMap을 다시 만듭니다. dev Secret은 워크플로가 만들지
+  않으므로 `OTLP_AUTHORIZATION`을 `k8s` 저장소의 GCP 이사 runbook대로 다시 등록합니다.
+- **대시보드**: 정의는 [`grafana/dashboards/`](../../grafana/dashboards)에 두고
+  [`scripts/grafana-dashboards.sh`](../../scripts/grafana-dashboards.sh)로 Grafana의 `momens-server` 폴더와
+  주고받습니다. 화면에서 고친 대시보드는 `pull`로 받아 PR로 올립니다. 화면에서만 고치면 다음 `push`가
+  그 변경을 덮어씁니다. 대시보드를 바꾼 PR은 머지 뒤 `push`로 반영합니다. `push`는 대시보드 전체를
+  올리므로, 지표 이름을 바꾼 PR이 머지된 뒤에는 그 변경이 prod에 배포될 때까지 어떤 대시보드도
+  `push`하지 않습니다. 먼저 올리면 배포 전까지 패널이 비어 보입니다. 실행에는 `GRAFANA_URL`과 Editor
+  역할 service account의 `GRAFANA_TOKEN`이 필요합니다.
 - **스택 교체**: 앱 코드는 바꾸지 않습니다. 새 스택의 값으로 `OTLP_ENDPOINT`와 `OTLP_AUTHORIZATION`만
-  바꿔 배포합니다. 지표 이력은 옮기지 않습니다.
+  바꿔 배포하고, 새 스택에 `push`로 대시보드를 다시 만듭니다. 지연 패널은 Grafana Cloud가 trace로 만드는
+  `traces_spanmetrics_*` 지표를 native histogram으로 읽으므로, 새 스택에서도 이 지표 생성을 켜고
+  histogram 형식에 native를 포함합니다. 지표 이력은 옮기지 않습니다.
 
 ## 가동 점검
 
@@ -63,7 +77,8 @@ prod momens-server의 다운은 같은 Grafana Cloud 스택의 Synthetic Monitor
 ## 지표 규약
 
 지표는 Micrometer로 계측합니다. 아래는 수집 백엔드가 바뀌어도 그대로 유효한 규칙만 담습니다.
-지표를 추가·개명·삭제하는 PR은 [지표 인벤토리](../design/metrics-inventory.md)를 함께 고칩니다.
+지표를 추가·개명·삭제하는 PR은 [지표 인벤토리](../design/metrics-inventory.md)와 그 지표를 쓰는
+[대시보드](../../grafana/dashboards)를 함께 고칩니다.
 
 ### 이름
 
@@ -72,7 +87,7 @@ momens.<모듈>.<대상>.<측정>
 ```
 
 - 소문자와 점만 씁니다. Micrometer가 백엔드별 표기로 변환하므로 백엔드 표기를 코드에 직접 쓰지
-  않습니다(`http.server.requests` → Prometheus `http_server_requests_duration_seconds`).
+  않습니다(`http.server.requests` → Prometheus `http_server_requests_seconds_count`).
 - `<모듈>`은 모듈 이름입니다. 단일 배포 단위이므로 서비스 구분이 아니라 도메인 구분입니다.
 - `<대상>`은 모듈 내부에서 쓰는 개념 이름을 그대로 씁니다.
 - `<측정>`은 재는 대상입니다. counter·summary는 복수 명사, Observation은 동사를 씁니다.
@@ -209,8 +224,8 @@ Micrometer Tracing 브리지를 함께 제공 — 브리지 단독 의존성으�
 starter가 OTLP exporter도 함께 들이므로, 지표 export를 켜면 endpoint가 없는 환경에서 기본
 endpoint(`localhost:4318`)로 전송을 시도해 연결 오류가 납니다. 따라서 trace context(로그 상관관계)는 유지하되 export는 공통 설정에서 끕니다
 (`management.tracing.export.enabled: false`, `management.otlp.metrics.export.enabled: false`,
-`management.logging.export.otlp.enabled: false`). prod는 지표와 trace export를 켭니다
-([수집 백엔드](#수집-백엔드) 참고).
+`management.logging.export.otlp.enabled: false`). prod는 지표와 trace export를 켜고,
+dev는 측정할 때만 켭니다([수집 백엔드](#수집-백엔드) 참고).
 
 | 목적 | 식별자 |
 | --- | --- |

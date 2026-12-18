@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -138,6 +139,23 @@ class SignalCreatedDeliveryMaterializerIntegrationTest extends AbstractPostgresI
     materializer.materialize();
     verifyNoInteractions(pushDispatcher);
     assertThat(offsetOf()).isEqualTo(EVENT_ID);
+  }
+
+  @Test
+  @DisplayName("소비 직전 가장 오래된 미소비 event의 나이를 돌려주고, 읽을 event가 없으면 0을 돌려준다")
+  void returnsOldestUnconsumedAge() {
+    Instant tenSecondsAgo = Instant.now().minusSeconds(10);
+    when(outboxEventReader.readAfter(eq(0L), any(), anyInt()))
+        .thenReturn(
+            List.of(
+                new OutboxEventView(
+                    EVENT_ID, WORKSPACE_ID, "task", "t-1", "task.created", tenSecondsAgo),
+                new OutboxEventView(
+                    EVENT_ID + 1, WORKSPACE_ID, "task", "t-2", "task.created", Instant.now())));
+
+    assertThat(materializer.materialize())
+        .isBetween(Duration.ofSeconds(10), Duration.ofSeconds(20));
+    assertThat(materializer.materialize()).isZero();
   }
 
   @Test

@@ -15,6 +15,22 @@ interface PushDeliveryRepository extends JpaRepository<PushDelivery, PushDeliver
   Instant currentDatabaseTime();
 
   /**
+   * 미종료(pending) delivery의 건수와 가장 오래된 나이. 집계 쿼리라 행이 항상 하나다. {@code created_at}은 insert의 DB {@code
+   * NOW()}라 나이도 같은 DB 시계로 계산한다.
+   */
+  @Query(
+      value =
+          """
+          SELECT COUNT(*) AS "pending",
+                 GREATEST(COALESCE(EXTRACT(EPOCH FROM NOW() - MIN(created_at)), 0), 0)
+                     ::double precision AS "oldestPendingAgeSeconds"
+          FROM push_deliveries
+          WHERE status = 'pending'
+          """,
+      nativeQuery = true)
+  PendingSnapshotRow snapshotPending();
+
+  /**
    * 동일 event의 기기별 delivery는 복합 PK로 중복을 막는다(멱등 materialization). JPA {@code save()}는 이 시맨틱을 표현할 수 없어
    * native insert로 직접 {@code ON CONFLICT DO NOTHING}을 건다(outbox appender와 같은 방식).
    */
