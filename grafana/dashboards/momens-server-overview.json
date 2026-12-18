@@ -983,6 +983,221 @@
       ],
       "title": "WARN / ERROR 로그 (분당)",
       "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      },
+      "id": 16,
+      "panels": [],
+      "title": "외부 호출",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "description": "서버가 외부 API를 부른 호출입니다(http.client.requests). 대상과 경로의 조합이 처음 생길 때의 첫 호출은 rate에 잡히지 않습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 30
+      },
+      "id": 17,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum by (client_name, method, uri) (rate(http_client_requests_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{method}} {{client_name}}{{uri}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "대상별 호출 수 (분당)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "description": "2xx·3xx가 아닌 응답과 응답을 받지 못한 호출입니다. 연결 실패와 timeout은 exception에 예외 이름이 남습니다. 첫 실패는 rate에 잡히지 않습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 30
+      },
+      "id": 18,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum by (client_name, uri, status, exception) (rate(http_client_requests_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\", outcome!=\"SUCCESS\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{status}} {{client_name}}{{uri}} {{exception}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "대상별 실패 (분당)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "description": "최대는 최근 전송 주기 안의 최댓값입니다.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 30
+      },
+      "id": 19,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum by (client_name, uri) (rate(http_client_requests_seconds_sum{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) / sum by (client_name, uri) (rate(http_client_requests_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval]))",
+          "legendFormat": "평균 {{client_name}}{{uri}}",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "max by (client_name, uri) (http_client_requests_max_seconds{job=\"momens-server\", deployment_environment_name=\"$env\"})",
+          "legendFormat": "최대 {{client_name}}{{uri}}",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "대상별 평균 / 최대 지연",
+      "type": "timeseries"
     }
   ],
   "refresh": "1m",
