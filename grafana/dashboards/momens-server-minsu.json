@@ -683,7 +683,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "",
+      "description": "drain heartbeat는 비동기 생성(`async.drain`)이 켜져 있을 때만 나옵니다. 값이 없으면 drain이 멈춘 것이 아니라 꺼진 것입니다. pod별 값 중 가장 큰 값을 보며, 시도 상한(`execution.attempt-timeout`)에 DB 처리 시간을 더한 값보다 커지면 drain이 멈췄거나 주기가 계속 예외로 끝나는 것입니다.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -747,9 +747,19 @@
           "legendFormat": "만료 lease 최대 나이",
           "range": true,
           "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "max(momens_minsu_task_draft_drain_heartbeat_age_seconds{job=\"momens-server\", deployment_environment_name=\"$env\"})",
+          "legendFormat": "drain heartbeat 나이",
+          "range": true,
+          "refId": "C"
         }
       ],
-      "title": "가장 오래된 미종료 / 만료 lease 나이",
+      "title": "가장 오래된 미종료 / 만료 lease / drain heartbeat 나이",
       "type": "timeseries"
     },
     {
@@ -1319,7 +1329,7 @@
       },
       "gridPos": {
         "h": 7,
-        "w": 12,
+        "w": 6,
         "x": 0,
         "y": 47
       },
@@ -1383,8 +1393,8 @@
       },
       "gridPos": {
         "h": 7,
-        "w": 12,
-        "x": 12,
+        "w": 6,
+        "x": 6,
         "y": 47
       },
       "id": 24,
@@ -1422,6 +1432,134 @@
         }
       ],
       "title": "provider 호출 시간",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "description": "요약 문단 생성(`signal-digest.enabled`)이 켜져 있을 때만 나옵니다. 값이 없으면 scheduler가 멈춘 것이 아니라 기능이 꺼진 것입니다. pod별 값 중 가장 큰 값을 보며, 시도 상한(`execution.attempt-timeout`)에 DB 처리 시간을 더한 값보다 커지면 scheduler가 멈췄거나 주기가 계속 예외로 끝나는 것입니다. LLM 설정 무효, 빈 슬롯 없음, LLM 호출 실패는 예외가 아니므로 이 값에 드러나지 않습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 12,
+        "y": 47
+      },
+      "id": 25,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "max(momens_minsu_signal_digest_heartbeat_age_seconds{job=\"momens-server\", deployment_environment_name=\"$env\"})",
+          "legendFormat": "heartbeat 나이",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "scheduler heartbeat 나이",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "description": "시도 상한을 넘긴 뒤에도 반환하지 않아 실행 슬롯을 차지한 시도 수입니다. 실행기는 기능이 꺼져 있어도 등록되므로 꺼진 동안에는 0입니다. 0이 정상입니다.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 18,
+        "y": 47
+      },
+      "id": 26,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum(momens_minsu_signal_digest_hung_attempts{job=\"momens-server\", deployment_environment_name=\"$env\"})",
+          "legendFormat": "멈춘 시도",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "멈춘 시도",
       "type": "timeseries"
     }
   ],
