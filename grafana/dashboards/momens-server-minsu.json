@@ -683,7 +683,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "drain heartbeat는 비동기 생성(`async.drain`)이 켜져 있을 때만 나옵니다. 값이 없으면 drain이 멈춘 것이 아니라 꺼진 것입니다. pod별 값 중 가장 큰 값을 보며, 주기 사이 대기(1초)와 시도 상한(`execution.attempt-timeout`), DB 처리 시간을 더한 값보다 계속 크면 drain 정지나 주기의 반복 예외를 의심합니다.",
+      "description": "drain heartbeat는 비동기 생성(`async.drain`)이 켜져 있을 때만 나옵니다. drain heartbeat만 값이 없으면 기능이 꺼졌는지 확인하고, 다른 패널에도 값이 없으면 Overview의 「마지막 수신」을 봅니다. pod별 값 중 가장 큰 값을 보며, 주기 사이 대기(1초)와 시도 상한(`execution.attempt-timeout`), DB 처리 시간을 더한 값보다 계속 크면 drain 정지나 주기의 반복 예외를 의심합니다. LLM 설정 무효, 빈 슬롯 없음, LLM 호출 실패는 예외가 아니므로 이 값에 드러나지 않습니다.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -1439,7 +1439,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "요약 문단 생성(`signal-digest.enabled`)이 켜져 있을 때만 나옵니다. 값이 없으면 scheduler가 멈춘 것이 아니라 기능이 꺼진 것입니다. pod별 값 중 가장 큰 값을 보며, 주기 사이 대기(1초)와 시도 상한(`execution.attempt-timeout`), DB 처리 시간을 더한 값보다 계속 크면 scheduler 정지나 주기의 반복 예외를 의심합니다. LLM 설정 무효, 빈 슬롯 없음, LLM 호출 실패는 예외가 아니므로 이 값에 드러나지 않습니다.",
+      "description": "요약 문단 생성(`signal-digest.enabled`)이 켜져 있을 때만 나옵니다. 이 패널에만 값이 없으면 기능이 꺼졌는지 확인하고, 다른 패널에도 값이 없으면 Overview의 「마지막 수신」을 봅니다. pod별 값 중 가장 큰 값을 보며, 주기 사이 대기(1초)와 시도 상한(`execution.attempt-timeout`), DB 처리 시간을 더한 값보다 계속 크면 scheduler 정지나 주기의 반복 예외를 의심합니다. LLM 설정 무효, 빈 슬롯 없음, LLM 호출 실패는 예외가 아니므로 이 값에 드러나지 않습니다.",
       "fieldConfig": {
         "defaults": {
           "custom": {
