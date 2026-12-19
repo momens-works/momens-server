@@ -679,7 +679,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "앱 지표(http.server.requests) 기준입니다. 최대는 최근 전송 주기 안의 최댓값입니다.",
+      "description": "앱 지표(http.server.requests) 기준입니다. 최대는 최근 약 3분 안의 최댓값이며, 그동안 요청이 없으면 0입니다.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -1002,7 +1002,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "서버가 외부 API를 부른 호출입니다(http.client.requests). 대상과 경로의 조합이 처음 생길 때의 첫 호출은 rate에 잡히지 않습니다.",
+      "description": "서버가 외부 API를 부른 호출입니다(http.client.requests). Spring Boot의 `RestClient.Builder`로 만든 클라이언트만 잡히며, LLM·FCM SDK 호출과 모바일 로그인의 Google 공개 키 조회는 빠집니다. 대상과 경로의 조합이 처음 생길 때의 첫 호출은 rate에 잡히지 않습니다.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -1053,7 +1053,7 @@
             "uid": "grafanacloud-prom"
           },
           "expr": "sum by (client_name, method, uri) (rate(http_client_requests_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) * 60",
-          "legendFormat": "{{method}} {{client_name}}{{uri}}",
+          "legendFormat": "{{method}} {{client_name}} {{uri}}",
           "range": true,
           "refId": "A"
         }
@@ -1066,7 +1066,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "2xx·3xx가 아닌 응답과 응답을 받지 못한 호출입니다. 연결 실패와 timeout은 exception에 예외 이름이 남습니다. 첫 실패는 rate에 잡히지 않습니다.",
+      "description": "최근 1시간 동안 2xx가 아닌 응답과 응답을 받지 못한 호출 수입니다. `status`가 숫자이면 응답을 받은 것이고, `CLIENT_ERROR`·`IO_ERROR`이면 연결 실패나 timeout처럼 응답을 받지 못한 것이며 exception에 예외 이름이 남습니다. 새로 생긴 시계열의 첫 실패도 세도록 「ERROR 로그 (1시간)」과 같은 방식으로 셉니다.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -1116,13 +1116,13 @@
             "type": "prometheus",
             "uid": "grafanacloud-prom"
           },
-          "expr": "sum by (client_name, uri, status, exception) (rate(http_client_requests_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\", outcome!=\"SUCCESS\"}[$__rate_interval])) * 60",
-          "legendFormat": "{{status}} {{client_name}}{{uri}} {{exception}}",
+          "expr": "sum by (client_name, uri, status, exception) ((increase(http_client_requests_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\", outcome!=\"SUCCESS\"}[1h]) and last_over_time(http_client_requests_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\", outcome!=\"SUCCESS\"}[1d] offset 1h)) or (max_over_time(http_client_requests_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\", outcome!=\"SUCCESS\"}[1h]) unless last_over_time(http_client_requests_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\", outcome!=\"SUCCESS\"}[1d] offset 1h)))",
+          "legendFormat": "{{client_name}} {{uri}} {{status}} {{exception}}",
           "range": true,
           "refId": "A"
         }
       ],
-      "title": "대상별 실패 (분당)",
+      "title": "대상별 실패 (최근 1시간)",
       "type": "timeseries"
     },
     {
@@ -1130,7 +1130,7 @@
         "type": "prometheus",
         "uid": "grafanacloud-prom"
       },
-      "description": "최대는 최근 전송 주기 안의 최댓값입니다.",
+      "description": "최대는 최근 약 3분 안의 최댓값이며, 그동안 호출이 없으면 0입니다.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -1181,7 +1181,7 @@
             "uid": "grafanacloud-prom"
           },
           "expr": "sum by (client_name, uri) (rate(http_client_requests_seconds_sum{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval])) / sum by (client_name, uri) (rate(http_client_requests_seconds_count{job=\"momens-server\", deployment_environment_name=\"$env\"}[$__rate_interval]))",
-          "legendFormat": "평균 {{client_name}}{{uri}}",
+          "legendFormat": "평균 {{client_name}} {{uri}}",
           "range": true,
           "refId": "A"
         },
@@ -1191,7 +1191,7 @@
             "uid": "grafanacloud-prom"
           },
           "expr": "max by (client_name, uri) (http_client_requests_max_seconds{job=\"momens-server\", deployment_environment_name=\"$env\"})",
-          "legendFormat": "최대 {{client_name}}{{uri}}",
+          "legendFormat": "최대 {{client_name}} {{uri}}",
           "range": true,
           "refId": "B"
         }
