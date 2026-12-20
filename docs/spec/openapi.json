@@ -1318,7 +1318,7 @@
             ]
           },
           "last_sent_at" : {
-            "description" : "마지막 발송 시각입니다. 값이 없으면 응답에서 생략됩니다.",
+            "description" : "현재 초대 링크를 메일로 보낸 시각입니다. 링크를 새로 만든 뒤 메일을 아직 보내지 못했으면 생략됩니다.",
             "format" : "date-time",
             "type" : [
               "string",

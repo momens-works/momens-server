@@ -8,8 +8,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /**
  * 대기 중인 워크스페이스 초대를 생성하거나 기존 초대를 갱신합니다.
  *
- * <p>같은 워크스페이스에 같은 이메일로 대기 중인 초대가 있으면 새 행을 생성하지 않고 기존 행의 역할, 토큰, 만료 시각을 갱신합니다. 부분 UNIQUE 인덱스를 대상으로
- * 하는 단일 INSERT 쿼리가 필요하지만 JPA로 표현할 수 없어 이 작업만 SQL로 처리합니다.
+ * <p>같은 워크스페이스에 같은 이메일로 대기 중인 초대가 있으면 새 행을 생성하지 않고 기존 행의 역할, 토큰, 만료 시각을 갱신하고, 새 토큰은 아직 보내지 않았으므로 발송
+ * 시각을 비웁니다. 부분 UNIQUE 인덱스를 대상으로 하는 단일 INSERT 쿼리가 필요하지만 JPA로 표현할 수 없어 이 작업만 SQL로 처리합니다.
  */
 class PendingInvitationUpserter {
 
@@ -25,6 +25,7 @@ class PendingInvitationUpserter {
           inviter_id = EXCLUDED.inviter_id,
           token_hash = EXCLUDED.token_hash,
           expires_at = EXCLUDED.expires_at,
+          last_sent_at = NULL,
           updated_at = EXCLUDED.updated_at
       RETURNING id
       """;
