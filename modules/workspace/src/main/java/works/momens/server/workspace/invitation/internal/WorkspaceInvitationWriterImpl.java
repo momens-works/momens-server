@@ -165,10 +165,8 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
           Map.of("invitation_id", invitationId.toString()));
     }
     return transactionTemplate.execute(status -> {
-      WorkspaceInvitation invitation = requireInvitation(invitationId);
-      invitation.markSent(clock.instant());
-      repository.flush();
-      return InvitationDetailMapper.toDetail(invitation, clock.instant());
+      repository.markSent(invitationId, InvitationToken.hash(rawToken), clock.instant());
+      return detail(invitationId);
     });
   }
 
