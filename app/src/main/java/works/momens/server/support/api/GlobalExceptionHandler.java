@@ -187,8 +187,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   }
 
   /**
-   * 요청의 {@code Accept} 헤더와 관계없이 오류 응답의 HTTP 상태 코드와 헤더를 유지하고 본문을 JSON으로 반환합니다. 클라이언트가 요청한 응답 형식으로 인해
-   * 실제 오류 정보가 누락되거나 변경되지 않도록 합니다.
+   * {@code Content-Type}을 미리 지정하여 요청의 {@code Accept} 헤더에 따른 응답 형식 선택을 생략합니다. 지정하지 않으면 JSON을 허용하지 않는
+   * 요청에서 본문 작성에 실패하여 상태 코드가 401이나 500으로 변경될 수 있습니다.
    */
   private static ResponseEntity.BodyBuilder jsonResponse(HttpStatusCode status) {
     return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON);
