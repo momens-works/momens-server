@@ -51,4 +51,21 @@ interface WorkspaceInvitationRepository extends JpaRepository<WorkspaceInvitatio
           """,
       nativeQuery = true)
   int revoke(@Param("id") UUID id, @Param("now") Instant now);
+
+  /**
+   * 메일로 보낸 토큰이 아직 현재 토큰일 때만 발송 시각을 기록합니다.
+   *
+   * <p>메일을 보내는 사이 다른 재발송이 토큰을 바꿨다면, 먼저 보낸 메일의 링크는 이미 무효이므로 0행이 갱신되고 발송 시각은 비어 있는 상태로 남습니다.
+   */
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+      value =
+          """
+          UPDATE workspace_invitations
+          SET last_sent_at = :sentAt, updated_at = :sentAt
+          WHERE id = :id AND token_hash = :tokenHash
+          """,
+      nativeQuery = true)
+  int markSent(
+      @Param("id") UUID id, @Param("tokenHash") String tokenHash, @Param("sentAt") Instant sentAt);
 }

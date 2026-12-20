@@ -17,7 +17,7 @@ import works.momens.server.workspace.invitation.InvitationStatus;
  * <p>식별자와 감사 필드는 {@link BaseEntity}에서 관리합니다.
  *
  * <p>초대 생성 경로에서는 이 엔티티를 직접 사용하지 않습니다. 대기 중인 초대가 있으면 기존 행을 덮어쓰는 단일 쿼리가 필요하지만 이를 JPA로 표현하기 어려워 해당 쿼리만
- * 별도로 처리합니다. 재발송, 폐기, 수락은 조회한 엔티티의 상태를 변경하는 방식으로 반영합니다.
+ * 별도로 처리합니다. 재발송, 폐기, 발송 기록도 조건을 포함한 단일 UPDATE 쿼리로 처리하며, 조회한 엔티티의 상태를 변경하는 방식으로 반영하는 것은 수락뿐입니다.
  */
 @Getter
 @Entity
@@ -54,10 +54,6 @@ class WorkspaceInvitation extends BaseEntity {
 
   @Column(name = "last_sent_at")
   private Instant lastSentAt;
-
-  void markSent(Instant sentAt) {
-    this.lastSentAt = sentAt;
-  }
 
   void markAccepted(Instant acceptedAt) {
     this.status = InvitationStatus.ACCEPTED.value();

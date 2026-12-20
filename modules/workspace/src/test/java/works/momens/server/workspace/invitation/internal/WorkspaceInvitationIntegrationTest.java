@@ -3,6 +3,7 @@ package works.momens.server.workspace.invitation.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,7 +51,7 @@ import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
 /**
- * 초대 생성과 수락에서 기존 멤버를 판정하는 시점을 검증합니다.
+ * 초대 생성과 수락에서 기존 멤버를 판정하는 시점과, 메일 발송 결과에 따라 현재 링크의 발송 시각을 기록하거나 비우는지를 검증합니다.
  *
  * <p>워크스페이스 조회와 멤버십 저장은 다른 하위 도메인의 public API이므로 {@code @MockitoBean}으로 교체합니다.
  */
@@ -149,11 +150,11 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
     stubWorkspace(workspaceId);
     stubProfile(inviterId, "admin@momens.works");
     WorkspaceInvitationDetail sent = create(workspaceId, inviterId);
+    assertThat(sent.lastSentAt()).isNotNull();
     failNextEmail();
 
     assertEmailSendFailed(() -> create(workspaceId, inviterId));
 
-    assertThat(sent.lastSentAt()).isNotNull();
     assertThat(storedLastSentAt(sent.id())).isNull();
   }
 
@@ -165,6 +166,7 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
     stubWorkspace(workspaceId);
     stubProfile(inviterId, "admin@momens.works");
     WorkspaceInvitationDetail sent = create(workspaceId, inviterId);
+    assertThat(sent.lastSentAt()).isNotNull();
     ResendInvitationCommand resend = new ResendInvitationCommand(workspaceId, sent.id(), inviterId);
     failNextEmail();
 
@@ -174,6 +176,30 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
     WorkspaceInvitationDetail resent = invitationWriter.resend(resend);
     assertThat(resent.lastSentAt()).isNotNull();
     assertThat(storedLastSentAt(sent.id())).isNotNull();
+  }
+
+  @Test
+  @DisplayName("Resend 메일을 보내는 사이 다른 Resend가 토큰을 바꾸면, 먼저 보낸 메일이 성공해도 발송 시각을 기록하지 않는다")
+  void resendDoesNotMarkSentWhenTokenRotatedDuringSend() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-resend-race");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+    stubWorkspace(workspaceId);
+    stubProfile(inviterId, "admin@momens.works");
+    WorkspaceInvitationDetail sent = create(workspaceId, inviterId);
+    ResendInvitationCommand resend = new ResendInvitationCommand(workspaceId, sent.id(), inviterId);
+    doAnswer(
+            invocation -> {
+              assertEmailSendFailed(() -> invitationWriter.resend(resend));
+              return null;
+            })
+        .doThrow(new EmailSendFailedException("send failed", null))
+        .when(emailSender)
+        .send(any());
+
+    WorkspaceInvitationDetail firstResend = invitationWriter.resend(resend);
+
+    assertThat(firstResend.lastSentAt()).isNull();
+    assertThat(storedLastSentAt(sent.id())).isNull();
   }
 
   private WorkspaceInvitationDetail create(UUID workspaceId, UUID inviterId) {
@@ -201,14 +227,10 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
         .isEqualTo(InvitationErrorCode.INVITATION_EMAIL_SEND_FAILED);
   }
 
-  private Object storedLastSentAt(UUID invitationId) {
+  private Instant storedLastSentAt(UUID invitationId) {
     entityManager.flush();
     entityManager.clear();
-    return entityManager
-        .getEntityManager()
-        .createNativeQuery("SELECT last_sent_at FROM workspace_invitations WHERE id = ?1")
-        .setParameter(1, invitationId)
-        .getSingleResult();
+    return invitationRepository.findById(invitationId).orElseThrow().getLastSentAt();
   }
 
   private void stubWorkspace(UUID workspaceId) {
