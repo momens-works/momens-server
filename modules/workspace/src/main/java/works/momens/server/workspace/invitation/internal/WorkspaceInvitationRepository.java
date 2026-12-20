@@ -31,7 +31,7 @@ interface WorkspaceInvitationRepository extends JpaRepository<WorkspaceInvitatio
           """
           UPDATE workspace_invitations
           SET token_hash = :tokenHash, status = 'pending', revoked_at = NULL,
-              expires_at = :expiresAt, updated_at = :now
+              expires_at = :expiresAt, last_sent_at = NULL, updated_at = :now
           WHERE id = :id AND status <> 'accepted'
           """,
       nativeQuery = true)

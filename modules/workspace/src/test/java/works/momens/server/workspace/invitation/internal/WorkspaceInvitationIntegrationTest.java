@@ -3,6 +3,7 @@ package works.momens.server.workspace.invitation.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,11 +31,14 @@ import works.momens.server.user.UserService;
 import works.momens.server.workspace.WorkspaceSeedSql;
 import works.momens.server.workspace.core.WorkspaceDetail;
 import works.momens.server.workspace.core.WorkspaceReader;
+import works.momens.server.workspace.email.EmailSendFailedException;
 import works.momens.server.workspace.email.InvitationEmail;
 import works.momens.server.workspace.email.InvitationEmailSender;
 import works.momens.server.workspace.invitation.AcceptInvitationCommand;
 import works.momens.server.workspace.invitation.CreateInvitationCommand;
+import works.momens.server.workspace.invitation.InvitationErrorCode;
 import works.momens.server.workspace.invitation.InvitationStatus;
+import works.momens.server.workspace.invitation.ResendInvitationCommand;
 import works.momens.server.workspace.invitation.WorkspaceInvitationAcceptor;
 import works.momens.server.workspace.invitation.WorkspaceInvitationDetail;
 import works.momens.server.workspace.invitation.WorkspaceInvitationWriter;
@@ -137,6 +141,41 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
     }
   }
 
+  @Test
+  @DisplayName("보낸 적 있는 초대를 다시 초대하다 메일이 실패하면 발송 시각을 비운다")
+  void reinviteWithFailedEmailClearsLastSentAt() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-reinvite");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+    stubWorkspace(workspaceId);
+    stubProfile(inviterId, "admin@momens.works");
+    WorkspaceInvitationDetail sent = create(workspaceId, inviterId);
+    failNextEmail();
+
+    assertEmailSendFailed(() -> create(workspaceId, inviterId));
+
+    assertThat(sent.lastSentAt()).isNotNull();
+    assertThat(storedLastSentAt(sent.id())).isNull();
+  }
+
+  @Test
+  @DisplayName("Resend하다 메일이 실패하면 발송 시각을 비우고, 다시 Resend가 성공하면 발송 시각을 기록한다")
+  void resendWithFailedEmailClearsLastSentAtUntilNextSuccess() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-resend");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+    stubWorkspace(workspaceId);
+    stubProfile(inviterId, "admin@momens.works");
+    WorkspaceInvitationDetail sent = create(workspaceId, inviterId);
+    ResendInvitationCommand resend = new ResendInvitationCommand(workspaceId, sent.id(), inviterId);
+    failNextEmail();
+
+    assertEmailSendFailed(() -> invitationWriter.resend(resend));
+    assertThat(storedLastSentAt(sent.id())).isNull();
+
+    WorkspaceInvitationDetail resent = invitationWriter.resend(resend);
+    assertThat(resent.lastSentAt()).isNotNull();
+    assertThat(storedLastSentAt(sent.id())).isNotNull();
+  }
+
   private WorkspaceInvitationDetail create(UUID workspaceId, UUID inviterId) {
     return invitationWriter.create(
         new CreateInvitationCommand(workspaceId, inviterId, EMAIL, AssignableWorkspaceRole.MEMBER));
@@ -146,6 +185,30 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
     ArgumentCaptor<InvitationEmail> email = ArgumentCaptor.forClass(InvitationEmail.class);
     verify(emailSender).send(email.capture());
     return email.getValue().rawToken();
+  }
+
+  private void failNextEmail() {
+    doThrow(new EmailSendFailedException("send failed", null))
+        .doNothing()
+        .when(emailSender)
+        .send(any());
+  }
+
+  private void assertEmailSendFailed(Runnable action) {
+    assertThatThrownBy(action::run)
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(InvitationErrorCode.INVITATION_EMAIL_SEND_FAILED);
+  }
+
+  private Object storedLastSentAt(UUID invitationId) {
+    entityManager.flush();
+    entityManager.clear();
+    return entityManager
+        .getEntityManager()
+        .createNativeQuery("SELECT last_sent_at FROM workspace_invitations WHERE id = ?1")
+        .setParameter(1, invitationId)
+        .getSingleResult();
   }
 
   private void stubWorkspace(UUID workspaceId) {
