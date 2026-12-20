@@ -5223,7 +5223,7 @@
     },
     "/api/auth/web/refresh" : {
       "post" : {
-        "description" : "refresh 쿠키를 회전해 새 access/refresh HttpOnly 쿠키를 설정합니다. 본문은 없습니다. 실패(401)하면 access/refresh 쿠키를 정리합니다.",
+        "description" : "refresh 쿠키를 회전해 새 access/refresh HttpOnly 쿠키를 설정합니다. 본문은 없습니다. 제출된 refresh 쿠키가 무효해 실패(401)하면 access/refresh 쿠키를 정리합니다.",
         "operationId" : "webRefreshSession",
         "parameters" : [
           {

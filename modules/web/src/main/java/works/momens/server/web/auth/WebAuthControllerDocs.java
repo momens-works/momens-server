@@ -54,7 +54,7 @@ interface WebAuthControllerDocs {
       summary = "웹 세션 갱신",
       description =
           "refresh 쿠키를 회전해 새 access/refresh HttpOnly 쿠키를 설정합니다. 본문은 없습니다."
-              + " 실패(401)하면 access/refresh 쿠키를 정리합니다.")
+              + " 제출된 refresh 쿠키가 무효해 실패(401)하면 access/refresh 쿠키를 정리합니다.")
   @ApiResponse(responseCode = "204", description = "갱신 성공(Set-Cookie로 access/refresh 회전)")
   @SecurityRequirements
   @ApiException(

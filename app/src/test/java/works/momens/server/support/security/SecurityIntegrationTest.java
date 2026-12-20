@@ -150,8 +150,47 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("웹 refresh는 refresh 쿠키가 없으면 401 AUTH_REFRESH_TOKEN_INVALID로 응답한다")
   void webRefreshReturnsStandardErrorWhenNoRefreshCookie() throws Exception {
+    // 지울 쿠키가 없고, 늦게 도착하면 다른 탭의 새 로그인 쿠키를 지울 수 있어 삭제 헤더를 싣지 않습니다.
     mockMvc
         .perform(post("/api/auth/web/refresh").header(API_VERSION_HEADER, API_VERSION))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_REFRESH_TOKEN_INVALID"))
+        .andExpect(header().doesNotExist("Set-Cookie"));
+  }
+
+  @Test
+  @DisplayName("이미 회전한 웹 refresh 쿠키를 다시 쓰면 401과 함께 두 쿠키를 지우고 회전된 세션도 폐기한다")
+  void reusingRotatedWebRefreshCookieClearsCookiesAndRevokesRotatedSession() throws Exception {
+    UserProfile user = userService.findOrCreate("auth-it-web-reuse@momens.works", "홍길동", null);
+    String used = accessTokens.issueWebRefreshToken(user.id());
+
+    String rotated =
+        mockMvc
+            .perform(
+                post("/api/auth/web/refresh")
+                    .header(API_VERSION_HEADER, API_VERSION)
+                    .cookie(new Cookie("refresh_token", used)))
+            .andExpect(status().isNoContent())
+            .andReturn()
+            .getResponse()
+            .getCookie("refresh_token")
+            .getValue();
+
+    mockMvc
+        .perform(
+            post("/api/auth/web/refresh")
+                .header(API_VERSION_HEADER, API_VERSION)
+                .cookie(new Cookie("refresh_token", used)))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_REFRESH_TOKEN_INVALID"))
+        .andExpect(cookie().maxAge("access_token", 0))
+        .andExpect(cookie().maxAge("refresh_token", 0));
+
+    mockMvc
+        .perform(
+            post("/api/auth/web/refresh")
+                .header(API_VERSION_HEADER, API_VERSION)
+                .cookie(new Cookie("refresh_token", rotated)))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.error.code").value("AUTH_REFRESH_TOKEN_INVALID"));
   }
