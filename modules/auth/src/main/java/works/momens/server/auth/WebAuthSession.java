@@ -23,7 +23,8 @@ public interface WebAuthSession {
 
   /**
    * refresh 쿠키를 회전해 새 access/refresh 쿠키를 돌려줍니다. 쿠키가 없거나 무효면 {@link
-   * AuthErrorCode#AUTH_REFRESH_TOKEN_INVALID}를 던져 Standard 에러 body로 응답하게 합니다.
+   * AuthErrorCode#AUTH_REFRESH_TOKEN_INVALID}를 실은 {@link WebAuthRefreshFailedException}을 던집니다. 표면은
+   * 예외의 쿠키 삭제 헤더를 응답에 붙이고 Standard 에러 body로 응답합니다.
    */
   WebAuthCookieUpdate refresh(HttpServletRequest request);
 

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
 import works.momens.server.auth.WebAuthCookieUpdate;
 import works.momens.server.auth.WebAuthRedirect;
+import works.momens.server.auth.WebAuthRefreshFailedException;
 import works.momens.server.auth.WebAuthSession;
 import works.momens.server.auth.internal.application.WebAuthService;
 import works.momens.server.auth.internal.config.AuthProperties;
@@ -75,7 +76,12 @@ class WebAuthSessionImpl implements WebAuthSession {
 
   @Override
   public WebAuthCookieUpdate refresh(HttpServletRequest request) {
-    TokenPair tokens = webAuthService.refresh(cookies.readRefreshToken(request).orElse(null));
+    TokenPair tokens;
+    try {
+      tokens = webAuthService.refresh(cookies.readRefreshToken(request).orElse(null));
+    } catch (BusinessException e) {
+      throw new WebAuthRefreshFailedException(e, clearSessionCookies());
+    }
     return new WebAuthCookieUpdate(
         List.of(
             cookies.accessToken(tokens.accessToken()).toString(),
@@ -94,6 +100,10 @@ class WebAuthSessionImpl implements WebAuthSession {
             log.debug("web logout with inactive refresh: code={}", e.getErrorCode().code());
           }
         });
+    return clearSessionCookies();
+  }
+
+  private WebAuthCookieUpdate clearSessionCookies() {
     return new WebAuthCookieUpdate(
         List.of(cookies.clearAccessToken().toString(), cookies.clearRefreshToken().toString()));
   }

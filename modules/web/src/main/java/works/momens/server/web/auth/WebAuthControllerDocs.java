@@ -52,14 +52,18 @@ interface WebAuthControllerDocs {
   @Operation(
       operationId = "webRefreshSession",
       summary = "웹 세션 갱신",
-      description = "refresh 쿠키를 회전해 새 access/refresh HttpOnly 쿠키를 설정합니다. 본문은 없습니다.")
+      description =
+          "refresh 쿠키를 회전해 새 access/refresh HttpOnly 쿠키를 설정합니다. 본문은 없습니다."
+              + " 실패(401)하면 access/refresh 쿠키를 정리합니다.")
   @ApiResponse(responseCode = "204", description = "갱신 성공(Set-Cookie로 access/refresh 회전)")
   @SecurityRequirements
   @ApiException(
       value = AuthErrorCode.class,
       codes = {"AUTH_REFRESH_TOKEN_INVALID"})
   @ApiException(CommonErrorCode.class)
-  ResponseEntity<Void> webRefresh(@Parameter(hidden = true) HttpServletRequest request);
+  ResponseEntity<Void> webRefresh(
+      @Parameter(hidden = true) HttpServletRequest request,
+      @Parameter(hidden = true) HttpServletResponse response);
 
   @Operation(
       operationId = "webLogout",
