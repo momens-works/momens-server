@@ -165,6 +165,15 @@ class WebAuthSessionImplTest {
   }
 
   @Test
+  @DisplayName("refresh 쿠키 없이 실패하면 쿠키 삭제 없이 예외를 그대로 던진다")
+  void refreshFailureWithoutCookieRethrowsWithoutClearingCookies() {
+    BusinessException failure = new BusinessException(AuthErrorCode.AUTH_REFRESH_TOKEN_INVALID);
+    when(webAuthService.refresh(null)).thenThrow(failure);
+
+    assertThatThrownBy(() -> session.refresh(new MockHttpServletRequest())).isSameAs(failure);
+  }
+
+  @Test
   @DisplayName("로그아웃은 refresh를 폐기하고 access·refresh 쿠키를 정리한다")
   void logoutRevokesRefreshAndClearsCookies() {
     WebAuthCookieUpdate result =

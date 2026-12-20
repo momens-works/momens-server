@@ -33,7 +33,7 @@ final class ExceptionCatchingTryBlocks {
           new RegisteredTryBlock(
               "works.momens.server.auth.internal.web.WebAuthSessionImpl.refresh(jakarta.servlet.http.HttpServletRequest)",
               Handling.RETHROWS,
-              "세션 갱신이 실패하면 같은 에러 코드에 쿠키 삭제 헤더를 실은 WebAuthRefreshFailedException으로 다시 던집니다."),
+              "제출된 refresh 쿠키가 무효하면 같은 에러 코드에 쿠키 삭제 헤더를 실은 WebAuthRefreshFailedException으로, 그 밖에는 잡은 예외를 그대로 다시 던집니다."),
           new RegisteredTryBlock(
               "works.momens.server.mcp.tools.internal.McpToolService.call(java.lang.String, tools.jackson.databind.JsonNode, works.momens.server.mcp.transport.McpAuthenticationContext)",
               Handling.RETHROWS,

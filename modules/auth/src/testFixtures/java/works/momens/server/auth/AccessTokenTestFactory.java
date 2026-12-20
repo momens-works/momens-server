@@ -11,6 +11,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Component;
 import works.momens.server.auth.internal.jwt.JwtTokenService;
+import works.momens.server.auth.internal.refresh.ClientType;
 
 /**
  * 보안 통합테스트용 access token 팩토리.
@@ -31,6 +32,11 @@ public class AccessTokenTestFactory {
 
   public String issueAccessToken(UUID userId) {
     return jwtTokenService.issueAccessToken(userId);
+  }
+
+  /** 웹 로그인과 같은 범위(WEB, device 없음)로 발급한 refresh token 원문. */
+  public String issueWebRefreshToken(UUID userId) {
+    return jwtTokenService.issueTokenPair(userId, ClientType.WEB, null).refreshToken();
   }
 
   /** 서명은 올바르나 이미 만료된 access token. */
