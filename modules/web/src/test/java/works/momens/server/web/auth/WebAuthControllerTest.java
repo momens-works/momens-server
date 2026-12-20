@@ -19,14 +19,20 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.config.annotation.ApiVersionConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.WebAuthCookieUpdate;
 import works.momens.server.auth.WebAuthRedirect;
+import works.momens.server.auth.WebAuthRefreshFailedException;
 import works.momens.server.auth.WebAuthSession;
+import works.momens.server.common.api.BusinessException;
 
 /**
  * 웹 인증 HTTP 표면 검증.
@@ -36,7 +42,10 @@ import works.momens.server.auth.WebAuthSession;
  */
 @WebMvcTest(WebAuthController.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import(WebAuthControllerTest.ApiVersionTestConfig.class)
+@Import({
+  WebAuthControllerTest.ApiVersionTestConfig.class,
+  WebAuthControllerTest.BusinessExceptionTestAdvice.class
+})
 class WebAuthControllerTest {
 
   private static final String API_VERSION_HEADER = "API-Version";
@@ -116,6 +125,38 @@ class WebAuthControllerTest {
   }
 
   @Test
+  @DisplayName("세션 갱신이 실패하면 받은 쿠키 삭제 헤더를 붙인 채 예외를 다시 던진다")
+  void webRefreshFailureAppliesClearCookiesAndRethrows() throws Exception {
+    WebAuthRefreshFailedException failure =
+        new WebAuthRefreshFailedException(
+            new BusinessException(AuthErrorCode.AUTH_REFRESH_TOKEN_INVALID),
+            new WebAuthCookieUpdate(
+                List.of(
+                    "access_token=; Path=/; Max-Age=0; HttpOnly",
+                    "refresh_token=; Path=/api/auth; Max-Age=0; HttpOnly")));
+    when(webAuthSession.refresh(any())).thenThrow(failure);
+
+    MvcResult result =
+        mockMvc
+            .perform(
+                post("/api/auth/web/refresh")
+                    .header(API_VERSION_HEADER, API_VERSION)
+                    .cookie(new Cookie("refresh_token", "used-web-refresh")))
+            .andReturn();
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(401);
+    assertThat(result.getResolvedException()).isSameAs(failure);
+    assertThat(result.getResponse().getHeaders("Set-Cookie"))
+        .anyMatch(
+            c -> c.startsWith("access_token=") && c.contains("Path=/;") && c.contains("Max-Age=0"))
+        .anyMatch(c ->
+            c.startsWith("refresh_token=")
+                && c.contains("Path=/api/auth;")
+                && c.contains("Max-Age=0"))
+        .hasSize(2);
+  }
+
+  @Test
   @DisplayName("로그아웃은 두 쿠키 만료 헤더를 붙이고 204로 응답한다")
   void webLogoutAppliesCookiesAndReturns204() throws Exception {
     when(webAuthSession.logout(any()))
@@ -140,6 +181,16 @@ class WebAuthControllerTest {
                 && c.contains("Path=/api/auth;")
                 && c.contains("Max-Age=0"))
         .hasSize(2);
+  }
+
+  /** 전역 핸들러는 app에 있어 이 슬라이스에 없으므로, 다시 던진 예외가 응답이 되는 경로만 흉내 냅니다. */
+  @RestControllerAdvice
+  static class BusinessExceptionTestAdvice {
+
+    @ExceptionHandler(BusinessException.class)
+    ResponseEntity<Void> handle(BusinessException e) {
+      return ResponseEntity.status(e.getErrorCode().status()).build();
+    }
   }
 
   @TestConfiguration

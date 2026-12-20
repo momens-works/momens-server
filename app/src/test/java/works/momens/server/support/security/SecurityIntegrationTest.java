@@ -3,6 +3,7 @@ package works.momens.server.support.security;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -131,7 +132,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("웹 refresh는 refresh 쿠키가 유효하지 않으면 401 AUTH_REFRESH_TOKEN_INVALID로 응답한다")
+  @DisplayName("웹 refresh는 refresh 쿠키가 유효하지 않으면 401 AUTH_REFRESH_TOKEN_INVALID로 응답하고 두 쿠키를 지운다")
   void webRefreshIsPermitAllAndReturnsStandardErrorWhenRefreshCookieInvalid() throws Exception {
     mockMvc
         .perform(
@@ -139,7 +140,11 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
                 .header(API_VERSION_HEADER, API_VERSION)
                 .cookie(new Cookie("refresh_token", "unknown-refresh-token")))
         .andExpect(status().isUnauthorized())
-        .andExpect(jsonPath("$.error.code").value("AUTH_REFRESH_TOKEN_INVALID"));
+        .andExpect(jsonPath("$.error.code").value("AUTH_REFRESH_TOKEN_INVALID"))
+        .andExpect(cookie().maxAge("access_token", 0))
+        .andExpect(cookie().path("access_token", "/"))
+        .andExpect(cookie().maxAge("refresh_token", 0))
+        .andExpect(cookie().path("refresh_token", "/api/auth"));
   }
 
   @Test

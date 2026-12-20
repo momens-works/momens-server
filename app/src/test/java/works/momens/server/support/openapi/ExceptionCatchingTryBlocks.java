@@ -31,6 +31,10 @@ final class ExceptionCatchingTryBlocks {
               Handling.TRANSLATES,
               "Google OAuth 로그인이 실패하면 예외를 잡아 JSON 에러 응답 대신 실패 주소로 리다이렉트합니다."),
           new RegisteredTryBlock(
+              "works.momens.server.auth.internal.web.WebAuthSessionImpl.refresh(jakarta.servlet.http.HttpServletRequest)",
+              Handling.RETHROWS,
+              "세션 갱신이 실패하면 같은 에러 코드에 쿠키 삭제 헤더를 실은 WebAuthRefreshFailedException으로 다시 던집니다."),
+          new RegisteredTryBlock(
               "works.momens.server.mcp.tools.internal.McpToolService.call(java.lang.String, tools.jackson.databind.JsonNode, works.momens.server.mcp.transport.McpAuthenticationContext)",
               Handling.RETHROWS,
               "알려진 쓰기 검증·권한·미존재 오류만 tool error로 바꾸고 나머지 BusinessException은 다시 던집니다."),
