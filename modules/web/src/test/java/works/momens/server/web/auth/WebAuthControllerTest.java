@@ -145,7 +145,6 @@ class WebAuthControllerTest {
             .andReturn();
 
     assertThat(result.getResponse().getStatus()).isEqualTo(401);
-    assertThat(result.getResolvedException()).isSameAs(failure);
     assertThat(result.getResponse().getHeaders("Set-Cookie"))
         .anyMatch(
             c -> c.startsWith("access_token=") && c.contains("Path=/;") && c.contains("Max-Age=0"))

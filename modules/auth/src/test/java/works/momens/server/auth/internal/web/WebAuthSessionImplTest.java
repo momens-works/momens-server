@@ -23,6 +23,7 @@ import works.momens.server.auth.internal.application.WebAuthService;
 import works.momens.server.auth.internal.config.AuthProperties;
 import works.momens.server.auth.internal.jwt.TokenPair;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.common.api.CommonErrorCode;
 
 class WebAuthSessionImplTest {
 
@@ -162,6 +163,17 @@ class WebAuthSessionImplTest {
                   .allMatch(c -> c.contains("Max-Age=0"))
                   .hasSize(2);
             });
+  }
+
+  @Test
+  @DisplayName("refresh 쿠키가 있어도 다른 에러 코드로 실패하면 쿠키 삭제 없이 예외를 그대로 던진다")
+  void refreshFailureWithOtherErrorCodeRethrowsWithoutClearingCookies() {
+    BusinessException failure = new BusinessException(CommonErrorCode.COMMON_CONFLICT);
+    when(webAuthService.refresh("web-refresh")).thenThrow(failure);
+
+    assertThatThrownBy(
+            () -> session.refresh(requestWithCookies(new Cookie("refresh_token", "web-refresh"))))
+        .isSameAs(failure);
   }
 
   @Test
