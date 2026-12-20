@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -327,6 +328,17 @@ class GlobalExceptionHandlerTest {
         .andExpect(jsonPath("$.error.code").value("COMMON_INTERNAL_SERVER_ERROR"))
         .andExpect(jsonPath("$.error.message").value("서버 내부 오류가 발생했습니다."))
         .andExpect(content().string(not(containsString("boom secret"))));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"/test/business,404", "/test/typed,400", "/test/validate,405", "/test/boom,500"})
+  @DisplayName("Accept 헤더에서 JSON을 허용하지 않더라도 오류 응답의 HTTP 상태 코드를 유지하고 본문을 JSON으로 반환한다")
+  void rendersJsonErrorRegardlessOfAcceptHeader(String path, int expectedStatus) throws Exception {
+    mockMvc
+        .perform(get(path).accept(MediaType.TEXT_EVENT_STREAM))
+        .andExpect(status().is(expectedStatus))
+        .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.error.code").exists());
   }
 
   @RestController
