@@ -186,8 +186,8 @@ const 값은 그 필드를 저장하는 컬럼의 CHECK 제약과 연결된 저�
 
 - 요청·응답 본문의 enum 값은 CHECK 제약과 연결된 저장 값과 같아야 합니다. 저장 값을 `name()`이 아닌 접근자로 만드는
   enum은 `@JsonValue`가 없으면 상수 이름이 생성됩니다.
-- `null`을 허용하는 속성에는 enum을 선언하지 않습니다. OpenAPI 3.1에서는 enum에 `null`이 없으면 `null`이 스키마
-  위반이 됩니다.
+- 스키마 타입에 `null`이 포함되는 속성에는 enum을 선언하지 않습니다. OpenAPI 3.1에서는 enum에 `null`이 없으면 `null`이
+  스키마 위반이 됩니다. `@JsonInclude(NON_NULL)`로 생략되는 응답 property는 타입에서 `null`이 빠지므로 해당하지 않습니다.
 - enum을 선언한 속성의 설명에는 값 목록을 쓰지 않습니다. 값마다 의미가 달라 설명이 필요한 경우에만 값을 언급합니다.
 
 `OpenApiEnumSchemaTest`가 스냅샷에서 위 규칙을 검사하며, 저장 값이 아닌 enum과 값마다 의미를 설명하는 속성은 테스트의
