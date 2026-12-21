@@ -30,8 +30,8 @@ import works.momens.server.user.UserService;
  * <p>{@code OpenApiRequestExampleTest}는 문서 쪽 스키마만 검사하므로, 문서는 snake_case인데 실제 응답이 camelCase로 어긋나는
  * 드리프트는 잡지 못한다. 여기서는 대표 엔드포인트({@code /api/me})의 실제 request/response를 서버가 내보낸 스펙과
  * openapi-request-validator로 대조하고, 실제 응답 본문 키가 wire format(snake_case)인지 직접 확인해 남은 절반을 막는다. 응답 키 직접
- * 검사를 함께 두는 이유: OpenAPI 스키마는 기본적으로 additional property를 허용하고 응답 필드가 required가 아니므로, validator만으로는 키
- * 이름 드리프트가 통과할 수 있다.
+ * 검사를 함께 두는 이유: OpenAPI 스키마는 기본적으로 additional property를 허용하므로, required로 선언되지 않은 optional 필드는 키 이름이
+ * 어긋나도 validator를 통과할 수 있다.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -40,6 +40,17 @@ class OpenApiActualResponseContractTest extends AbstractPostgresIntegrationTest 
   @Autowired private MockMvc mockMvc;
   @Autowired private AccessTokenTestFactory accessTokens;
   @Autowired private UserService userService;
+  @Autowired private ObjectMapper runtimeObjectMapper;
+
+  @Test
+  @DisplayName("런타임 Jackson은 @JsonInclude가 없는 null 필드도 키로 내보낸다")
+  void runtimeSerializesNullFieldsWithoutJsonInclude() {
+    // 응답 required 생성(ResponseRequiredModelResolver)이 기본 포함 규칙을 ALWAYS로 가정하므로 그 가정을 고정한다.
+    assertThat(runtimeObjectMapper.writeValueAsString(new NullableValue(null)))
+        .isEqualTo("{\"value\":null}");
+  }
+
+  private record NullableValue(String value) {}
 
   @Test
   @DisplayName("/api/me 조회 응답은 문서화된 계약과 일치하고 키가 snake_case다")
