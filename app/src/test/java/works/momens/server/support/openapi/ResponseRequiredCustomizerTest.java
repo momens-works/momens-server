@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import io.swagger.v3.core.converter.AnnotatedType;
 import io.swagger.v3.core.converter.ModelConverterContextImpl;
 import io.swagger.v3.core.util.Json;
+import io.swagger.v3.core.util.Json31;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
@@ -18,9 +19,13 @@ import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.parameters.RequestBody;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springdoc.core.customizers.JavaNullablePropertyCustomizer;
+import org.springdoc.core.properties.SpringDocConfigProperties;
+import org.springdoc.core.providers.ObjectMapperProvider;
 
 class ResponseRequiredCustomizerTest {
 
@@ -89,18 +94,51 @@ class ResponseRequiredCustomizerTest {
   }
 
   @Test
-  @DisplayName("생략 조건을 판단할 수 없는 @JsonInclude 값이면 실패한다")
+  @DisplayName("생략 조건을 판단할 수 없는 @JsonInclude 값이면 customizer에서 실패한다")
   void rejectsUnsupportedInclusion() {
     assertThatThrownBy(() -> customize(ResponseRequiredFixtures.NonDefaultResponse.class, null))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("NON_DEFAULT");
+        .hasMessageContaining("NonDefaultResponse.ids");
+  }
+
+  @Test
+  @DisplayName("NON_NULL인 nullable 객체 참조는 optional인 참조로 남고 문서가 직렬화된다")
+  void keepsNullableReferenceAsOptionalReference() throws Exception {
+    OpenAPI openApi = customize(ResponseRequiredFixtures.NullableRefResponse.class, null);
+
+    assertNullableReferenceOmitted(openApi, "NullableRefResponse");
+  }
+
+  @Test
+  @DisplayName("NON_NULL인 @Nullable 객체 참조는 oneOf를 접어 optional인 참조로 남는다")
+  void foldsNullableReferenceOneOf() throws Exception {
+    OpenAPI openApi = customize(ResponseRequiredFixtures.JspecifyNullableRefResponse.class, null);
+
+    assertNullableReferenceOmitted(openApi, "JspecifyNullableRefResponse");
+  }
+
+  private static void assertNullableReferenceOmitted(OpenAPI openApi, String schemaName)
+      throws Exception {
+    Schema<?> schema = schema(openApi, schemaName);
+    Schema<?> child = property(schema, "child");
+    assertThat(schema.getRequired()).containsExactly("id");
+    assertThat(child.get$ref()).isEqualTo(Components.COMPONENTS_SCHEMAS_REF + "Child");
+    assertThat(child.getTypes()).isNull();
+    assertThat(child.getOneOf()).isNull();
+    assertThat(Json31.mapper().writeValueAsString(openApi)).contains(schemaName);
   }
 
   private static OpenAPI customize(Class<?> responseType, Class<?> requestType) {
     ResponseRequiredModelResolver resolver =
         new ResponseRequiredModelResolver(
             Json.mapper().copy().setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE));
-    ModelConverterContextImpl context = new ModelConverterContextImpl(resolver);
+    // 앱처럼 @Nullable을 oneOf: [참조, null]로 바꾸는 springdoc converter를 resolver 앞에 둔다.
+    ModelConverterContextImpl context =
+        new ModelConverterContextImpl(
+            List.of(
+                new JavaNullablePropertyCustomizer(
+                    new ObjectMapperProvider(new SpringDocConfigProperties())),
+                resolver));
     Operation operation =
         new Operation()
             .responses(
