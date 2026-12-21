@@ -75,17 +75,19 @@ class McpOAuthSecurityIntegrationTest extends AbstractPostgresIntegrationTest {
       "MCP 엔드포인트에 지원하지 않는 HTTP 메서드로 SSE를 요청하면 HTTP 405와 허용된 메서드를 명시한 Allow 헤더, JSON 오류 응답을 반환한다")
   void rejectsUnsupportedMethodsForSseRequests(String method) throws Exception {
     try (HttpClient client = HttpClient.newHttpClient()) {
-      HttpResponse<Void> response =
+      HttpResponse<String> response =
           client.send(
               HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/mcp"))
                   .timeout(Duration.ofSeconds(20))
                   .header("Accept", "text/event-stream")
                   .method(method, HttpRequest.BodyPublishers.noBody())
                   .build(),
-              HttpResponse.BodyHandlers.discarding());
+              HttpResponse.BodyHandlers.ofString());
       assertThat(response.statusCode()).isEqualTo(405);
       assertThat(response.headers().allValues("Allow")).containsExactly("POST");
       assertThat(response.headers().firstValue("Content-Type")).contains("application/json");
+      assertThat(mapper.readTree(response.body()).path("error").path("code").stringValue())
+          .isEqualTo("COMMON_METHOD_NOT_ALLOWED");
     }
   }
 
