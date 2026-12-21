@@ -25,8 +25,12 @@ class OpenApiEnumSchemaTest {
   /** CHECK 제약과 연결된 저장 값 집합과 다른 enum을 갖는 속성입니다. 키는 스냅샷의 JSON 경로이고 값은 사유입니다. */
   private static final Map<String, String> UNLINKED_ENUM_EXCEPTIONS =
       Map.of(
-          "/components/schemas/TaskDetailResponse/properties/draft_status", DRAFT_STATUS_REASON,
-          "/components/schemas/Task/properties/draft_status", DRAFT_STATUS_REASON);
+          "/components/schemas/TaskDetailResponse/properties/draft_status",
+          DRAFT_STATUS_REASON,
+          "/components/schemas/Task/properties/draft_status",
+          DRAFT_STATUS_REASON,
+          "/components/schemas/WorkspaceSlugAvailabilityResponse/properties/reason",
+          "slug를 사용할 수 없는 사유는 저장하지 않고 조회할 때 판정하는 값이라 CHECK 제약이 없습니다");
 
   /** 설명에 enum 값을 두 개 이상 적는 속성입니다. 키는 스냅샷의 JSON 경로이고 값은 사유입니다. */
   private static final Map<String, String> DESCRIPTION_EXCEPTIONS =
