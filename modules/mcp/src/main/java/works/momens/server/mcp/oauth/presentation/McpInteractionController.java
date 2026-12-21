@@ -1,5 +1,6 @@
 package works.momens.server.mcp.oauth.presentation;
 
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -24,6 +25,7 @@ import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.CurrentUser;
 import works.momens.server.common.api.ErrorResponse;
+import works.momens.server.mcp.grant.McpScope;
 import works.momens.server.mcp.oauth.application.McpInteractionException;
 import works.momens.server.mcp.oauth.application.McpInteractionService;
 
@@ -77,7 +79,7 @@ class McpInteractionController implements McpInteractionControllerDocs {
       UUID interactionId,
       String clientName,
       String redirectHost,
-      List<String> scopes,
+      @ArraySchema(schema = @Schema(implementation = McpScope.class)) List<String> scopes,
       List<WorkspaceOption> workspaces,
       Instant expiresAt) {
     static InteractionView from(McpInteractionService.InteractionView view) {
