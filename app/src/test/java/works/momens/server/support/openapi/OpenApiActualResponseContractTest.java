@@ -10,12 +10,14 @@ import com.atlassian.oai.validator.OpenApiInteractionValidator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -41,6 +43,7 @@ class OpenApiActualResponseContractTest extends AbstractPostgresIntegrationTest 
   @Autowired private AccessTokenTestFactory accessTokens;
   @Autowired private UserService userService;
   @Autowired private ObjectMapper runtimeObjectMapper;
+  @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
   @DisplayName("런타임 Jackson은 @JsonInclude가 없는 null 필드도 키로 내보낸다")
@@ -150,6 +153,95 @@ class OpenApiActualResponseContractTest extends AbstractPostgresIntegrationTest 
         .as("documented bootstrap me must match the actual shape, not the /api/me MeResponse")
         .contains("id", "email", "name", "avatar_url")
         .doesNotContain("user");
+  }
+
+  /**
+   * {@code @JsonInclude(NON_NULL)} 응답 DTO는 nullable 표시가 있는 property만 optional로 문서화되므로, null이 될 수 있는
+   * 필드에 표시를 빠뜨리면 문서는 required인데 실제 응답에서는 키가 빠진다. nullable 컬럼을 모두 비운 데이터로 이런 DTO를 반환하는 대표 엔드포인트를
+   * 호출해, 빠진 키가 문서의 required와 어긋나지 않는지 대조한다. snapshot은
+   * workspace·project·milestone·task·blocker·memory candidate·memory·source ref DTO를 한 응답에 담는다.
+   */
+  @Test
+  @DisplayName("nullable 컬럼이 비어 있는 NON_NULL 응답 DTO는 문서화된 계약과 일치한다")
+  void nonNullResponsesWithNullColumnsMatchDocumentedContract() throws Exception {
+    OpenApiInteractionValidator validator = validatorFromLiveSpec();
+    UserProfile user = userService.findOrCreate("non-null-contract-it@momens.works", "홍길동", null);
+    UUID workspaceId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO workspaces (id, name, slug) VALUES (?, '모멘스', 'non-null-contract-it')",
+        workspaceId);
+    jdbcTemplate.update(
+        "INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, 'owner')",
+        workspaceId,
+        user.id());
+    UUID projectId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO projects (id, workspace_id, name, owner_id) VALUES (?, ?, '프로젝트', ?)",
+        projectId,
+        workspaceId,
+        user.id());
+    UUID milestoneId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO milestones (id, project_id, name) VALUES (?, ?, '마일스톤')",
+        milestoneId,
+        projectId);
+    UUID taskId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO tasks (id, workspace_id, project_id, title, status, priority, origin_type) VALUES (?, ?, ?, '태스크', 'todo', 'medium', 'manual')",
+        taskId,
+        workspaceId,
+        projectId);
+    jdbcTemplate.update(
+        "INSERT INTO task_updates (id, workspace_id, project_id, task_id, body, kind) VALUES (?, ?, ?, ?, '업데이트', 'comment')",
+        UUID.randomUUID(),
+        workspaceId,
+        projectId,
+        taskId);
+    jdbcTemplate.update(
+        "INSERT INTO blockers (id, workspace_id, description, blocked_entity_type, blocked_entity_id, milestone_id) VALUES (?, ?, '차단', 'milestone', ?, ?)",
+        UUID.randomUUID(),
+        workspaceId,
+        milestoneId,
+        milestoneId);
+    jdbcTemplate.update(
+        "INSERT INTO memory_candidates (id, workspace_id, candidate_type, title) VALUES (?, ?, 'DECISION', '후보')",
+        UUID.randomUUID(),
+        workspaceId);
+    UUID memoryId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO confirmed_memories (id, workspace_id, memory_type, title) VALUES (?, ?, 'DECISION', '결정')",
+        memoryId,
+        workspaceId);
+    UUID sourceRefId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO source_refs (id, workspace_id, source_type, source_object_type, source_object_id) VALUES (?, ?, 'NOTION', 'PAGE', 'non-null-contract-page')",
+        sourceRefId,
+        workspaceId);
+    link(workspaceId, taskId, "MEMORY", memoryId);
+    link(workspaceId, taskId, "SOURCE_OBJECT", sourceRefId);
+    String token = accessTokens.issueAccessToken(user.id());
+
+    for (String path :
+        List.of(
+            "/api/workspaces/" + workspaceId + "/snapshot",
+            "/api/tasks/" + taskId,
+            "/api/tasks/" + taskId + "/context",
+            "/api/tasks/" + taskId + "/updates")) {
+      mockMvc
+          .perform(get(path).header("Authorization", "Bearer " + token).header("API-Version", "1"))
+          .andExpect(status().isOk())
+          .andExpect(openApi().isValid(validator));
+    }
+  }
+
+  private void link(UUID workspaceId, UUID taskId, String toEntityType, UUID toEntityId) {
+    jdbcTemplate.update(
+        "INSERT INTO entity_relations (id, workspace_id, from_entity_type, from_entity_id, relation_type, to_entity_type, to_entity_id) VALUES (?, ?, 'TASK', ?, 'LINKED_TO', ?, ?)",
+        UUID.randomUUID(),
+        workspaceId,
+        taskId,
+        toEntityType,
+        toEntityId);
   }
 
   /** 서버가 실제로 내보내는 스펙과 대조해야 하므로, 고정 파일이 아니라 /api/v3/api-docs에서 스펙을 가져온다. */
