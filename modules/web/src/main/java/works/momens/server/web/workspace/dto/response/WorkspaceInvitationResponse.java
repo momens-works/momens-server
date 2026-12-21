@@ -35,7 +35,7 @@ public record WorkspaceInvitationResponse(@Schema(description = "초대 정보")
           Instant revokedAt,
       @JsonInclude(JsonInclude.Include.NON_NULL)
           @Schema(
-              description = "현재 초대 링크를 메일로 보낸 시각입니다. 링크를 새로 만든 뒤 메일을 아직 보내지 못했으면 생략됩니다.",
+              description = "현재 초대 링크의 이메일 발송 성공을 기록한 시각입니다. 발송 성공 기록이 없으면 생략됩니다.",
               nullable = true)
           Instant lastSentAt,
       @Schema(description = "생성 시각(UTC)") Instant createdAt,

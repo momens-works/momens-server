@@ -142,20 +142,46 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
     }
   }
 
+  /**
+   * 메일 발송이 실패해도 토큰 교체와 발송 시각 비우기가 커밋되어 남는지 확인합니다. Writer가 이 저장 구간을 메일 발송과 같은 트랜잭션으로 묶으면 실패와 함께
+   * 롤백되므로, 테스트 메서드는 비트랜잭션(NOT_SUPPORTED)으로 두고 준비한 행은 직접 정리합니다.
+   */
   @Test
-  @DisplayName("보낸 적 있는 초대를 다시 초대하다 메일이 실패하면 발송 시각을 비운다")
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @DisplayName("보낸 적 있는 초대를 다시 초대하다 메일이 실패하면 발송 시각을 비운 상태로 커밋한다")
   void reinviteWithFailedEmailClearsLastSentAt() {
-    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-reinvite");
-    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
-    stubWorkspace(workspaceId);
-    stubProfile(inviterId, "admin@momens.works");
-    WorkspaceInvitationDetail sent = create(workspaceId, inviterId);
-    assertThat(sent.lastSentAt()).isNotNull();
-    failNextEmail();
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    UUID workspaceId =
+        tx.execute(status -> WorkspaceSeedSql.insertWorkspace(entityManager, "invite-reinvite"));
+    UUID inviterId =
+        tx.execute(status -> WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works"));
+    try {
+      stubWorkspace(workspaceId);
+      stubProfile(inviterId, "admin@momens.works");
+      WorkspaceInvitationDetail sent = create(workspaceId, inviterId);
+      assertThat(sent.lastSentAt()).isNotNull();
+      failNextEmail();
 
-    assertEmailSendFailed(() -> create(workspaceId, inviterId));
+      assertEmailSendFailed(() -> create(workspaceId, inviterId));
 
-    assertThat(storedLastSentAt(sent.id())).isNull();
+      Instant stored =
+          tx.execute(
+              status -> invitationRepository.findById(sent.id()).orElseThrow().getLastSentAt());
+      assertThat(stored).isNull();
+    } finally {
+      tx.executeWithoutResult(status -> {
+        entityManager
+            .getEntityManager()
+            .createNativeQuery("DELETE FROM workspaces WHERE id = ?1")
+            .setParameter(1, workspaceId)
+            .executeUpdate();
+        entityManager
+            .getEntityManager()
+            .createNativeQuery("DELETE FROM users WHERE id = ?1")
+            .setParameter(1, inviterId)
+            .executeUpdate();
+      });
+    }
   }
 
   @Test
