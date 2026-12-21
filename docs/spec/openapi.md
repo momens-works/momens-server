@@ -166,12 +166,14 @@ Request/response DTO는 `record`를 기본으로 하고 `@Schema`로 문서화�
 응답 스키마의 `required`는 실제 직렬화 결과에 키가 항상 나오는지를 기준으로 자동 생성합니다. DTO에 `requiredMode`를 지정하지 않습니다.
 
 - `@JsonInclude`가 없는 property는 값이 `null`이어도 키가 나오므로 required입니다. `nullable = true`이면 타입에 `null`이 포함됩니다.
-- `@JsonInclude(NON_NULL)`인 property는 nullable로 표시되어 있으면(`nullable = true` 또는 객체 참조의 `@Nullable`) optional이고 타입에서 `null`이 빠집니다. `nullable` 표시가 없으면 `null`이 되지 않는 것으로 보고 required로 선언하므로, 표시가 빠지면 스펙이 실제 응답과 달라집니다. `OpenApiActualResponseContractTest`는 nullable 컬럼을 비운 데이터로 workspace snapshot과 웹 태스크 조회(상세·context·updates) 응답을 스펙과 대조해 이 누락을 잡습니다. 그 밖의 엔드포인트가 쓰는 DTO는 이 테스트로 검사되지 않습니다.
+- `@JsonInclude(NON_NULL)`인 property는 nullable로 표시되어 있으면(`nullable = true` 또는 객체 참조의 `@Nullable`) optional이고 타입에서 `null`이 빠집니다. `nullable` 표시가 없으면 `null`이 되지 않는 것으로 보고 required로 선언하므로, 표시가 빠지면 스펙이 실제 응답과 달라집니다.
 - `@JsonInclude(NON_EMPTY)`인 컬렉션·맵·문자열 property는 optional입니다.
 - 그 밖의 `@JsonInclude` 값이나 요청과 응답이 함께 쓰는 스키마가 있으면 문서 생성이 실패합니다.
 - 요청 스키마의 `required`는 검증 애너테이션으로 정해지며 이 규칙의 대상이 아닙니다.
 
 구현은 `ResponseRequiredModelResolver`와 `ResponseRequiredCustomizer`를 참고합니다.
+
+`OpenApiActualResponseContractTest`는 nullable 컬럼을 비운 데이터로 일부 조회 응답을 스펙과 대조합니다. 새 `NON_NULL` 응답 DTO를 조회 엔드포인트로 내보내면 이 테스트에 엔드포인트를 추가하고, 대조하지 않는 DTO의 nullable 표시 누락은 리뷰에서 확인합니다.
 
 ### 값 집합이 정해진 필드
 
