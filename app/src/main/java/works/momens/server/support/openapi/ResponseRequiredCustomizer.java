@@ -22,8 +22,8 @@ import works.momens.server.support.openapi.ResponseRequiredModelResolver.Omissio
  * 응답에서 참조하는 스키마의 {@code required}와 nullable 표시를 실제 직렬화 결과에 맞춥니다.
  *
  * <p>직렬화 결과에 항상 나오는 property는 required로 선언합니다. {@code @JsonInclude}로 빠질 수 있는 property는 optional로
- * 두고, 값이 없으면 키가 빠지므로 타입에서 {@code null}을 뺍니다. {@code NON_NULL}이어도 스키마가 nullable이 아니면 값이 null이 될 수 없어
- * 항상 나오므로 required입니다. 요청 스키마의 required는 검증 애너테이션으로 정해지므로 건드리지 않습니다.
+ * 두고, 값이 없으면 키가 빠지므로 타입에서 {@code null}을 뺍니다. {@code NON_NULL}인 property는 스키마에 nullable 표시가 없으면
+ * null이 되지 않는 것으로 보고 required로 선언합니다. 요청 스키마의 required는 검증 애너테이션으로 정해지므로 건드리지 않습니다.
  */
 class ResponseRequiredCustomizer implements OpenApiCustomizer {
 
@@ -86,6 +86,9 @@ class ResponseRequiredCustomizer implements OpenApiCustomizer {
             case NEVER -> false;
             case WHEN_NULL -> isNullable(property);
             case WHEN_NULL_OR_EMPTY -> true;
+            case UNSUPPORTED ->
+                throw new IllegalStateException(
+                    "생략 조건을 판단할 수 없는 @JsonInclude 값입니다: %s.%s".formatted(schemaName, propertyName));
             default -> throw new IllegalStateException("알 수 없는 생략 조건입니다: " + omission);
           };
       if (isOmittable) {
@@ -109,12 +112,32 @@ class ResponseRequiredCustomizer implements OpenApiCustomizer {
     return schema.getTypes() != null && schema.getTypes().contains(NULL_TYPE);
   }
 
-  /** 빠질 수 있는 property는 빠질 때만 값이 없으므로 null 값이 오지 않습니다. 타입 목록의 null만 지울 수 있습니다. */
+  /**
+   * 빠질 수 있는 property는 빠질 때만 값이 없으므로 null 값이 오지 않습니다. null 표현은 타입 목록의 {@code null}이거나, 객체 참조를
+   * {@code @Nullable}로 표시했을 때 생기는 {@code oneOf: [참조, null]}입니다.
+   */
   private static void removeNullType(String schemaName, String propertyName, Schema<?> property) {
     if (hasNullType(property)) {
       property.getTypes().remove(NULL_TYPE);
-      property.setNullable(null);
-    } else if (isNullable(property)) {
+      if (property.getTypes().isEmpty()) {
+        // 객체 참조에 nullable = true를 지정하면 {$ref, type: null}로 생성되어, null을 지우면 빈 타입 목록이 남는다.
+        property.setTypes(null);
+      }
+      return;
+    }
+    List<Schema> branches = property.getOneOf();
+    if (branches != null && branches.stream().anyMatch(ResponseRequiredCustomizer::hasNullType)) {
+      List<Schema> nonNullBranches =
+          branches.stream().filter(branch -> !hasNullType(branch)).toList();
+      if (branches.size() == 2
+          && nonNullBranches.size() == 1
+          && nonNullBranches.getFirst().get$ref() != null) {
+        property.setOneOf(null);
+        property.set$ref(nonNullBranches.getFirst().get$ref());
+        return;
+      }
+    }
+    if (isNullable(property)) {
       throw new IllegalStateException(
           "null 표현을 뺄 수 없는 응답 스키마 property입니다: %s.%s".formatted(schemaName, propertyName));
     }

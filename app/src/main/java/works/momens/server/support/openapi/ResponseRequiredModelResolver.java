@@ -34,7 +34,12 @@ class ResponseRequiredModelResolver extends ModelResolver {
     /** 값이 null일 때만 빠집니다. */
     WHEN_NULL,
     /** 값이 null이거나 비어 있을 때 빠집니다. */
-    WHEN_NULL_OR_EMPTY
+    WHEN_NULL_OR_EMPTY,
+    /**
+     * 빠지는 조건을 판단할 수 없습니다({@code NON_DEFAULT}, {@code CUSTOM}). springdoc은 스키마 생성 중의 예외를 삼키고 그 스키마를
+     * 빼 버리므로, 여기서 던지지 않고 기록만 하며 {@link ResponseRequiredCustomizer}가 실패시킵니다.
+     */
+    UNSUPPORTED
   }
 
   /**
@@ -93,22 +98,18 @@ class ResponseRequiredModelResolver extends ModelResolver {
       if (property.couldSerialize()) {
         JsonInclude.Include inclusion =
             classInclusion.withOverrides(property.findInclusion()).getValueInclusion();
-        omissions.put(property.getName(), omission(inclusion, javaType, property));
+        omissions.put(property.getName(), omission(inclusion, property));
       }
     }
     return Map.copyOf(omissions);
   }
 
-  private static Omission omission(
-      JsonInclude.Include inclusion, JavaType owner, BeanPropertyDefinition property) {
+  private static Omission omission(JsonInclude.Include inclusion, BeanPropertyDefinition property) {
     return switch (inclusion) {
       case ALWAYS, USE_DEFAULTS -> Omission.NEVER;
       case NON_NULL, NON_ABSENT -> Omission.WHEN_NULL;
       case NON_EMPTY -> canBeEmpty(property) ? Omission.WHEN_NULL_OR_EMPTY : Omission.WHEN_NULL;
-      default ->
-          throw new IllegalStateException(
-              "응답 required를 판단할 수 없는 @JsonInclude 값입니다: %s.%s (%s)"
-                  .formatted(owner.getRawClass().getName(), property.getName(), inclusion));
+      default -> Omission.UNSUPPORTED;
     };
   }
 
