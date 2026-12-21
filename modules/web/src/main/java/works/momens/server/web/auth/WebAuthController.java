@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import works.momens.server.auth.WebAuthCookieUpdate;
 import works.momens.server.auth.WebAuthRedirect;
+import works.momens.server.auth.WebAuthRefreshFailedException;
 import works.momens.server.auth.WebAuthSession;
 
 /**
@@ -48,8 +49,18 @@ class WebAuthController implements WebAuthControllerDocs {
 
   @Override
   @PostMapping(path = "/web/refresh", version = "1")
-  public ResponseEntity<Void> webRefresh(@Parameter(hidden = true) HttpServletRequest request) {
-    return noContent(webAuthSession.refresh(request));
+  public ResponseEntity<Void> webRefresh(
+      @Parameter(hidden = true) HttpServletRequest request,
+      @Parameter(hidden = true) HttpServletResponse response) {
+    try {
+      return noContent(webAuthSession.refresh(request));
+    } catch (WebAuthRefreshFailedException e) {
+      // 에러 body는 전역 핸들러가 만들고, 쿠키 삭제 헤더는 여기서 미리 실어 둡니다.
+      e.cookieUpdate()
+          .setCookieHeaders()
+          .forEach(cookie -> response.addHeader(HttpHeaders.SET_COOKIE, cookie));
+      throw e;
+    }
   }
 
   @Override

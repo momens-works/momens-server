@@ -3,6 +3,8 @@ package works.momens.server.workspace.invitation.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,11 +32,14 @@ import works.momens.server.user.UserService;
 import works.momens.server.workspace.WorkspaceSeedSql;
 import works.momens.server.workspace.core.WorkspaceDetail;
 import works.momens.server.workspace.core.WorkspaceReader;
+import works.momens.server.workspace.email.EmailSendFailedException;
 import works.momens.server.workspace.email.InvitationEmail;
 import works.momens.server.workspace.email.InvitationEmailSender;
 import works.momens.server.workspace.invitation.AcceptInvitationCommand;
 import works.momens.server.workspace.invitation.CreateInvitationCommand;
+import works.momens.server.workspace.invitation.InvitationErrorCode;
 import works.momens.server.workspace.invitation.InvitationStatus;
+import works.momens.server.workspace.invitation.ResendInvitationCommand;
 import works.momens.server.workspace.invitation.WorkspaceInvitationAcceptor;
 import works.momens.server.workspace.invitation.WorkspaceInvitationDetail;
 import works.momens.server.workspace.invitation.WorkspaceInvitationWriter;
@@ -46,7 +51,7 @@ import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
 /**
- * 초대 생성과 수락에서 기존 멤버를 판정하는 시점을 검증합니다.
+ * 초대 생성과 수락에서 기존 멤버를 판정하는 시점과, 메일 발송 결과에 따라 현재 링크의 발송 시각을 기록하거나 비우는지를 검증합니다.
  *
  * <p>워크스페이스 조회와 멤버십 저장은 다른 하위 도메인의 public API이므로 {@code @MockitoBean}으로 교체합니다.
  */
@@ -137,6 +142,92 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
     }
   }
 
+  /**
+   * 메일 발송이 실패해도 토큰 교체와 발송 시각 비우기가 커밋되어 남는지 확인합니다. Writer가 이 저장 구간을 메일 발송과 같은 트랜잭션으로 묶으면 실패와 함께
+   * 롤백되므로, 테스트 메서드는 비트랜잭션(NOT_SUPPORTED)으로 두고 준비한 행은 직접 정리합니다.
+   */
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @DisplayName("보낸 적 있는 초대를 다시 초대하다 메일이 실패하면 발송 시각을 비운 상태로 커밋한다")
+  void reinviteWithFailedEmailClearsLastSentAt() {
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    UUID workspaceId =
+        tx.execute(status -> WorkspaceSeedSql.insertWorkspace(entityManager, "invite-reinvite"));
+    UUID inviterId =
+        tx.execute(status -> WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works"));
+    try {
+      stubWorkspace(workspaceId);
+      stubProfile(inviterId, "admin@momens.works");
+      WorkspaceInvitationDetail sent = create(workspaceId, inviterId);
+      assertThat(sent.lastSentAt()).isNotNull();
+      failNextEmail();
+
+      assertEmailSendFailed(() -> create(workspaceId, inviterId));
+
+      Instant stored =
+          tx.execute(
+              status -> invitationRepository.findById(sent.id()).orElseThrow().getLastSentAt());
+      assertThat(stored).isNull();
+    } finally {
+      tx.executeWithoutResult(status -> {
+        entityManager
+            .getEntityManager()
+            .createNativeQuery("DELETE FROM workspaces WHERE id = ?1")
+            .setParameter(1, workspaceId)
+            .executeUpdate();
+        entityManager
+            .getEntityManager()
+            .createNativeQuery("DELETE FROM users WHERE id = ?1")
+            .setParameter(1, inviterId)
+            .executeUpdate();
+      });
+    }
+  }
+
+  @Test
+  @DisplayName("Resend하다 메일이 실패하면 발송 시각을 비우고, 다시 Resend가 성공하면 발송 시각을 기록한다")
+  void resendWithFailedEmailClearsLastSentAtUntilNextSuccess() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-resend");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+    stubWorkspace(workspaceId);
+    stubProfile(inviterId, "admin@momens.works");
+    WorkspaceInvitationDetail sent = create(workspaceId, inviterId);
+    assertThat(sent.lastSentAt()).isNotNull();
+    ResendInvitationCommand resend = new ResendInvitationCommand(workspaceId, sent.id(), inviterId);
+    failNextEmail();
+
+    assertEmailSendFailed(() -> invitationWriter.resend(resend));
+    assertThat(storedLastSentAt(sent.id())).isNull();
+
+    WorkspaceInvitationDetail resent = invitationWriter.resend(resend);
+    assertThat(resent.lastSentAt()).isNotNull();
+    assertThat(storedLastSentAt(sent.id())).isNotNull();
+  }
+
+  @Test
+  @DisplayName("Resend 메일을 보내는 사이 다른 Resend가 토큰을 바꾸면, 먼저 보낸 메일이 성공해도 발송 시각을 기록하지 않는다")
+  void resendDoesNotMarkSentWhenTokenRotatedDuringSend() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-resend-race");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+    stubWorkspace(workspaceId);
+    stubProfile(inviterId, "admin@momens.works");
+    WorkspaceInvitationDetail sent = create(workspaceId, inviterId);
+    ResendInvitationCommand resend = new ResendInvitationCommand(workspaceId, sent.id(), inviterId);
+    doAnswer(
+            invocation -> {
+              assertEmailSendFailed(() -> invitationWriter.resend(resend));
+              return null;
+            })
+        .doThrow(new EmailSendFailedException("send failed", null))
+        .when(emailSender)
+        .send(any());
+
+    WorkspaceInvitationDetail firstResend = invitationWriter.resend(resend);
+
+    assertThat(firstResend.lastSentAt()).isNull();
+    assertThat(storedLastSentAt(sent.id())).isNull();
+  }
+
   private WorkspaceInvitationDetail create(UUID workspaceId, UUID inviterId) {
     return invitationWriter.create(
         new CreateInvitationCommand(workspaceId, inviterId, EMAIL, AssignableWorkspaceRole.MEMBER));
@@ -146,6 +237,26 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
     ArgumentCaptor<InvitationEmail> email = ArgumentCaptor.forClass(InvitationEmail.class);
     verify(emailSender).send(email.capture());
     return email.getValue().rawToken();
+  }
+
+  private void failNextEmail() {
+    doThrow(new EmailSendFailedException("send failed", null))
+        .doNothing()
+        .when(emailSender)
+        .send(any());
+  }
+
+  private void assertEmailSendFailed(Runnable action) {
+    assertThatThrownBy(action::run)
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(InvitationErrorCode.INVITATION_EMAIL_SEND_FAILED);
+  }
+
+  private Instant storedLastSentAt(UUID invitationId) {
+    entityManager.flush();
+    entityManager.clear();
+    return invitationRepository.findById(invitationId).orElseThrow().getLastSentAt();
   }
 
   private void stubWorkspace(UUID workspaceId) {

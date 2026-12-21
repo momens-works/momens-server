@@ -18,10 +18,12 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.WebAuthCookieUpdate;
 import works.momens.server.auth.WebAuthRedirect;
+import works.momens.server.auth.WebAuthRefreshFailedException;
 import works.momens.server.auth.internal.application.WebAuthService;
 import works.momens.server.auth.internal.config.AuthProperties;
 import works.momens.server.auth.internal.jwt.TokenPair;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.common.api.CommonErrorCode;
 
 class WebAuthSessionImplTest {
 
@@ -144,13 +146,43 @@ class WebAuthSessionImplTest {
   }
 
   @Test
-  @DisplayName("무효한 refresh는 예외를 그대로 전파해 Standard 에러로 응답하게 한다")
-  void refreshPropagatesInvalidRefreshError() {
+  @DisplayName("무효한 refresh는 에러 코드를 유지하고 access·refresh 쿠키 삭제를 함께 싣는다")
+  void refreshFailureKeepsErrorCodeAndClearsCookies() {
     when(webAuthService.refresh(any()))
         .thenThrow(new BusinessException(AuthErrorCode.AUTH_REFRESH_TOKEN_INVALID));
 
-    assertThatThrownBy(() -> session.refresh(new MockHttpServletRequest()))
-        .isInstanceOf(BusinessException.class);
+    assertThatThrownBy(
+            () -> session.refresh(requestWithCookies(new Cookie("refresh_token", "used-refresh"))))
+        .isInstanceOfSatisfying(
+            WebAuthRefreshFailedException.class,
+            e -> {
+              assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_REFRESH_TOKEN_INVALID);
+              assertThat(e.cookieUpdate().setCookieHeaders())
+                  .anyMatch(c -> c.startsWith("access_token=") && c.contains("Path=/;"))
+                  .anyMatch(c -> c.startsWith("refresh_token=") && c.contains("Path=/api/auth"))
+                  .allMatch(c -> c.contains("Max-Age=0"))
+                  .hasSize(2);
+            });
+  }
+
+  @Test
+  @DisplayName("refresh 쿠키가 있어도 다른 에러 코드로 실패하면 쿠키 삭제 없이 예외를 그대로 던진다")
+  void refreshFailureWithOtherErrorCodeRethrowsWithoutClearingCookies() {
+    BusinessException failure = new BusinessException(CommonErrorCode.COMMON_CONFLICT);
+    when(webAuthService.refresh("web-refresh")).thenThrow(failure);
+
+    assertThatThrownBy(
+            () -> session.refresh(requestWithCookies(new Cookie("refresh_token", "web-refresh"))))
+        .isSameAs(failure);
+  }
+
+  @Test
+  @DisplayName("refresh 쿠키 없이 실패하면 쿠키 삭제 없이 예외를 그대로 던진다")
+  void refreshFailureWithoutCookieRethrowsWithoutClearingCookies() {
+    BusinessException failure = new BusinessException(AuthErrorCode.AUTH_REFRESH_TOKEN_INVALID);
+    when(webAuthService.refresh(null)).thenThrow(failure);
+
+    assertThatThrownBy(() -> session.refresh(new MockHttpServletRequest())).isSameAs(failure);
   }
 
   @Test

@@ -3,12 +3,15 @@ package works.momens.server.auth.internal.web;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
+import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.WebAuthCookieUpdate;
 import works.momens.server.auth.WebAuthRedirect;
+import works.momens.server.auth.WebAuthRefreshFailedException;
 import works.momens.server.auth.WebAuthSession;
 import works.momens.server.auth.internal.application.WebAuthService;
 import works.momens.server.auth.internal.config.AuthProperties;
@@ -75,7 +78,18 @@ class WebAuthSessionImpl implements WebAuthSession {
 
   @Override
   public WebAuthCookieUpdate refresh(HttpServletRequest request) {
-    TokenPair tokens = webAuthService.refresh(cookies.readRefreshToken(request).orElse(null));
+    Optional<String> refreshToken = cookies.readRefreshToken(request);
+    TokenPair tokens;
+    try {
+      tokens = webAuthService.refresh(refreshToken.orElse(null));
+    } catch (BusinessException e) {
+      // 쿠키 없이 온 실패는 지울 것이 없고, 늦게 도착하면 다른 탭에서 새로 로그인한 쿠키를 지울 수 있어 그대로 던집니다.
+      if (refreshToken.isPresent()
+          && e.getErrorCode() == AuthErrorCode.AUTH_REFRESH_TOKEN_INVALID) {
+        throw new WebAuthRefreshFailedException(e, clearSessionCookies());
+      }
+      throw e;
+    }
     return new WebAuthCookieUpdate(
         List.of(
             cookies.accessToken(tokens.accessToken()).toString(),
@@ -94,6 +108,10 @@ class WebAuthSessionImpl implements WebAuthSession {
             log.debug("web logout with inactive refresh: code={}", e.getErrorCode().code());
           }
         });
+    return clearSessionCookies();
+  }
+
+  private WebAuthCookieUpdate clearSessionCookies() {
     return new WebAuthCookieUpdate(
         List.of(cookies.clearAccessToken().toString(), cookies.clearRefreshToken().toString()));
   }

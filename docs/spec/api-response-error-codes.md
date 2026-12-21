@@ -147,7 +147,7 @@ JSON 에러 본문을 쓰지 않습니다. 실패 시 `?error=`에 실패 사유
 
 ## 웹 쿠키 세션 갱신·로그아웃 계약
 
-웹은 access 만료 시 refresh 쿠키로 회전 재발급하고 로그아웃 시 세션 쿠키를 정리합니다. 두 경로 모두
+웹은 access 만료 시 refresh 쿠키로 회전 재발급하고, 로그아웃하거나 제출한 refresh 쿠키가 무효할 때 세션 쿠키를 정리합니다. 두 경로 모두
 `/api/auth` 하위라 refresh 쿠키(`Path=/api/auth`)가 전송되며, same-domain 배포라 CSRF는 SameSite로
 충족합니다(별도 토큰 없음). 토큰이 HttpOnly 쿠키에 있어 본문은 없습니다.
 

@@ -8,9 +8,11 @@ import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -45,7 +47,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   public ResponseEntity<ErrorResponse> handleBusiness(BusinessException e) {
     ErrorCode errorCode = e.getErrorCode();
     log.warn("business error code={} status={}", errorCode.code(), errorCode.status());
-    return ResponseEntity.status(errorCode.status())
+    return jsonResponse(HttpStatusCode.valueOf(errorCode.status()))
         .body(ErrorResponse.of(errorCode.code(), e.getMessage(), e.getDetails()));
   }
 
@@ -59,7 +61,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   public ResponseEntity<ErrorResponse> handleUnexpected(Exception e) {
     ErrorCode errorCode = CommonErrorCode.COMMON_INTERNAL_SERVER_ERROR;
     log.error("unexpected error", e);
-    return ResponseEntity.status(errorCode.status())
+    return jsonResponse(HttpStatusCode.valueOf(errorCode.status()))
         .body(ErrorResponse.of(errorCode.code(), errorCode.defaultMessage(), null));
   }
 
@@ -128,6 +130,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     return validationFailed(List.of(field), headers, status);
   }
 
+  /**
+   * 지원하지 않는 HTTP 메서드에 대한 요청은 DEBUG 레벨로 기록합니다. MCP 클라이언트의 정상적인 연결 과정에서도 발생할 수 있는 요청이므로 운영상 경고로 분류하지
+   * 않습니다.
+   */
+  @Override
+  protected ResponseEntity<Object> handleHttpRequestMethodNotSupported(
+      HttpRequestMethodNotSupportedException ex,
+      HttpHeaders headers,
+      HttpStatusCode status,
+      WebRequest request) {
+    return handleExceptionInternal(ex, null, headers, status, request);
+  }
+
   private static ResponseEntity<Object> validationFailed(
       List<FieldValidationDetails.FieldViolation> fields,
       HttpHeaders headers,
@@ -137,7 +152,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     Object body =
         ErrorResponse.of(
             errorCode.code(), errorCode.defaultMessage(), new FieldValidationDetails(fields));
-    return ResponseEntity.status(status).headers(headers).body(body);
+    return jsonResponse(status).headers(headers).body(body);
   }
 
   private static String jsonFieldName(JacksonException ex) {
@@ -168,7 +183,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
     ErrorCode errorCode = toErrorCode(statusCode);
     Object responseBody = ErrorResponse.of(errorCode.code(), errorCode.defaultMessage(), null);
-    return ResponseEntity.status(statusCode).headers(headers).body(responseBody);
+    return jsonResponse(statusCode).headers(headers).body(responseBody);
+  }
+
+  /**
+   * {@code Content-Type}을 미리 지정하여 요청의 {@code Accept} 헤더에 따른 응답 형식 선택을 생략합니다. 지정하지 않으면 JSON을 허용하지 않는
+   * 요청에서 본문 작성에 실패하여 상태 코드가 401이나 500으로 변경될 수 있습니다.
+   */
+  private static ResponseEntity.BodyBuilder jsonResponse(HttpStatusCode status) {
+    return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON);
   }
 
   private static ErrorCode toErrorCode(HttpStatusCode statusCode) {

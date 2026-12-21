@@ -23,6 +23,10 @@
             "description" : "초대를 수락해 참여한 워크스페이스"
           }
         },
+        "required" : [
+          "member",
+          "workspace"
+        ],
         "type" : "object"
       },
       "AccessibleProjectResponse" : {
@@ -50,6 +54,11 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "id",
+          "name",
+          "role"
+        ],
         "type" : "object"
       },
       "AddWorkspaceMemberRequest" : {
@@ -83,6 +92,9 @@
             "type" : "boolean"
           }
         },
+        "required" : [
+          "update_required"
+        ],
         "type" : "object"
       },
       "AssigneeResponse" : {
@@ -105,6 +117,11 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "avatar_url",
+          "id",
+          "name"
+        ],
         "type" : "object"
       },
       "AuthMessageResponse" : {
@@ -116,6 +133,9 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "message"
+        ],
         "type" : "object"
       },
       "BlockerResponse" : {
@@ -164,6 +184,16 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "blocked_entity_id",
+          "blocked_entity_type",
+          "created_at",
+          "description",
+          "id",
+          "status",
+          "updated_at",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "BootstrapMe" : {
@@ -193,6 +223,12 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "avatar_url",
+          "email",
+          "id",
+          "name"
+        ],
         "type" : "object"
       },
       "BootstrapResponse" : {
@@ -227,6 +263,13 @@
             "type" : "array"
           }
         },
+        "required" : [
+          "default_project_id",
+          "has_workspace",
+          "me",
+          "onboarding_completed",
+          "projects"
+        ],
         "type" : "object"
       },
       "BriefResponse" : {
@@ -249,6 +292,11 @@
             "description" : "시그널 요약"
           }
         },
+        "required" : [
+          "priorities",
+          "project",
+          "signal_summary"
+        ],
         "type" : "object"
       },
       "BriefSignalSummaryPageResponse" : {
@@ -269,6 +317,10 @@
             ]
           }
         },
+        "required" : [
+          "items",
+          "next_cursor"
+        ],
         "type" : "object"
       },
       "ChecklistItemRequest" : {
@@ -315,6 +367,11 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "completed",
+          "id",
+          "title"
+        ],
         "type" : "object"
       },
       "ChecklistResponse" : {
@@ -338,6 +395,11 @@
             "type" : "integer"
           }
         },
+        "required" : [
+          "completed_count",
+          "items",
+          "total_count"
+        ],
         "type" : "object"
       },
       "ChecklistToggleChecklist" : {
@@ -358,6 +420,11 @@
             "type" : "integer"
           }
         },
+        "required" : [
+          "completed_count",
+          "item",
+          "total_count"
+        ],
         "type" : "object"
       },
       "ChecklistToggleResponse" : {
@@ -374,6 +441,10 @@
             "type" : "integer"
           }
         },
+        "required" : [
+          "checklist",
+          "version"
+        ],
         "type" : "object"
       },
       "ConfigureFigmaRequest" : {
@@ -493,6 +564,15 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "created_at",
+          "id",
+          "memory_type",
+          "status",
+          "title",
+          "updated_at",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "ConvertToTaskResponse" : {
@@ -505,6 +585,10 @@
             "$ref" : "#/components/schemas/Task"
           }
         },
+        "required" : [
+          "signal",
+          "task"
+        ],
         "type" : "object"
       },
       "ConvertToTaskSignal" : {
@@ -520,6 +604,10 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "action",
+          "id"
+        ],
         "type" : "object"
       },
       "CreateBlockerRequest" : {
@@ -685,6 +773,9 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "id"
+        ],
         "type" : "object"
       },
       "CreateMilestoneRequest" : {
@@ -908,6 +999,10 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "id",
+          "message"
+        ],
         "type" : "object"
       },
       "CreateTaskUpdateRequest" : {
@@ -1083,6 +1178,10 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "access_token",
+          "token_type"
+        ],
         "type" : "object"
       },
       "DismissResponse" : {
@@ -1092,6 +1191,9 @@
             "$ref" : "#/components/schemas/DismissSignal"
           }
         },
+        "required" : [
+          "signal"
+        ],
         "type" : "object"
       },
       "DismissSignal" : {
@@ -1107,6 +1209,10 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "action",
+          "id"
+        ],
         "type" : "object"
       },
       "EditAndConfirmMemoryCandidateRequest" : {
@@ -1196,6 +1302,13 @@
             ]
           }
         },
+        "required" : [
+          "details",
+          "occurred_at",
+          "source",
+          "source_ref_id",
+          "source_url"
+        ],
         "type" : "object"
       },
       "FilterResponse" : {
@@ -1217,6 +1330,11 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "count",
+          "key",
+          "label"
+        ],
         "type" : "object"
       },
       "GoogleTokenRequest" : {
@@ -1277,6 +1395,12 @@
             "type" : "array"
           }
         },
+        "required" : [
+          "count",
+          "group_key",
+          "label",
+          "tasks"
+        ],
         "type" : "object"
       },
       "Invitation" : {
@@ -1285,10 +1409,7 @@
           "accepted_at" : {
             "description" : "수락 시각입니다. 값이 없으면 응답에서 생략됩니다.",
             "format" : "date-time",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "created_at" : {
             "description" : "생성 시각(UTC)",
@@ -1312,26 +1433,17 @@
           "inviter_id" : {
             "description" : "초대한 사용자 식별자입니다. 값이 없으면 응답에서 생략됩니다.",
             "format" : "uuid",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "last_sent_at" : {
-            "description" : "마지막 발송 시각입니다. 값이 없으면 응답에서 생략됩니다.",
+            "description" : "현재 초대 링크의 이메일 발송 성공을 기록한 시각입니다. 발송 성공 기록이 없으면 생략됩니다.",
             "format" : "date-time",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "revoked_at" : {
             "description" : "폐기 시각입니다. 값이 없으면 응답에서 생략됩니다.",
             "format" : "date-time",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "role" : {
             "description" : "초대 수락 시 부여할 권한입니다.",
@@ -1362,6 +1474,16 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "created_at",
+          "email",
+          "expires_at",
+          "id",
+          "role",
+          "status",
+          "updated_at",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "ItemResponse" : {
@@ -1381,6 +1503,11 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "completed",
+          "id",
+          "title"
+        ],
         "type" : "object"
       },
       "LogoutRequest" : {
@@ -1441,6 +1568,14 @@
             ]
           }
         },
+        "required" : [
+          "id",
+          "occurred_at",
+          "source",
+          "source_url",
+          "summary",
+          "title"
+        ],
         "type" : "object"
       },
       "McpApproveInteractionRequest" : {
@@ -1463,6 +1598,9 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "error"
+        ],
         "type" : "object"
       },
       "McpGrantResponse" : {
@@ -1490,10 +1628,7 @@
           "last_used_at" : {
             "description" : "마지막 토큰 검증 성공 시각. 사용 전에는 생략합니다.",
             "format" : "date-time",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "scopes" : {
             "description" : "승인한 scope 목록",
@@ -1521,6 +1656,15 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "client_id",
+          "client_name",
+          "created_at",
+          "id",
+          "scopes",
+          "user_id",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "McpGrantsResponse" : {
@@ -1533,6 +1677,9 @@
             "type" : "array"
           }
         },
+        "required" : [
+          "grants"
+        ],
         "type" : "object"
       },
       "McpInteractionRedirectResponse" : {
@@ -1541,6 +1688,9 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "redirect_to"
+        ],
         "type" : "object"
       },
       "McpInteractionResponse" : {
@@ -1549,6 +1699,9 @@
             "$ref" : "#/components/schemas/McpInteractionView"
           }
         },
+        "required" : [
+          "interaction"
+        ],
         "type" : "object"
       },
       "McpInteractionView" : {
@@ -1580,6 +1733,14 @@
             "type" : "array"
           }
         },
+        "required" : [
+          "client_name",
+          "expires_at",
+          "interaction_id",
+          "redirect_host",
+          "scopes",
+          "workspaces"
+        ],
         "type" : "object"
       },
       "McpInteractionWorkspace" : {
@@ -1595,6 +1756,11 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "id",
+          "name",
+          "slug"
+        ],
         "type" : "object"
       },
       "MeResponse" : {
@@ -1605,6 +1771,9 @@
             "description" : "사용자 프로필"
           }
         },
+        "required" : [
+          "user"
+        ],
         "type" : "object"
       },
       "MemberResponse" : {
@@ -1629,6 +1798,11 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "avatar_url",
+          "id",
+          "name"
+        ],
         "type" : "object"
       },
       "MemoryResponse" : {
@@ -1636,10 +1810,7 @@
         "properties" : {
           "body" : {
             "description" : "본문",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "created_at" : {
             "format" : "date-time",
@@ -1652,10 +1823,7 @@
           },
           "label" : {
             "description" : "memory 레이블",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "memory_type" : {
             "description" : "memory 유형",
@@ -1674,10 +1842,7 @@
           },
           "summary" : {
             "description" : "요약",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "title" : {
             "description" : "제목",
@@ -1694,6 +1859,15 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "created_at",
+          "id",
+          "memory_type",
+          "status",
+          "title",
+          "updated_at",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "MergeMemoryCandidateRequest" : {
@@ -1737,6 +1911,12 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "avatar_url",
+          "email",
+          "id",
+          "name"
+        ],
         "type" : "object"
       },
       "OpenQuestionResponse" : {
@@ -1753,6 +1933,10 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "body",
+          "id"
+        ],
         "type" : "object"
       },
       "PriorityResponse" : {
@@ -1774,6 +1958,11 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "rank",
+          "task_id",
+          "title"
+        ],
         "type" : "object"
       },
       "ProjectMembersResponse" : {
@@ -1787,6 +1976,9 @@
             "type" : "array"
           }
         },
+        "required" : [
+          "members"
+        ],
         "type" : "object"
       },
       "ProjectResponse" : {
@@ -1824,6 +2016,13 @@
             ]
           }
         },
+        "required" : [
+          "id",
+          "name",
+          "progress",
+          "summary",
+          "target_date"
+        ],
         "type" : "object"
       },
       "RefreshTokenRequest" : {
@@ -1930,6 +2129,14 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "evidence",
+          "id",
+          "impact",
+          "minsu_suggestion",
+          "title",
+          "type"
+        ],
         "type" : "object"
       },
       "SignalEvidenceDetails" : {
@@ -1957,6 +2164,11 @@
             ]
           }
         },
+        "required" : [
+          "change",
+          "impact",
+          "target"
+        ],
         "type" : "object"
       },
       "SignalItem" : {
@@ -1997,6 +2209,13 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "id",
+          "impact",
+          "minsu_suggestion",
+          "title",
+          "type"
+        ],
         "type" : "object"
       },
       "SignalItemResponse" : {
@@ -2023,6 +2242,11 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "id",
+          "title",
+          "type"
+        ],
         "type" : "object"
       },
       "SignalListResponse" : {
@@ -2051,6 +2275,12 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "description",
+          "next_cursor",
+          "signals",
+          "title"
+        ],
         "type" : "object"
       },
       "SignalSummaryResponse" : {
@@ -2086,6 +2316,12 @@
             ]
           }
         },
+        "required" : [
+          "filters",
+          "items",
+          "next_cursor",
+          "summary"
+        ],
         "type" : "object"
       },
       "SnapshotBlockerResponse" : {
@@ -2132,6 +2368,16 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "blocked_entity_id",
+          "blocked_entity_type",
+          "created_at",
+          "description",
+          "id",
+          "status",
+          "updated_at",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "SnapshotMemoryCandidateResponse" : {
@@ -2222,6 +2468,16 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "candidate_type",
+          "created_at",
+          "id",
+          "proposed_by",
+          "status",
+          "title",
+          "updated_at",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "SnapshotMemoryResponse" : {
@@ -2316,6 +2572,15 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "created_at",
+          "id",
+          "memory_type",
+          "status",
+          "title",
+          "updated_at",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "SnapshotMilestoneResponse" : {
@@ -2388,6 +2653,17 @@
             "type" : "integer"
           }
         },
+        "required" : [
+          "created_at",
+          "health_status",
+          "id",
+          "name",
+          "progress",
+          "project_id",
+          "status",
+          "updated_at",
+          "version"
+        ],
         "type" : "object"
       },
       "SnapshotProjectResponse" : {
@@ -2469,6 +2745,19 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "created_at",
+          "health_status",
+          "id",
+          "name",
+          "owner_id",
+          "owner_user_ids",
+          "status",
+          "unresolved_count",
+          "updated_at",
+          "voc_signal_count",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "SnapshotSourceRefResponse" : {
@@ -2532,6 +2821,16 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "created_at",
+          "id",
+          "source_object_id",
+          "source_object_type",
+          "source_type",
+          "updated_at",
+          "visibility",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "SnapshotTaskContextResponse" : {
@@ -2553,6 +2852,11 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "memories",
+          "source_refs",
+          "task_id"
+        ],
         "type" : "object"
       },
       "SnapshotTaskResponse" : {
@@ -2630,6 +2934,17 @@
             "type" : "integer"
           }
         },
+        "required" : [
+          "created_at",
+          "id",
+          "priority",
+          "project_id",
+          "roles",
+          "status",
+          "title",
+          "updated_at",
+          "version"
+        ],
         "type" : "object"
       },
       "SourceConnectionResponse" : {
@@ -2702,6 +3017,16 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "candidates_extracted_count",
+          "captures_read_count",
+          "created_at",
+          "id",
+          "source_type",
+          "status",
+          "updated_at",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "SourceConnectionsResponse" : {
@@ -2713,6 +3038,9 @@
             "type" : "array"
           }
         },
+        "required" : [
+          "source_connections"
+        ],
         "type" : "object"
       },
       "SourceInstallResponse" : {
@@ -2721,6 +3049,9 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "authorize_url"
+        ],
         "type" : "object"
       },
       "SourceOAuthCallbackResponse" : {
@@ -2781,6 +3112,16 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "candidates_extracted_count",
+          "captures_read_count",
+          "created_at",
+          "id",
+          "source_type",
+          "status",
+          "updated_at",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "SourceRefResponse" : {
@@ -2806,10 +3147,7 @@
           },
           "snippet" : {
             "description" : "발췌",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "source_created_at" : {
             "format" : "date-time",
@@ -2830,17 +3168,11 @@
           },
           "source_url" : {
             "description" : "원본 URL",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "title" : {
             "description" : "제목",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "updated_at" : {
             "format" : "date-time",
@@ -2863,6 +3195,16 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "created_at",
+          "id",
+          "source_object_id",
+          "source_object_type",
+          "source_type",
+          "updated_at",
+          "visibility",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "Task" : {
@@ -2899,6 +3241,12 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "draft_status",
+          "id",
+          "status",
+          "title"
+        ],
         "type" : "object"
       },
       "TaskBoardResponse" : {
@@ -2921,6 +3269,11 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "description",
+          "groups",
+          "title"
+        ],
         "type" : "object"
       },
       "TaskCardAssignee" : {
@@ -2936,6 +3289,10 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "id",
+          "name"
+        ],
         "type" : "object"
       },
       "TaskCardResponse" : {
@@ -3000,6 +3357,15 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "assignee",
+          "due_date",
+          "id",
+          "material_count",
+          "priority",
+          "roles",
+          "title"
+        ],
         "type" : "object"
       },
       "TaskContextResponse" : {
@@ -3025,6 +3391,11 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "memories",
+          "source_refs",
+          "task_id"
+        ],
         "type" : "object"
       },
       "TaskCreateResponse" : {
@@ -3035,6 +3406,9 @@
             "description" : "생성된 작업"
           }
         },
+        "required" : [
+          "task"
+        ],
         "type" : "object"
       },
       "TaskDetailResponse" : {
@@ -3163,6 +3537,24 @@
             "type" : "integer"
           }
         },
+        "required" : [
+          "assignee",
+          "can_delete",
+          "checklist",
+          "draft_status",
+          "due_date",
+          "id",
+          "materials",
+          "next_action",
+          "open_questions",
+          "priority",
+          "project_id",
+          "purpose",
+          "roles",
+          "status",
+          "title",
+          "version"
+        ],
         "type" : "object"
       },
       "TaskResponse" : {
@@ -3219,6 +3611,14 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "id",
+          "priority",
+          "project_id",
+          "roles",
+          "status",
+          "title"
+        ],
         "type" : "object"
       },
       "TaskUpdateListResponse" : {
@@ -3232,6 +3632,9 @@
             "type" : "array"
           }
         },
+        "required" : [
+          "updates"
+        ],
         "type" : "object"
       },
       "ToggleChecklistItemRequest" : {
@@ -3280,6 +3683,12 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "access_token",
+          "expires_in",
+          "refresh_token",
+          "token_type"
+        ],
         "type" : "object"
       },
       "UpdateMeRequest" : {
@@ -3315,10 +3724,7 @@
           "author_id" : {
             "description" : "작성자 식별자",
             "format" : "uuid",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "body" : {
             "description" : "본문",
@@ -3367,6 +3773,16 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "body",
+          "created_at",
+          "id",
+          "kind",
+          "project_id",
+          "task_id",
+          "updated_at",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "UpdateTaskRequest" : {
@@ -3600,10 +4016,7 @@
           "avatar_url" : {
             "description" : "아바타 URL. 미설정 시 응답에서 생략됩니다.",
             "example" : "https://cdn.momens.works/avatars/abc.png",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "created_at" : {
             "description" : "생성 시각(UTC)",
@@ -3642,6 +4055,14 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "created_at",
+          "email",
+          "id",
+          "job_role",
+          "name",
+          "updated_at"
+        ],
         "type" : "object"
       },
       "WebDecisionResponse" : {
@@ -3687,6 +4108,17 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "context",
+          "created_at",
+          "decision_maker",
+          "id",
+          "project_id",
+          "rationale",
+          "reversibility",
+          "title",
+          "updated_at"
+        ],
         "type" : "object"
       },
       "WebMessageResponse" : {
@@ -3698,6 +4130,9 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "message"
+        ],
         "type" : "object"
       },
       "WebMilestoneResponse" : {
@@ -3773,6 +4208,17 @@
             "type" : "integer"
           }
         },
+        "required" : [
+          "created_at",
+          "health_status",
+          "id",
+          "name",
+          "progress",
+          "project_id",
+          "status",
+          "updated_at",
+          "version"
+        ],
         "type" : "object"
       },
       "WebProjectResponse" : {
@@ -3855,6 +4301,19 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "created_at",
+          "health_status",
+          "id",
+          "name",
+          "owner_id",
+          "owner_user_ids",
+          "status",
+          "unresolved_count",
+          "updated_at",
+          "voc_signal_count",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "WebSourceRefResponse" : {
@@ -3933,6 +4392,16 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "created_at",
+          "id",
+          "source_object_id",
+          "source_object_type",
+          "source_type",
+          "updated_at",
+          "visibility",
+          "workspace_id"
+        ],
         "type" : "object"
       },
       "WebTaskListResponse" : {
@@ -3946,6 +4415,9 @@
             "type" : "array"
           }
         },
+        "required" : [
+          "tasks"
+        ],
         "type" : "object"
       },
       "WebTaskResponse" : {
@@ -3954,10 +4426,7 @@
           "assignee_id" : {
             "description" : "담당자 식별자",
             "format" : "uuid",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "created_at" : {
             "description" : "생성 시각(UTC)",
@@ -3967,19 +4436,13 @@
           },
           "description" : {
             "description" : "설명",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "due_date" : {
             "description" : "마감일",
             "example" : "2026-08-31",
             "format" : "date",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "id" : {
             "description" : "작업 식별자",
@@ -3990,18 +4453,12 @@
           "label" : {
             "description" : "사람이 읽는 작업 레이블",
             "example" : "MOM-861",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "milestone_id" : {
             "description" : "마일스톤 식별자",
             "format" : "uuid",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "priority" : {
             "description" : "우선순위",
@@ -4062,6 +4519,17 @@
             "type" : "integer"
           }
         },
+        "required" : [
+          "created_at",
+          "id",
+          "priority",
+          "project_id",
+          "roles",
+          "status",
+          "title",
+          "updated_at",
+          "version"
+        ],
         "type" : "object"
       },
       "WorkspaceInvitationResponse" : {
@@ -4072,6 +4540,9 @@
             "description" : "초대 정보"
           }
         },
+        "required" : [
+          "invitation"
+        ],
         "type" : "object"
       },
       "WorkspaceInvitationsResponse" : {
@@ -4085,6 +4556,9 @@
             "type" : "array"
           }
         },
+        "required" : [
+          "invitations"
+        ],
         "type" : "object"
       },
       "WorkspaceListResponse" : {
@@ -4098,6 +4572,9 @@
             "type" : "array"
           }
         },
+        "required" : [
+          "workspaces"
+        ],
         "type" : "object"
       },
       "WorkspaceMemberResponse" : {
@@ -4136,6 +4613,14 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "created_at",
+          "email",
+          "id",
+          "name",
+          "role",
+          "updated_at"
+        ],
         "type" : "object"
       },
       "WorkspaceMembersResponse" : {
@@ -4149,6 +4634,9 @@
             "type" : "array"
           }
         },
+        "required" : [
+          "members"
+        ],
         "type" : "object"
       },
       "WorkspaceResponse" : {
@@ -4163,10 +4651,7 @@
           "description" : {
             "description" : "설명. 미설정 시 응답에서 생략됩니다.",
             "example" : "제품팀 워크스페이스",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "id" : {
             "description" : "워크스페이스 식별자",
@@ -4191,6 +4676,13 @@
             "type" : "string"
           }
         },
+        "required" : [
+          "created_at",
+          "id",
+          "name",
+          "slug",
+          "updated_at"
+        ],
         "type" : "object"
       },
       "WorkspaceSlugAvailabilityResponse" : {
@@ -4202,10 +4694,7 @@
           },
           "reason" : {
             "description" : "사용할 수 없는 사유. invalid, reserved, taken 중 하나이며, 사용할 수 있으면 생략됩니다.",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           },
           "slug" : {
             "description" : "앞뒤 공백을 제거한 slug",
@@ -4213,12 +4702,13 @@
           },
           "suggestion" : {
             "description" : "이미 사용 중인 경우 제안하는 대체 slug. 그 밖의 경우에는 생략됩니다.",
-            "type" : [
-              "string",
-              "null"
-            ]
+            "type" : "string"
           }
         },
+        "required" : [
+          "available",
+          "slug"
+        ],
         "type" : "object"
       },
       "WorkspaceSnapshotResponse" : {
@@ -4275,6 +4765,17 @@
             "$ref" : "#/components/schemas/WorkspaceResponse"
           }
         },
+        "required" : [
+          "blockers",
+          "members",
+          "memories",
+          "memory_candidates",
+          "milestones",
+          "projects",
+          "task_contexts",
+          "tasks",
+          "workspace"
+        ],
         "type" : "object"
       }
     },
@@ -5223,7 +5724,7 @@
     },
     "/api/auth/web/refresh" : {
       "post" : {
-        "description" : "refresh 쿠키를 회전해 새 access/refresh HttpOnly 쿠키를 설정합니다. 본문은 없습니다.",
+        "description" : "refresh 쿠키를 회전해 새 access/refresh HttpOnly 쿠키를 설정합니다. 본문은 없습니다. 제출된 refresh 쿠키가 무효해 실패(401)하면 access/refresh 쿠키를 정리합니다.",
         "operationId" : "webRefreshSession",
         "parameters" : [
           {

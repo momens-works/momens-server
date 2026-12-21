@@ -19,7 +19,7 @@ public record BlockerResponse(
     UUID blockedEntityId,
     Instant createdAt,
     Instant updatedAt,
-    @Schema(description = "해결 시각. 미해결이면 생략합니다.") Instant resolvedAt) {
+    @Schema(description = "해결 시각. 미해결이면 생략합니다.", nullable = true) Instant resolvedAt) {
   public static BlockerResponse from(BlockerDetail detail) {
     return new BlockerResponse(
         detail.id(),

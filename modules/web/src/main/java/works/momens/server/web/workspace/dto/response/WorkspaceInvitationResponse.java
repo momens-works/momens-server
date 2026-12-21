@@ -34,7 +34,9 @@ public record WorkspaceInvitationResponse(@Schema(description = "초대 정보")
           @Schema(description = "폐기 시각입니다. 값이 없으면 응답에서 생략됩니다.", nullable = true)
           Instant revokedAt,
       @JsonInclude(JsonInclude.Include.NON_NULL)
-          @Schema(description = "마지막 발송 시각입니다. 값이 없으면 응답에서 생략됩니다.", nullable = true)
+          @Schema(
+              description = "현재 초대 링크의 이메일 발송 성공을 기록한 시각입니다. 발송 성공 기록이 없으면 생략됩니다.",
+              nullable = true)
           Instant lastSentAt,
       @Schema(description = "생성 시각(UTC)") Instant createdAt,
       @Schema(description = "수정 시각(UTC)") Instant updatedAt) {
