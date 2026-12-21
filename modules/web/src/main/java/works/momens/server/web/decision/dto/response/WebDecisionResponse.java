@@ -14,7 +14,7 @@ public record WebDecisionResponse(
     UUID projectId,
     String title,
     String context,
-    String alternatives,
+    @Schema(nullable = true) String alternatives,
     String rationale,
     @Schema(implementation = DecisionReversibility.class) String reversibility,
     UUID decisionMaker,
