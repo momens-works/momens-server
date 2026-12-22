@@ -42,13 +42,26 @@ class SourceOAuthCallbackControllerTest {
   }
 
   @Test
-  @DisplayName("provider가 승인 거부를 보내면 토큰을 교환하지 않고 access_denied로 보낸다")
-  void redirectsWithAccessDeniedWhenTheProviderSendsAnError() {
+  @DisplayName("사용자가 승인을 거부하면 토큰을 교환하지 않고 access_denied로 보낸다")
+  void redirectsWithAccessDeniedWhenTheUserDenies() {
     ResponseEntity<SourceOAuthCallbackResponse> response =
         controller(RETURN_URI).callback(null, "state-1", "access_denied");
 
+    assertThat(response.getStatusCode().value()).isEqualTo(302);
     assertThat(response.getHeaders().getLocation())
         .hasToString(RETURN_URI + "?error=access_denied");
+    verify(installer, never()).completeInstall(any());
+  }
+
+  @Test
+  @DisplayName("provider가 거부 외의 오류를 보내면 토큰을 교환하지 않고 provider_error로 보낸다")
+  void redirectsWithProviderErrorWhenTheProviderSendsAnotherError() {
+    ResponseEntity<SourceOAuthCallbackResponse> response =
+        controller(RETURN_URI).callback(null, "state-1", "invalid_scope");
+
+    assertThat(response.getStatusCode().value()).isEqualTo(302);
+    assertThat(response.getHeaders().getLocation())
+        .hasToString(RETURN_URI + "?error=provider_error");
     verify(installer, never()).completeInstall(any());
   }
 
