@@ -32,6 +32,9 @@ import works.momens.server.source.presentation.dto.response.SourceOAuthCallbackR
 @RequiredArgsConstructor
 class SourceOAuthCallbackController implements SourceOAuthCallbackControllerDocs {
 
+  private static final String ACCESS_DENIED = "access_denied";
+  private static final int MAX_LOGGED_ERROR_LENGTH = 64;
+
   private final SourceInstaller sourceInstaller;
 
   @Override
@@ -51,7 +54,10 @@ class SourceOAuthCallbackController implements SourceOAuthCallbackControllerDocs
               .queryParam("workspace_id", connection.workspaceId())
               .queryParam("source_type", connection.sourceType()));
     } catch (BusinessException e) {
-      log.warn("source oauth callback failed: code={}", e.getErrorCode().code());
+      log.warn(
+          "source oauth callback failed: code={} details={}",
+          e.getErrorCode().code(),
+          e.getDetails());
       return redirect(failure(returnUri, failureError(e.getErrorCode())));
     } catch (RuntimeException e) {
       log.error("source oauth callback failed unexpectedly", e);
@@ -60,11 +66,24 @@ class SourceOAuthCallbackController implements SourceOAuthCallbackControllerDocs
   }
 
   private SourceConnectionDetail complete(String code, String state, String error) {
-    // provider는 승인이 거부되면 승인 코드 대신 error를 보냅니다.
+    // provider는 승인하지 않으면 승인 코드 대신 error를 보냅니다. 사용자 거부는 access_denied이고, invalid_scope나
+    // unauthorized_client는 앱 설정 오류, server_error나 temporarily_unavailable은 provider 장애입니다.
     if (error != null && !error.isBlank()) {
-      throw new BusinessException(SourceErrorCode.SOURCE_OAUTH_ACCESS_DENIED, Map.of());
+      if (ACCESS_DENIED.equals(error)) {
+        throw new BusinessException(SourceErrorCode.SOURCE_OAUTH_ACCESS_DENIED, Map.of());
+      }
+      log.warn("source oauth authorization failed: provider_error={}", loggable(error));
+      throw new BusinessException(SourceErrorCode.SOURCE_OAUTH_AUTHORIZE_FAILED, Map.of());
     }
     return sourceInstaller.completeInstall(new CompleteInstallCommand(code, state)).connection();
+  }
+
+  /** provider가 보낸 값이므로 로그를 위조하지 못하게 영문, 숫자, 밑줄만 남기고 길이를 제한합니다. */
+  private static String loggable(String value) {
+    String cleaned = value.replaceAll("[^A-Za-z0-9_]", "");
+    return cleaned.length() > MAX_LOGGED_ERROR_LENGTH
+        ? cleaned.substring(0, MAX_LOGGED_ERROR_LENGTH)
+        : cleaned;
   }
 
   private static UriComponentsBuilder failure(String returnUri, String error) {
@@ -81,7 +100,7 @@ class SourceOAuthCallbackController implements SourceOAuthCallbackControllerDocs
     return switch (errorCode.code()) {
       case "SOURCE_OAUTH_ACCESS_DENIED" -> "access_denied";
       case "SOURCE_OAUTH_INVALID_REQUEST", "SOURCE_OAUTH_INVALID_STATE" -> "invalid_state";
-      case "SOURCE_OAUTH_EXCHANGE_FAILED" -> "provider_error";
+      case "SOURCE_OAUTH_AUTHORIZE_FAILED", "SOURCE_OAUTH_EXCHANGE_FAILED" -> "provider_error";
       default -> "server_error";
     };
   }
