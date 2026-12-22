@@ -58,7 +58,7 @@ class WebAuthControllerTest {
   @Test
   @DisplayName("로그인 시작은 받은 쿠키 헤더를 붙이고 consent URL로 리다이렉트한다")
   void googleLoginAppliesCookiesAndRedirects() throws Exception {
-    when(webAuthSession.startLogin())
+    when(webAuthSession.startLogin(null))
         .thenReturn(
             new WebAuthRedirect(
                 List.of("oauth_state=state-xyz; Path=/api/auth/google/callback; HttpOnly"),
@@ -74,6 +74,24 @@ class WebAuthControllerTest {
 
     assertThat(result.getResponse().getHeaders("Set-Cookie"))
         .containsExactly("oauth_state=state-xyz; Path=/api/auth/google/callback; HttpOnly");
+  }
+
+  @Test
+  @DisplayName("로그인 시작은 prompt 파라미터를 auth로 넘긴다")
+  void googleLoginPassesPromptToAuth() throws Exception {
+    when(webAuthSession.startLogin("select_account"))
+        .thenReturn(
+            new WebAuthRedirect(
+                List.of(), "https://accounts.google.com/o/oauth2/v2/auth?prompt=select_account"));
+
+    mockMvc
+        .perform(
+            get("/api/auth/google/login")
+                .header(API_VERSION_HEADER, API_VERSION)
+                .param("prompt", "select_account"))
+        .andExpect(status().isFound())
+        .andExpect(
+            redirectedUrl("https://accounts.google.com/o/oauth2/v2/auth?prompt=select_account"));
   }
 
   @Test

@@ -38,14 +38,14 @@ class WebAuthSessionImplTest {
   @Test
   @DisplayName("로그인 시작은 consent URL과 state·PKCE 핸드셰이크 쿠키를 돌려준다")
   void startLoginReturnsConsentUrlWithHandshakeCookies() {
-    when(webAuthService.startLogin())
+    when(webAuthService.startLogin(false))
         .thenReturn(
             new WebAuthService.LoginRedirect(
                 "https://accounts.google.com/o/oauth2/v2/auth?state=state-xyz",
                 "state-xyz",
                 "verifier-xyz"));
 
-    WebAuthRedirect result = session.startLogin();
+    WebAuthRedirect result = session.startLogin(null);
 
     assertThat(result.redirectUri())
         .isEqualTo("https://accounts.google.com/o/oauth2/v2/auth?state=state-xyz");
@@ -57,11 +57,26 @@ class WebAuthSessionImplTest {
   }
 
   @Test
+  @DisplayName("prompt가 select_account일 때만 계정 선택을 요청하고 그 밖의 값은 무시한다")
+  void startLoginRequestsAccountSelectionOnlyForSelectAccountPrompt() {
+    when(webAuthService.startLogin(any(Boolean.class)))
+        .thenReturn(
+            new WebAuthService.LoginRedirect(
+                "https://accounts.google.com/o/oauth2/v2/auth", "state-xyz", "verifier-xyz"));
+
+    session.startLogin("select_account");
+    session.startLogin("consent");
+
+    verify(webAuthService).startLogin(true);
+    verify(webAuthService).startLogin(false);
+  }
+
+  @Test
   @DisplayName("로그인 시작이 실패하면 쿠키 없이 failure-uri의 server_error로 보낸다")
   void startLoginRedirectsToServerErrorWhenStartFails() {
-    when(webAuthService.startLogin()).thenThrow(new IllegalStateException("boom"));
+    when(webAuthService.startLogin(false)).thenThrow(new IllegalStateException("boom"));
 
-    WebAuthRedirect result = session.startLogin();
+    WebAuthRedirect result = session.startLogin(null);
 
     assertThat(result.redirectUri()).isEqualTo(FAILURE_URI + "?error=server_error");
     assertThat(result.setCookieHeaders()).isEmpty();
