@@ -279,7 +279,7 @@ class SourceInstallerCompleteIntegrationTest extends AbstractPostgresIntegration
     CompletedInstall completed =
         installer().completeInstall(new CompleteInstallCommand("code-1", state(userId)));
 
-    assertThat(completed.successRedirectUri())
+    assertThat(installer().callbackReturnUri())
         .isEqualTo("https://app.momens.works/settings/sources");
     assertThat(completed.connection().status()).isEqualTo("ACTIVE");
     assertThat(completed.connection().externalWorkspaceId()).isEqualTo("jsshin");
