@@ -27,7 +27,6 @@ public class GoogleOAuthClient {
     this.config = properties.web().googleOauth();
   }
 
-  /** {@code selectAccount}가 참이면 Google이 로그인된 계정으로 바로 돌아오지 않고 계정 선택 화면을 보여 주도록 요청합니다. */
   public String authorizationUrl(String state, String codeChallenge, boolean selectAccount) {
     UriComponentsBuilder builder =
         UriComponentsBuilder.fromUriString(config.authorizationUri())
