@@ -31,9 +31,11 @@ class WebAuthController implements WebAuthControllerDocs {
 
   @Override
   @GetMapping(path = "/google/login", version = "1")
-  public void googleLogin(@Parameter(hidden = true) HttpServletResponse response)
+  public void googleLogin(
+      @RequestParam(name = "prompt", required = false) String prompt,
+      @Parameter(hidden = true) HttpServletResponse response)
       throws IOException {
-    redirect(webAuthSession.startLogin(), response);
+    redirect(webAuthSession.startLogin(prompt), response);
   }
 
   @Override

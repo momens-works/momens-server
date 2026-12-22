@@ -27,18 +27,21 @@ public class GoogleOAuthClient {
     this.config = properties.web().googleOauth();
   }
 
-  public String authorizationUrl(String state, String codeChallenge) {
-    return UriComponentsBuilder.fromUriString(config.authorizationUri())
-        .queryParam("client_id", config.clientId())
-        .queryParam("redirect_uri", config.redirectUri())
-        .queryParam("response_type", "code")
-        .queryParam("scope", String.join(" ", config.scopes()))
-        .queryParam("state", state)
-        .queryParam("code_challenge", codeChallenge)
-        .queryParam("code_challenge_method", "S256")
-        .build()
-        .encode()
-        .toUriString();
+  /** {@code selectAccount}가 참이면 Google이 로그인된 계정으로 바로 돌아오지 않고 계정 선택 화면을 보여 주도록 요청합니다. */
+  public String authorizationUrl(String state, String codeChallenge, boolean selectAccount) {
+    UriComponentsBuilder builder =
+        UriComponentsBuilder.fromUriString(config.authorizationUri())
+            .queryParam("client_id", config.clientId())
+            .queryParam("redirect_uri", config.redirectUri())
+            .queryParam("response_type", "code")
+            .queryParam("scope", String.join(" ", config.scopes()))
+            .queryParam("state", state)
+            .queryParam("code_challenge", codeChallenge)
+            .queryParam("code_challenge_method", "S256");
+    if (selectAccount) {
+      builder.queryParam("prompt", "select_account");
+    }
+    return builder.build().encode().toUriString();
   }
 
   public String exchangeCode(String code, String codeVerifier) {
