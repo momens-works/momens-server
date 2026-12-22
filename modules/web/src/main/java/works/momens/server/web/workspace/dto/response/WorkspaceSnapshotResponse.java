@@ -38,7 +38,11 @@ public record WorkspaceSnapshotResponse(
     List<SnapshotBlockerResponse> blockers,
     List<SnapshotMemoryCandidateResponse> memoryCandidates,
     List<SnapshotMemoryResponse> memories,
-    List<SnapshotTaskContextResponse> taskContexts) {
+    List<SnapshotTaskContextResponse> taskContexts,
+    @Schema(
+            description =
+                "memory_candidates와 memories의 source_ref_ids에 해당하는 소스 목록. 생성 시각 내림차순이며, 삭제된 소스는 제외합니다.")
+        List<SnapshotSourceRefResponse> sourceRefs) {
 
   public static WorkspaceSnapshotResponse from(
       WorkspaceDetail workspace,
@@ -49,7 +53,8 @@ public record WorkspaceSnapshotResponse(
       List<BlockerDetail> blockers,
       List<MemoryCandidateDetail> candidates,
       List<ConfirmedMemoryDetail> memories,
-      List<SnapshotTaskContextResponse> taskContexts) {
+      List<SnapshotTaskContextResponse> taskContexts,
+      List<LegacySourceRefDetail> sourceRefs) {
     return new WorkspaceSnapshotResponse(
         WorkspaceResponse.from(workspace),
         members.stream().map(WorkspaceMemberResponse::from).toList(),
@@ -59,7 +64,8 @@ public record WorkspaceSnapshotResponse(
         blockers.stream().map(SnapshotBlockerResponse::from).toList(),
         candidates.stream().map(SnapshotMemoryCandidateResponse::from).toList(),
         memories.stream().map(SnapshotMemoryResponse::from).toList(),
-        taskContexts);
+        taskContexts,
+        sourceRefs.stream().map(SnapshotSourceRefResponse::from).toList());
   }
 
   @JsonInclude(JsonInclude.Include.NON_NULL)

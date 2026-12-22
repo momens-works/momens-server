@@ -119,12 +119,13 @@ class WorkspaceControllerTest {
   }
 
   @Test
-  @DisplayName("snapshot은 9개 구획과 빈 컬렉션을 그대로 응답한다")
+  @DisplayName("snapshot은 10개 구획과 빈 컬렉션을 그대로 응답한다")
   void snapshotReturnsAllSectionsWithEmptyCollections() throws Exception {
     WorkspaceSnapshotResponse response =
         new WorkspaceSnapshotResponse(
             new WorkspaceResponse(
                 WORKSPACE_ID, "Momens", "momens", null, Instant.now(), Instant.now()),
+            List.of(),
             List.of(),
             List.of(),
             List.of(),
@@ -149,7 +150,8 @@ class WorkspaceControllerTest {
         .andExpect(jsonPath("$.blockers").isArray())
         .andExpect(jsonPath("$.memory_candidates").isArray())
         .andExpect(jsonPath("$.memories").isArray())
-        .andExpect(jsonPath("$.task_contexts").isArray());
+        .andExpect(jsonPath("$.task_contexts").isArray())
+        .andExpect(jsonPath("$.source_refs").isArray());
   }
 
   @Test
