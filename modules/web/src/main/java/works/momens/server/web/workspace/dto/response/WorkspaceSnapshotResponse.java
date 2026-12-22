@@ -41,7 +41,7 @@ public record WorkspaceSnapshotResponse(
     List<SnapshotTaskContextResponse> taskContexts,
     @Schema(
             description =
-                "memory_candidates와 memories의 source_ref_ids에 해당하는 소스 목록. 생성 시각 내림차순이며, 삭제된 소스는 제외합니다.")
+                "memory_candidates, memories, task_contexts가 참조하는 모든 소스 목록. 생성 시각 내림차순이며, 삭제된 소스는 제외합니다.")
         List<SnapshotSourceRefResponse> sourceRefs) {
 
   public static WorkspaceSnapshotResponse from(

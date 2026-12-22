@@ -345,8 +345,8 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("snapshot은 태스크에 연결되지 않은 후보와 메모리의 소스를 source_refs에 중복 없이 담는다")
-  void snapshotIncludesSourcesOfCandidatesAndMemories() throws Exception {
+  @DisplayName("snapshot source_refs는 후보, 메모리, 태스크가 참조하는 소스를 최신순으로 중복 없이 담는다")
+  void snapshotIncludesEveryReferencedSourceOnce() throws Exception {
     UserProfile caller =
         userService.findOrCreate("web-it-snapshot-sources@momens.works", "홍길동", null);
     UUID workspaceId = insertWorkspace("web-it-snapshot-sources", null);
@@ -354,12 +354,16 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID projectId = insertProject(workspaceId, caller.id());
     UUID taskId = insertTask(workspaceId, projectId, "MOM-1372");
     UUID taskSourceId = insertSourceRef(workspaceId, "task-only");
+    updateSourceRefCreatedAt(taskSourceId, "2026-12-01T00:00:00Z");
     link(workspaceId, taskId, "SOURCE_OBJECT", taskSourceId);
     UUID sharedSourceId = insertSourceRef(workspaceId, "shared");
     jdbcTemplate.update(
-        "UPDATE source_refs SET title = '스레드', snippet = '원문', author_name = '김철수', source_url = 'https://example.com/thread', source_created_at = '2026-12-01T00:00:00Z', created_at = NOW() + INTERVAL '1 minute' WHERE id = ?",
+        "UPDATE source_refs SET title = '스레드', snippet = '원문', author_name = '김철수', source_url = 'https://example.com/thread', source_created_at = '2026-12-01T00:00:00Z' WHERE id = ?",
         sharedSourceId);
+    updateSourceRefCreatedAt(sharedSourceId, "2026-12-02T00:00:00Z");
+    link(workspaceId, taskId, "SOURCE_OBJECT", sharedSourceId);
     UUID memorySourceId = insertSourceRef(workspaceId, "memory");
+    updateSourceRefCreatedAt(memorySourceId, "2026-12-03T00:00:00Z");
     insertCandidate(workspaceId, "PROPOSED", sharedSourceId);
     insertCandidate(workspaceId, "PROPOSED", sharedSourceId);
     insertMemory(workspaceId, sharedSourceId);
@@ -369,19 +373,22 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
         .perform(
             authorized(get("/api/workspaces/{workspaceId}/snapshot", workspaceId), caller.id()))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.source_refs.length()").value(2))
-        .andExpect(jsonPath("$.source_refs[0].id").value(sharedSourceId.toString()))
-        .andExpect(jsonPath("$.source_refs[0].source_type").value("SLACK"))
-        .andExpect(jsonPath("$.source_refs[0].title").value("스레드"))
-        .andExpect(jsonPath("$.source_refs[0].snippet").value("원문"))
-        .andExpect(jsonPath("$.source_refs[0].author_name").value("김철수"))
-        .andExpect(jsonPath("$.source_refs[0].source_url").value("https://example.com/thread"))
-        .andExpect(jsonPath("$.source_refs[0].source_created_at").value("2026-12-01T00:00:00Z"))
-        .andExpect(jsonPath("$.source_refs[1].id").value(memorySourceId.toString()))
-        .andExpect(jsonPath("$.source_refs[1].title").doesNotExist())
+        .andExpect(jsonPath("$.source_refs.length()").value(3))
+        .andExpect(jsonPath("$.source_refs[1].id").value(sharedSourceId.toString()))
+        .andExpect(jsonPath("$.source_refs[1].source_type").value("SLACK"))
+        .andExpect(jsonPath("$.source_refs[1].title").value("스레드"))
+        .andExpect(jsonPath("$.source_refs[1].snippet").value("원문"))
+        .andExpect(jsonPath("$.source_refs[1].author_name").value("김철수"))
+        .andExpect(jsonPath("$.source_refs[1].source_url").value("https://example.com/thread"))
+        .andExpect(jsonPath("$.source_refs[1].source_created_at").value("2026-12-01T00:00:00Z"))
+        .andExpect(jsonPath("$.source_refs[0].id").value(memorySourceId.toString()))
+        .andExpect(jsonPath("$.source_refs[0].title").doesNotExist())
+        .andExpect(jsonPath("$.source_refs[2].id").value(taskSourceId.toString()))
         .andExpect(jsonPath("$.task_contexts.length()").value(1))
-        .andExpect(jsonPath("$.task_contexts[0].source_refs.length()").value(1))
-        .andExpect(jsonPath("$.task_contexts[0].source_refs[0].id").value(taskSourceId.toString()));
+        .andExpect(jsonPath("$.task_contexts[0].source_refs.length()").value(2))
+        .andExpect(
+            jsonPath("$.task_contexts[0].source_refs[0].id").value(sharedSourceId.toString()))
+        .andExpect(jsonPath("$.task_contexts[0].source_refs[1].id").value(taskSourceId.toString()));
   }
 
   @Test
@@ -741,6 +748,13 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
         workspaceId,
         sourceObjectId);
     return id;
+  }
+
+  private void updateSourceRefCreatedAt(UUID sourceRefId, String createdAt) {
+    jdbcTemplate.update(
+        "UPDATE source_refs SET created_at = ? WHERE id = ?",
+        Timestamp.from(Instant.parse(createdAt)),
+        sourceRefId);
   }
 
   private void insertCandidate(UUID workspaceId, String status, UUID sourceRefId) {
