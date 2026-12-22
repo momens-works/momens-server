@@ -132,6 +132,19 @@ class WebSourceConnectionsIntegrationTest extends AbstractPostgresIntegrationTes
         .andExpect(jsonPath("$.error.code").value("SOURCE_OAUTH_INVALID_REQUEST"));
   }
 
+  @Test
+  @DisplayName("provider 콜백은 토큰과 버전 헤더 없이 error 파라미터를 받아 승인 거부와 그 밖의 오류를 구분한다")
+  void providerCallbackDistinguishesDenialFromOtherProviderErrors() throws Exception {
+    mockMvc
+        .perform(get("/api/source-connections/oauth/callback").param("error", "access_denied"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("SOURCE_OAUTH_ACCESS_DENIED"));
+    mockMvc
+        .perform(get("/api/source-connections/oauth/callback").param("error", "invalid_scope"))
+        .andExpect(status().isBadGateway())
+        .andExpect(jsonPath("$.error.code").value("SOURCE_OAUTH_AUTHORIZE_FAILED"));
+  }
+
   private MockHttpServletRequestBuilder authorized(
       MockHttpServletRequestBuilder builder, UUID userId) {
     return builder
