@@ -32,11 +32,12 @@ public class WebAuthService {
   private final JwtTokenService jwtTokenService;
   private final SecureRandom secureRandom = new SecureRandom();
 
-  public LoginRedirect startLogin() {
+  public LoginRedirect startLogin(boolean selectAccount) {
     String state = randomToken();
     String codeVerifier = randomToken();
     String codeChallenge = codeChallenge(codeVerifier);
-    String authorizationUrl = googleOAuthClient.authorizationUrl(state, codeChallenge);
+    String authorizationUrl =
+        googleOAuthClient.authorizationUrl(state, codeChallenge, selectAccount);
     return new LoginRedirect(authorizationUrl, state, codeVerifier);
   }
 
@@ -107,6 +108,6 @@ public class WebAuthService {
     return user.name();
   }
 
-  /** {@link #startLogin()} 결과: consent URL과 콜백 검증에 필요한 state·PKCE verifier. */
+  /** {@link #startLogin(boolean)} 결과: consent URL과 콜백 검증에 필요한 state·PKCE verifier. */
   public record LoginRedirect(String authorizationUrl, String state, String codeVerifier) {}
 }

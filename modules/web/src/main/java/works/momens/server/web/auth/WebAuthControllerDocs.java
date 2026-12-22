@@ -2,6 +2,7 @@ package works.momens.server.web.auth;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,7 +29,15 @@ interface WebAuthControllerDocs {
       description = "state·PKCE 쿠키를 설정하고 Google consent 화면으로 리다이렉트합니다.")
   @ApiResponse(responseCode = "302", description = "Google consent로 리다이렉트")
   @SecurityRequirements
-  void googleLogin(HttpServletResponse response) throws IOException;
+  void googleLogin(
+      @Parameter(
+              description =
+                  "`select_account`이면 Google 계정 선택 화면을 보여 줍니다. 다른 계정으로 다시 로그인할 때 씁니다."
+                      + " 그 밖의 값은 무시합니다.",
+              schema = @Schema(allowableValues = "select_account"))
+          String prompt,
+      HttpServletResponse response)
+      throws IOException;
 
   @Operation(
       operationId = "completeGoogleLogin",
