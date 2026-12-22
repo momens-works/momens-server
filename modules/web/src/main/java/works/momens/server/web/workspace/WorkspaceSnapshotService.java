@@ -78,10 +78,8 @@ class WorkspaceSnapshotService {
           memoryIds.addAll(links.memoryIds());
           sourceRefIds.addAll(links.sourceRefIds());
         });
-    Set<UUID> evidenceSourceRefIds = new LinkedHashSet<>();
-    candidates.forEach(candidate -> evidenceSourceRefIds.addAll(candidate.sourceRefIds()));
-    memories.forEach(memory -> evidenceSourceRefIds.addAll(memory.sourceRefIds()));
-    sourceRefIds.addAll(evidenceSourceRefIds);
+    candidates.forEach(candidate -> sourceRefIds.addAll(candidate.sourceRefIds()));
+    memories.forEach(memory -> sourceRefIds.addAll(memory.sourceRefIds()));
     List<ConfirmedMemoryDetail> linkedMemories =
         confirmedMemoryReader.findDetailsByIds(workspaceId, memoryIds);
     List<LegacySourceRefDetail> sourceRefs =
@@ -140,8 +138,6 @@ class WorkspaceSnapshotService {
                   task.id(), memoriesByTaskId.get(task.id()), sourceRefsByTaskId.get(task.id()));
             })
             .toList(),
-        sourceRefs.stream()
-            .filter(sourceRef -> evidenceSourceRefIds.contains(sourceRef.id()))
-            .toList());
+        sourceRefs);
   }
 }
