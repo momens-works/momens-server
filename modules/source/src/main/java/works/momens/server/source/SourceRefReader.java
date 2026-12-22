@@ -5,16 +5,17 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * 워크스페이스 범위의 활성 source_ref를 조회합니다. 다른 워크스페이스의 id와 소프트 삭제된 행은 결과에서 생략합니다.
- *
- * <p>반환 순서는 보장하지 않으므로 표시 순서는 호출자가 정합니다.
- */
+/** 워크스페이스 범위의 활성 source_ref를 조회합니다. 다른 워크스페이스의 id와 소프트 삭제된 행은 결과에서 생략합니다. */
 public interface SourceRefReader {
 
-  /** workspaceId에 속하고 ids에 해당하는, 소프트 삭제되지 않은 source_ref를 조회합니다. 없거나 다른 워크스페이스의 id는 결과에서 빠집니다. */
+  /**
+   * workspaceId에 속하고 ids에 해당하는, 소프트 삭제되지 않은 source_ref를 조회합니다. 없거나 다른 워크스페이스의 id는 결과에서 빠집니다.
+   *
+   * <p>반환 순서는 보장하지 않으므로 표시 순서는 호출자가 정합니다.
+   */
   List<SourceRefView> findByIds(UUID workspaceId, Collection<UUID> ids);
 
+  /** {@link #findByIds}와 같은 범위를 생성 시각 내림차순으로 조회합니다. */
   List<LegacySourceRefDetail> findLegacyDetailsByIds(UUID workspaceId, Collection<UUID> ids);
 
   /**
