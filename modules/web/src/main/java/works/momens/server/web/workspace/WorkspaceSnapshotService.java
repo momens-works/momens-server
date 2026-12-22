@@ -78,9 +78,13 @@ class WorkspaceSnapshotService {
           memoryIds.addAll(links.memoryIds());
           sourceRefIds.addAll(links.sourceRefIds());
         });
+    Set<UUID> evidenceSourceRefIds = new LinkedHashSet<>();
+    candidates.forEach(candidate -> evidenceSourceRefIds.addAll(candidate.sourceRefIds()));
+    memories.forEach(memory -> evidenceSourceRefIds.addAll(memory.sourceRefIds()));
+    sourceRefIds.addAll(evidenceSourceRefIds);
     List<ConfirmedMemoryDetail> linkedMemories =
         confirmedMemoryReader.findDetailsByIds(workspaceId, memoryIds);
-    List<LegacySourceRefDetail> linkedSourceRefs =
+    List<LegacySourceRefDetail> sourceRefs =
         sourceRefReader.findLegacyDetailsByIds(workspaceId, sourceRefIds);
 
     Map<UUID, List<WorkspaceSnapshotResponse.SnapshotMemoryResponse>> memoriesByTaskId =
@@ -112,7 +116,7 @@ class WorkspaceSnapshotService {
           .getOrDefault(memory.id(), Set.of())
           .forEach(taskId -> memoriesByTaskId.get(taskId).add(response));
     });
-    linkedSourceRefs.forEach(sourceRef -> {
+    sourceRefs.forEach(sourceRef -> {
       WorkspaceSnapshotResponse.SnapshotSourceRefResponse response =
           WorkspaceSnapshotResponse.SnapshotSourceRefResponse.from(sourceRef);
       taskIdsBySourceRefId
@@ -135,6 +139,9 @@ class WorkspaceSnapshotService {
               return new WorkspaceSnapshotResponse.SnapshotTaskContextResponse(
                   task.id(), memoriesByTaskId.get(task.id()), sourceRefsByTaskId.get(task.id()));
             })
+            .toList(),
+        sourceRefs.stream()
+            .filter(sourceRef -> evidenceSourceRefIds.contains(sourceRef.id()))
             .toList());
   }
 }
