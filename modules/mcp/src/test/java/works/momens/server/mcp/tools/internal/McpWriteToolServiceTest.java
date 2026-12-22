@@ -62,6 +62,7 @@ import works.momens.server.project.taskupdate.CreateTaskUpdateCommand;
 import works.momens.server.project.taskupdate.TaskUpdateKind;
 import works.momens.server.project.taskupdate.TaskUpdateReader;
 import works.momens.server.project.taskupdate.TaskUpdateWriter;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 import works.momens.server.workspace.core.WorkspaceDetail;
@@ -432,8 +433,24 @@ class McpWriteToolServiceTest {
     when(users.getProfiles(List.of(userId, otherUserId)))
         .thenReturn(
             List.of(
-                new UserProfile(userId, "alice@example.com", "Alice", null, null, now, now),
-                new UserProfile(otherUserId, "alice@example.com", "Bob", null, null, now, now)));
+                new UserProfile(
+                    userId,
+                    "alice@example.com",
+                    "Alice",
+                    null,
+                    null,
+                    AvatarPreference.PHOTO,
+                    now,
+                    now),
+                new UserProfile(
+                    otherUserId,
+                    "alice@example.com",
+                    "Bob",
+                    null,
+                    null,
+                    AvatarPreference.PHOTO,
+                    now,
+                    now)));
     JsonNode result =
         call("update_task", "{\"task\":\"MOM-0993\",\"assignee\":\"alice@example.com\"}");
     assertThat(result.path("isError").asBoolean()).isTrue();
@@ -669,7 +686,16 @@ class McpWriteToolServiceTest {
         .thenReturn(List.of(new WorkspaceMembershipDetail(userId, "member", now, now)));
     when(users.getProfiles(List.of(userId)))
         .thenReturn(
-            List.of(new UserProfile(userId, "alice@example.com", "Alice", null, null, now, now)));
+            List.of(
+                new UserProfile(
+                    userId,
+                    "alice@example.com",
+                    "Alice",
+                    null,
+                    null,
+                    AvatarPreference.PHOTO,
+                    now,
+                    now)));
   }
 
   private TaskSnapshot task() {

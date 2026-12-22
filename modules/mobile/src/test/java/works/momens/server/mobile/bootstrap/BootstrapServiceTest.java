@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import works.momens.server.mobile.bootstrap.BootstrapContext.AccessibleProject;
 import works.momens.server.project.core.ProjectReader;
 import works.momens.server.project.core.ProjectSnapshot;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 import works.momens.server.workspace.membership.UserWorkspaceMembership;
@@ -96,7 +97,14 @@ class BootstrapServiceTest {
 
   private static UserProfile profile() {
     return new UserProfile(
-        USER_ID, "minji@momens.works", "김민지", null, null, Instant.now(), Instant.now());
+        USER_ID,
+        "minji@momens.works",
+        "김민지",
+        null,
+        null,
+        AvatarPreference.PHOTO,
+        Instant.now(),
+        Instant.now());
   }
 
   private static ProjectSnapshot snapshot(UUID id, UUID workspaceId, String name) {

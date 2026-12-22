@@ -16,10 +16,11 @@ public record MeResponse(
     @Schema(description = "사용자 식별자", example = "5d2f7f3a-5db1-4f2c-8b9e-13607dd1f5e8") UUID id,
     @Schema(description = "이메일", example = "user@example.com") String email,
     @Schema(description = "이름", example = "김민지") String name,
-    @Schema(description = "프로필 사진 URL. 설정하지 않은 경우 `null`로 반환됩니다.", nullable = true)
+    @Schema(description = "프로필 사진 URL. 사진이 없거나 이니셜로 표시하기를 고른 사용자이면 `null`로 반환됩니다.", nullable = true)
         String avatarUrl) {
 
   public static MeResponse from(UserProfile profile) {
-    return new MeResponse(profile.id(), profile.email(), profile.name(), profile.avatarUrl());
+    return new MeResponse(
+        profile.id(), profile.email(), profile.name(), profile.visibleAvatarUrl());
   }
 }

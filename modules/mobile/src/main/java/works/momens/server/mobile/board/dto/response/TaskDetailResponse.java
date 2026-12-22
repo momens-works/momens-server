@@ -53,7 +53,7 @@ public record TaskDetailResponse(
   public record AssigneeResponse(
       @Schema(description = "사용자 식별자") UUID id,
       @Schema(description = "이름") String name,
-      @Schema(description = "구글 계정 프로필 이미지. 없으면 null", nullable = true)
+      @Schema(description = "구글 계정 프로필 이미지. 사진이 없거나 이니셜로 표시하기를 고른 사용자이면 null", nullable = true)
           @Nullable String avatarUrl) {}
 
   @Schema(description = "완료 기준")

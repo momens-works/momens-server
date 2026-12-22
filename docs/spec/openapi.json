@@ -101,7 +101,7 @@
         "description" : "담당자",
         "properties" : {
           "avatar_url" : {
-            "description" : "구글 계정 프로필 이미지. 없으면 null",
+            "description" : "구글 계정 프로필 이미지. 사진이 없거나 이니셜로 표시하기를 고른 사용자이면 null",
             "type" : [
               "string",
               "null"
@@ -200,7 +200,7 @@
         "description" : "현재 사용자 요약",
         "properties" : {
           "avatar_url" : {
-            "description" : "아바타 URL. 미설정이면 null로 포함됩니다.",
+            "description" : "아바타 URL. 사진이 없거나 이니셜로 표시하기를 고른 사용자이면 null로 포함됩니다.",
             "type" : [
               "string",
               "null"
@@ -1788,7 +1788,7 @@
         "description" : "프로젝트 멤버 한 명",
         "properties" : {
           "avatar_url" : {
-            "description" : "아바타 URL. 미설정이면 null로 포함됩니다.",
+            "description" : "아바타 URL. 사진이 없거나 이니셜로 표시하기를 고른 사용자이면 null로 포함됩니다.",
             "type" : [
               "string",
               "null"
@@ -1896,7 +1896,7 @@
         "description" : "현재 로그인한 사용자의 계정 정보",
         "properties" : {
           "avatar_url" : {
-            "description" : "프로필 사진 URL. 설정하지 않은 경우 `null`로 반환됩니다.",
+            "description" : "프로필 사진 URL. 사진이 없거나 이니셜로 표시하기를 고른 사용자이면 `null`로 반환됩니다.",
             "type" : [
               "string",
               "null"
@@ -3702,6 +3702,14 @@
       "UpdateMeRequest" : {
         "description" : "프로필 수정 요청. 제공된(non-null) 필드만 갱신합니다.",
         "properties" : {
+          "avatar_preference" : {
+            "description" : "팀원에게 표시할 프로필 이미지. `initials`를 고르면 팀원이 받는 응답의 `avatar_url`이 비워집니다.",
+            "enum" : [
+              "photo",
+              "initials"
+            ],
+            "type" : "string"
+          },
           "job_role" : {
             "description" : "직무",
             "example" : "Engineer",
@@ -4021,8 +4029,16 @@
       "UserResponse" : {
         "description" : "사용자 프로필",
         "properties" : {
+          "avatar_preference" : {
+            "description" : "팀원에게 표시할 프로필 이미지",
+            "enum" : [
+              "photo",
+              "initials"
+            ],
+            "type" : "string"
+          },
           "avatar_url" : {
-            "description" : "아바타 URL. 미설정 시 응답에서 생략됩니다.",
+            "description" : "아바타 URL. `avatar_preference`와 관계없이 저장된 사진이며, 미설정 시 응답에서 생략됩니다.",
             "example" : "https://cdn.momens.works/avatars/abc.png",
             "type" : "string"
           },
@@ -4064,6 +4080,7 @@
           }
         },
         "required" : [
+          "avatar_preference",
           "created_at",
           "email",
           "id",
@@ -4588,6 +4605,11 @@
       "WorkspaceMemberResponse" : {
         "description" : "워크스페이스 멤버",
         "properties" : {
+          "avatar_url" : {
+            "description" : "프로필 사진 URL. 사진이 없거나 이니셜로 표시하기를 고른 사용자이면 생략됩니다.",
+            "example" : "https://cdn.momens.works/avatars/abc.png",
+            "type" : "string"
+          },
           "created_at" : {
             "description" : "멤버로 등록된 시각",
             "format" : "date-time",

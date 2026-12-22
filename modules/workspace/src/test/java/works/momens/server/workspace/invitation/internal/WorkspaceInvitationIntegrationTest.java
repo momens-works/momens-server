@@ -27,6 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 import works.momens.server.workspace.WorkspaceSeedSql;
@@ -270,6 +271,14 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
   private void stubProfile(UUID userId, String email) {
     when(userService.getProfile(userId))
         .thenReturn(
-            new UserProfile(userId, email, "홍길동", null, null, Instant.now(), Instant.now()));
+            new UserProfile(
+                userId,
+                email,
+                "홍길동",
+                null,
+                null,
+                AvatarPreference.PHOTO,
+                Instant.now(),
+                Instant.now()));
   }
 }

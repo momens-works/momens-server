@@ -30,7 +30,11 @@ class UserController implements UserControllerDocs {
   @PatchMapping(path = "/api/me", version = "1")
   public MeResponse updateMe(Principal principal, @Valid @RequestBody UpdateMeRequest request) {
     UserProfile profile =
-        userService.updateProfile(CurrentUser.id(principal), request.name(), request.jobRole());
+        userService.updateProfile(
+            CurrentUser.id(principal),
+            request.name(),
+            request.jobRole(),
+            request.avatarPreference());
     return MeResponse.from(profile);
   }
 }

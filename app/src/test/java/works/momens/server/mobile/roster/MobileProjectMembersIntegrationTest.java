@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import works.momens.server.auth.AccessTokenTestFactory;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 
@@ -59,6 +60,26 @@ class MobileProjectMembersIntegrationTest extends AbstractPostgresIntegrationTes
         .andExpect(jsonPath("$.members[1].avatar_url").value("https://a/gildong.png"))
         .andExpect(jsonPath("$.members[2].name").value("홍길동"))
         .andExpect(jsonPath("$.members[2].avatar_url", nullValue()));
+  }
+
+  @Test
+  @DisplayName("이니셜을 고른 멤버의 avatar_url은 저장된 사진이 있어도 null로 반환한다")
+  void returnsNullAvatarUrlForMemberPreferringInitials() throws Exception {
+    UserProfile caller =
+        userService.findOrCreate(
+            "members-it-initials@momens.works", "김철수", "https://a/cheolsu.png");
+    userService.updateProfile(caller.id(), null, null, AvatarPreference.INITIALS);
+    UUID workspace = insertWorkspace("members-initials");
+    addMember(workspace, caller.id(), "owner");
+    UUID project = insertProject(workspace, caller.id(), "members-initials-project");
+
+    mockMvc
+        .perform(
+            get("/api/mobile/projects/{projectId}/members", project)
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(caller.id()))
+                .header("API-Version", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.members[0].avatar_url", nullValue()));
   }
 
   @Test

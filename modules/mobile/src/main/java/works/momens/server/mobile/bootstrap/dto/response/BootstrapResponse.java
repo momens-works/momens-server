@@ -29,7 +29,8 @@ public record BootstrapResponse(
       @Schema(description = "사용자 식별자", example = "5d2f7f3a-5db1-4f2c-8b9e-13607dd1f5e8") UUID id,
       @Schema(description = "이메일", example = "user@example.com") String email,
       @Schema(description = "이름", example = "김민지") String name,
-      @Schema(description = "아바타 URL. 미설정이면 null로 포함됩니다.", nullable = true) String avatarUrl) {}
+      @Schema(description = "아바타 URL. 사진이 없거나 이니셜로 표시하기를 고른 사용자이면 null로 포함됩니다.", nullable = true)
+          String avatarUrl) {}
 
   @Schema(description = "접근 가능한 project 한 건")
   public record AccessibleProjectResponse(
@@ -45,7 +46,10 @@ public record BootstrapResponse(
   public static BootstrapResponse from(BootstrapContext context) {
     return new BootstrapResponse(
         new MeResponse(
-            context.me().id(), context.me().email(), context.me().name(), context.me().avatarUrl()),
+            context.me().id(),
+            context.me().email(),
+            context.me().name(),
+            context.me().visibleAvatarUrl()),
         context.hasWorkspace(),
         context.defaultProjectId(),
         context.projects().stream()
