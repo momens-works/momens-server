@@ -163,6 +163,7 @@ momens:
         window: ${MOMENS_SOURCE_FIGMA_TOKEN_REFRESH_WINDOW:7d}
     oauth:
       redirect-uri: ${MOMENS_SOURCE_OAUTH_REDIRECT_URI:}
+      # 승인 콜백이 성공과 실패 모두 돌아갈 momens-fe URL입니다. 비우면 브라우저에 JSON으로 응답합니다.
       success-redirect-uri: ${MOMENS_SOURCE_OAUTH_SUCCESS_REDIRECT_URI:}
       state-secret: ${MOMENS_SOURCE_OAUTH_STATE_SECRET:}
       token-key: ${MOMENS_SOURCE_OAUTH_TOKEN_KEY:}

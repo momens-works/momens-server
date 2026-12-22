@@ -41,7 +41,11 @@ final class ExceptionCatchingTryBlocks {
           new RegisteredTryBlock(
               "works.momens.server.mcp.transport.internal.McpTransportMethodHandler.callTool(tools.jackson.databind.JsonNode, tools.jackson.databind.JsonNode, works.momens.server.mcp.transport.McpAuthenticationContext)",
               Handling.TRANSLATES,
-              "도구에서 전파된 RuntimeException을 일반 JSON-RPC Internal error로 바꾸므로 도메인 에러 코드를 노출하지 않습니다."));
+              "도구에서 전파된 RuntimeException을 일반 JSON-RPC Internal error로 바꾸므로 도메인 에러 코드를 노출하지 않습니다."),
+          new RegisteredTryBlock(
+              "works.momens.server.source.presentation.SourceOAuthCallbackController.callback(java.lang.String, java.lang.String, java.lang.String)",
+              Handling.TRANSLATES,
+              "돌아갈 URL이 설정되어 있으면 source 연결 승인 실패를 JSON 에러 응답 대신 그 URL의 ?error= 리다이렉트로 바꿉니다."));
 
   private ExceptionCatchingTryBlocks() {}
 

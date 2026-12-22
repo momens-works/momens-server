@@ -16,6 +16,7 @@ public enum SourceErrorCode implements ErrorCode {
   SOURCE_CONNECTION_ALREADY_DISABLED(400, "이미 비활성화된 소스 연결입니다."),
   SOURCE_UNSUPPORTED_PROVIDER(400, "지원하지 않는 provider입니다."),
   SOURCE_PROVIDER_UNCONFIGURED(500, "provider 설정이 서버에 없습니다."),
+  SOURCE_OAUTH_ACCESS_DENIED(400, "provider에서 승인하지 않았습니다."),
   SOURCE_OAUTH_INVALID_REQUEST(400, "승인 요청에 필요한 값이 없습니다."),
   SOURCE_OAUTH_INVALID_STATE(400, "승인 요청을 확인할 수 없습니다."),
   SOURCE_OAUTH_EXCHANGE_FAILED(502, "provider와 토큰을 주고받지 못했습니다."),

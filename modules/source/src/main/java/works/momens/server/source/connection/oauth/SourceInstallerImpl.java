@@ -85,7 +85,12 @@ class SourceInstallerImpl implements SourceInstaller {
               .forEach(id -> upsertCredential(id, tokenResponse, accessToken));
           return toDetail(connection);
         });
-    return new CompletedInstall(saved, properties.successRedirectUri());
+    return new CompletedInstall(saved);
+  }
+
+  @Override
+  public String callbackReturnUri() {
+    return properties.successRedirectUri();
   }
 
   private OAuthProvider configuredProvider(String sourceType) {
