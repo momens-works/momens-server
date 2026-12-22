@@ -236,6 +236,7 @@ class OpenApiActualResponseContractTest extends AbstractPostgresIntegrationTest 
             "/api/workspaces/" + workspaceId + "/snapshot",
             List.of(
                 "$.workspace",
+                "$.members[0]",
                 "$.projects[0]",
                 "$.milestones[0]",
                 "$.tasks[0]",

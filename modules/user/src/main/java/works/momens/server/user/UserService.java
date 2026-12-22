@@ -47,7 +47,8 @@ public interface UserService {
   List<UserProfile> getProfiles(Collection<UUID> userIds);
 
   /** 프로필 부분 수정. {@code null} 필드는 변경하지 않습니다. 없으면 {@link UserErrorCode#USER_NOT_FOUND}. */
-  UserProfile updateProfile(UUID userId, String name, String jobRole);
+  UserProfile updateProfile(
+      UUID userId, String name, String jobRole, AvatarPreference avatarPreference);
 
   /**
    * 모바일 앱 온보딩 완료를 기록합니다. 이미 온보딩을 완료한 사용자는 최초 완료 시각을 유지합니다. 사용자가 존재하지 않으면 {@link

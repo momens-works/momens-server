@@ -17,6 +17,7 @@ import works.momens.server.auth.internal.jwt.JwtTokenService;
 import works.momens.server.auth.internal.jwt.TokenPair;
 import works.momens.server.auth.internal.refresh.ClientType;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 
@@ -34,7 +35,14 @@ class WebAuthServiceTest {
     UUID userId = UUID.randomUUID();
     UserProfile profile =
         new UserProfile(
-            userId, "hong@momens.works", "홍길동", null, "pic", Instant.now(), Instant.now());
+            userId,
+            "hong@momens.works",
+            "홍길동",
+            null,
+            "pic",
+            AvatarPreference.PHOTO,
+            Instant.now(),
+            Instant.now());
     when(googleOAuthClient.exchangeCode("auth-code", "verifier")).thenReturn("google-access");
     when(googleOAuthClient.fetchUserInfo("google-access"))
         .thenReturn(new GoogleUserInfo("google-sub", "hong@momens.works", "홍길동", "pic"));

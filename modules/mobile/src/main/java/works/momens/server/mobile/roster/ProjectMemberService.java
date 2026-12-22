@@ -55,7 +55,7 @@ class ProjectMemberService {
             Comparator.comparing((UserProfile profile) -> !profile.id().equals(userId))
                 .thenComparing(UserProfile::name)
                 .thenComparing(UserProfile::id))
-        .map(profile -> new ProjectMember(profile.id(), profile.name(), profile.avatarUrl()))
+        .map(profile -> new ProjectMember(profile.id(), profile.name(), profile.visibleAvatarUrl()))
         .toList();
   }
 }

@@ -28,6 +28,7 @@ class InvitationAcceptService {
             profile.id(),
             profile.email(),
             profile.name(),
+            profile.visibleAvatarUrl(),
             accepted.membership().role(),
             accepted.membership().createdAt(),
             accepted.membership().updatedAt());

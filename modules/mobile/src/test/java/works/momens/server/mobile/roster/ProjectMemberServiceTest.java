@@ -18,6 +18,7 @@ import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.project.core.ProjectErrorCode;
 import works.momens.server.project.core.ProjectReader;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
@@ -136,6 +137,13 @@ class ProjectMemberServiceTest {
 
   private static UserProfile profile(UUID id, String name, String avatarUrl) {
     return new UserProfile(
-        id, name + "@momens.works", name, null, avatarUrl, Instant.now(), Instant.now());
+        id,
+        name + "@momens.works",
+        name,
+        null,
+        avatarUrl,
+        AvatarPreference.PHOTO,
+        Instant.now(),
+        Instant.now());
   }
 }

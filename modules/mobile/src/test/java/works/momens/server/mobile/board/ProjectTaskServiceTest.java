@@ -43,6 +43,7 @@ import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.task.TaskWriter;
 import works.momens.server.project.task.UpdateTaskCommand;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
@@ -202,6 +203,7 @@ class ProjectTaskServiceTest {
                     "홍길동",
                     null,
                     null,
+                    AvatarPreference.PHOTO,
                     CREATED_AT,
                     CREATED_AT)));
 
@@ -675,6 +677,7 @@ class ProjectTaskServiceTest {
         name,
         "backend",
         "https://lh3.googleusercontent.com/a/gildong",
+        AvatarPreference.PHOTO,
         null,
         null);
   }

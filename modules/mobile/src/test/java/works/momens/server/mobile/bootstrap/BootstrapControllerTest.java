@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.config.annotation.ApiVersionConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import works.momens.server.mobile.bootstrap.BootstrapContext.AccessibleProject;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 
 /**
@@ -82,7 +83,14 @@ class BootstrapControllerTest {
 
   private static UserProfile profile() {
     return new UserProfile(
-        USER_ID, "minji@momens.works", "김민지", null, null, Instant.now(), Instant.now());
+        USER_ID,
+        "minji@momens.works",
+        "김민지",
+        null,
+        null,
+        AvatarPreference.PHOTO,
+        Instant.now(),
+        Instant.now());
   }
 
   @TestConfiguration

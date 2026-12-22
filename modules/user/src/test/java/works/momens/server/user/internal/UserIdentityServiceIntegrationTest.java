@@ -64,7 +64,7 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
         userService.findOrCreateByIdentity(
             UserService.PROVIDER_GOOGLE, "sub-relogin", "relogin@momens.works", "이전", null);
     try {
-      userService.updateProfile(first.id(), "직접 수정", null);
+      userService.updateProfile(first.id(), "직접 수정", null, null);
 
       UserProfile second =
           userService.findOrCreateByIdentity(
@@ -90,7 +90,7 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
     UserProfile first =
         userService.findOrCreateByIdentity(
             UserService.PROVIDER_GOOGLE, "sub-email", "before@momens.works", "홍길동", null);
-    userService.updateProfile(first.id(), "직접 수정", null);
+    userService.updateProfile(first.id(), "직접 수정", null, null);
 
     UserProfile second =
         userService.findOrCreateByIdentity(

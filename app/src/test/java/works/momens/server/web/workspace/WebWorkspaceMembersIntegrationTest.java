@@ -66,6 +66,37 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
+  @DisplayName("이니셜을 고른 멤버의 사진은 팀원의 멤버 목록과 snapshot에서 빠지고 고르지 않은 멤버의 사진은 남는다")
+  void avatarUrlFollowsMemberPreference() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-avatar");
+    UserProfile photo =
+        userService.findOrCreate("members-avatar-photo@momens.works", "홍길동", "https://a/photo.png");
+    UserProfile initials =
+        userService.findOrCreate(
+            "members-avatar-initials@momens.works", "김철수", "https://a/initials.png");
+    addMember(workspaceId, photo.id(), "owner", Instant.parse("2026-08-01T00:00:00Z"));
+    addMember(workspaceId, initials.id(), "member", Instant.parse("2026-08-05T00:00:00Z"));
+
+    mockMvc
+        .perform(
+            authorized(patch("/api/me"), initials.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"avatar_preference\":\"initials\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.user.avatar_url").value("https://a/initials.png"))
+        .andExpect(jsonPath("$.user.avatar_preference").value("initials"));
+
+    for (String path : List.of("members", "snapshot")) {
+      mockMvc
+          .perform(authorized(get("/api/workspaces/{id}/" + path, workspaceId), photo.id()))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.members[0].avatar_url").value("https://a/photo.png"))
+          .andExpect(jsonPath("$.members[1].id").value(initials.id().toString()))
+          .andExpect(jsonPath("$.members[1].avatar_url").doesNotExist());
+    }
+  }
+
+  @Test
   @DisplayName("멤버가 아닌 요청자는 멤버 목록을 조회할 수 없다")
   void listRejectsCallerWhoIsNotMember() throws Exception {
     UUID workspaceId = insertWorkspace("web-members-stranger");
