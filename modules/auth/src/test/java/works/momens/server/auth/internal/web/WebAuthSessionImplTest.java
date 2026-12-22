@@ -3,6 +3,7 @@ package works.momens.server.auth.internal.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -14,6 +15,8 @@ import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.WebAuthCookieUpdate;
@@ -56,19 +59,21 @@ class WebAuthSessionImplTest {
         .allMatch(c -> c.contains("HttpOnly"));
   }
 
-  @Test
+  @ParameterizedTest(name = "prompt={0} → selectAccount={1}")
+  @CsvSource(
+      value = {"select_account, true", "consent, false", "NULL, false"},
+      nullValues = "NULL")
   @DisplayName("prompt가 select_account일 때만 계정 선택을 요청하고 그 밖의 값은 무시한다")
-  void startLoginRequestsAccountSelectionOnlyForSelectAccountPrompt() {
-    when(webAuthService.startLogin(any(Boolean.class)))
+  void startLoginRequestsAccountSelectionOnlyForSelectAccountPrompt(
+      String prompt, boolean selectAccount) {
+    when(webAuthService.startLogin(anyBoolean()))
         .thenReturn(
             new WebAuthService.LoginRedirect(
                 "https://accounts.google.com/o/oauth2/v2/auth", "state-xyz", "verifier-xyz"));
 
-    session.startLogin("select_account");
-    session.startLogin("consent");
+    session.startLogin(prompt);
 
-    verify(webAuthService).startLogin(true);
-    verify(webAuthService).startLogin(false);
+    verify(webAuthService).startLogin(selectAccount);
   }
 
   @Test
