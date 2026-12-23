@@ -254,6 +254,27 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
     assertThat(resent.revokedByUserId()).isNull();
   }
 
+  @Test
+  @DisplayName("이미 폐기된 초대를 다시 폐기하면 처음 폐기한 사용자와 시각을 그대로 반환한다")
+  void revokeAgainKeepsFirstRevoker() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-revoke-again");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+    UUID secondRevokerId = WorkspaceSeedSql.insertUser(entityManager, "owner@momens.works");
+    stubWorkspace(workspaceId);
+    stubProfile(inviterId, "admin@momens.works");
+    WorkspaceInvitationDetail sent = create(workspaceId, inviterId);
+    WorkspaceInvitationDetail first =
+        invitationWriter.revoke(new RevokeInvitationCommand(workspaceId, sent.id(), inviterId));
+
+    WorkspaceInvitationDetail second =
+        invitationWriter.revoke(
+            new RevokeInvitationCommand(workspaceId, sent.id(), secondRevokerId));
+
+    assertThat(second.status()).isEqualTo(InvitationStatus.REVOKED);
+    assertThat(second.revokedByUserId()).isEqualTo(inviterId);
+    assertThat(second.revokedAt()).isEqualTo(first.revokedAt());
+  }
+
   private WorkspaceInvitationDetail create(UUID workspaceId, UUID inviterId) {
     return invitationWriter.create(
         new CreateInvitationCommand(workspaceId, inviterId, EMAIL, AssignableWorkspaceRole.MEMBER));
