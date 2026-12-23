@@ -1,5 +1,6 @@
 package works.momens.server.project.task.internal;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -153,6 +154,12 @@ class TaskWriterImpl implements TaskWriter {
     }
     taskRepository.flush();
     return TaskDetailMapper.toDetail(task);
+  }
+
+  @Override
+  @Transactional
+  public void markContextChanged(UUID taskId) {
+    taskRepository.touchUpdatedAt(taskId, Instant.now());
   }
 
   @Override
