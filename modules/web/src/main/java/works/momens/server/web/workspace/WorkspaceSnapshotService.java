@@ -5,8 +5,11 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +28,7 @@ import works.momens.server.project.milestone.MilestoneDetail;
 import works.momens.server.project.milestone.MilestoneReader;
 import works.momens.server.project.task.TaskReader;
 import works.momens.server.project.task.TaskSnapshot;
+import works.momens.server.signal.SignalReader;
 import works.momens.server.source.LegacySourceRefDetail;
 import works.momens.server.source.SourceRefReader;
 import works.momens.server.web.workspace.dto.response.WorkspaceSnapshotResponse;
@@ -46,6 +50,7 @@ class WorkspaceSnapshotService {
   private final ConfirmedMemoryReader confirmedMemoryReader;
   private final EntityRelationReader entityRelationReader;
   private final SourceRefReader sourceRefReader;
+  private final SignalReader signalReader;
 
   @Transactional(readOnly = true)
   public WorkspaceSnapshotResponse get(UUID workspaceId, UUID userId) {
@@ -66,6 +71,14 @@ class WorkspaceSnapshotService {
         memoryCandidateReader.listDetailsByWorkspaceId(workspaceId);
     List<ConfirmedMemoryDetail> memories =
         confirmedMemoryReader.listDetailsByWorkspaceId(workspaceId);
+
+    Map<UUID, SignalReader.Snapshot> originSignalsById =
+        signalReader
+            .findLiveByIds(
+                workspaceId,
+                tasks.stream().map(TaskSnapshot::originSignalId).filter(Objects::nonNull).toList())
+            .stream()
+            .collect(Collectors.toMap(SignalReader.Snapshot::id, Function.identity()));
 
     Map<UUID, TaskContextLinks> linksByTaskId =
         entityRelationReader.findTaskContextLinks(
@@ -128,6 +141,7 @@ class WorkspaceSnapshotService {
         projects,
         milestones,
         tasks,
+        originSignalsById,
         blockers,
         candidates,
         memories,

@@ -132,7 +132,9 @@ class SignalActionExecutorTest {
         null,
         Instant.EPOCH,
         Instant.EPOCH,
-        0L);
+        0L,
+        "signal",
+        SIGNAL_ID);
   }
 
   private record TestPreparedDraft(TaskDraft draft) implements PreparedTaskDraft {}

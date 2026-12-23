@@ -49,6 +49,7 @@ class TaskWriteControllerTest {
   @Autowired private MockMvc mockMvc;
   @MockitoBean private TaskWriteService taskWriteService;
   @MockitoBean private TaskUpdateService taskUpdateService;
+  @MockitoBean private TaskOriginSignals taskOriginSignals;
 
   @Test
   @DisplayName("태스크 생성은 레거시 응답 형식으로 반환한다")
@@ -296,7 +297,9 @@ class TaskWriteControllerTest {
         LocalDate.parse("2026-08-31"),
         Instant.parse("2026-08-21T00:00:00Z"),
         Instant.parse("2026-08-21T00:00:00Z"),
-        0L);
+        0L,
+        "manual",
+        null);
   }
 
   private static TaskUpdateDetail update() {

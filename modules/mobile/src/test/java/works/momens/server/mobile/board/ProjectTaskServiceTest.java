@@ -686,7 +686,9 @@ class ProjectTaskServiceTest {
         null,
         CREATED_AT,
         CREATED_AT,
-        0L);
+        0L,
+        "manual",
+        null);
   }
 
   private static List<MobileTaskCard> cardsOf(

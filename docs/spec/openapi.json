@@ -2872,6 +2872,32 @@
         ],
         "type" : "object"
       },
+      "SnapshotTaskOriginSignalResponse" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [
+              "decision",
+              "risk",
+              "question",
+              "change"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "title",
+          "type"
+        ],
+        "type" : "object"
+      },
       "SnapshotTaskResponse" : {
         "properties" : {
           "assignee_id" : {
@@ -2902,6 +2928,16 @@
           },
           "milestone_id" : {
             "format" : "uuid",
+            "type" : "string"
+          },
+          "origin_signal" : {
+            "$ref" : "#/components/schemas/SnapshotTaskOriginSignalResponse"
+          },
+          "origin_type" : {
+            "enum" : [
+              "manual",
+              "signal"
+            ],
             "type" : "string"
           },
           "priority" : {
@@ -2954,6 +2990,7 @@
         "required" : [
           "created_at",
           "id",
+          "origin_type",
           "priority",
           "project_id",
           "roles",
@@ -3571,6 +3608,38 @@
           "status",
           "title",
           "version"
+        ],
+        "type" : "object"
+      },
+      "TaskOriginSignalResponse" : {
+        "description" : "작업을 만든 Signal",
+        "properties" : {
+          "id" : {
+            "description" : "Signal 식별자",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "title" : {
+            "description" : "제목",
+            "example" : "앱 심사 제출 담당 논의",
+            "type" : "string"
+          },
+          "type" : {
+            "description" : "Signal 유형",
+            "enum" : [
+              "decision",
+              "risk",
+              "question",
+              "change"
+            ],
+            "example" : "decision",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "title",
+          "type"
         ],
         "type" : "object"
       },
@@ -4499,6 +4568,19 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "origin_signal" : {
+            "$ref" : "#/components/schemas/TaskOriginSignalResponse",
+            "description" : "작업을 만든 Signal. 직접 만든 작업이거나 Signal이 삭제되면 없습니다."
+          },
+          "origin_type" : {
+            "description" : "작업을 만든 방식",
+            "enum" : [
+              "manual",
+              "signal"
+            ],
+            "example" : "signal",
+            "type" : "string"
+          },
           "priority" : {
             "description" : "우선순위",
             "enum" : [
@@ -4561,6 +4643,7 @@
         "required" : [
           "created_at",
           "id",
+          "origin_type",
           "priority",
           "project_id",
           "roles",

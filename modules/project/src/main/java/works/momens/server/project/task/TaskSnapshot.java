@@ -26,4 +26,6 @@ public record TaskSnapshot(
     LocalDate dueDate,
     Instant createdAt,
     Instant updatedAt,
-    long version) {}
+    long version,
+    String originType,
+    UUID originSignalId) {}

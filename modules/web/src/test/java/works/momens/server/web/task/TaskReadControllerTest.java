@@ -35,6 +35,7 @@ class TaskReadControllerTest {
   @Autowired private MockMvc mockMvc;
   @MockitoBean private TaskReadService taskReadService;
   @MockitoBean private TaskUpdateService taskUpdateService;
+  @MockitoBean private TaskOriginSignals taskOriginSignals;
 
   @Test
   @DisplayName("태스크 상세는 레거시 필드를 snake_case로 응답한다")
@@ -70,7 +71,9 @@ class TaskReadControllerTest {
         LocalDate.parse("2026-08-31"),
         Instant.parse("2026-08-20T00:00:00Z"),
         Instant.parse("2026-08-20T00:00:00Z"),
-        0L);
+        0L,
+        "manual",
+        null);
   }
 
   @TestConfiguration
