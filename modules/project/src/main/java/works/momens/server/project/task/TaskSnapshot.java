@@ -8,7 +8,7 @@ import java.util.UUID;
 /**
  * 태스크의 표면 중립적인 저장값 투영입니다. 각 표면이 필요한 응답 폭으로 매핑합니다.
  *
- * <p>{@code creatorId}는 태스크를 생성한 사용자입니다. 작성자를 기록하기 전에 생성된 태스크는 {@code null}입니다.
+ * <p>{@code creatorId}는 태스크를 생성한 사용자입니다. 만든 사람이 저장되지 않은 태스크는 {@code null}입니다.
  */
 public record TaskSnapshot(
     UUID id,
