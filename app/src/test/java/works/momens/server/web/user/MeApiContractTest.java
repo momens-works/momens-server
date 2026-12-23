@@ -96,7 +96,8 @@ class MeApiContractTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"avatar_preference\":\"emoji\"}"))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error.code").value("COMMON_VALIDATION_FAILED"));
+        .andExpect(jsonPath("$.error.code").value("COMMON_VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.error.details.fields[0].field").value("avatar_preference"));
   }
 
   @Test

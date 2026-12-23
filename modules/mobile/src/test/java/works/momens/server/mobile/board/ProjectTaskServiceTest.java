@@ -422,6 +422,33 @@ class ProjectTaskServiceTest {
   }
 
   @Test
+  @DisplayName("이니셜을 고른 담당자는 저장된 사진이 있어도 상세에 사진 없이 반환한다")
+  void getTaskDetailOmitsAvatarOfAssigneePreferringInitials() {
+    UUID assigneeId = UUID.randomUUID();
+    when(taskReader.findScope(TASK_ID))
+        .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
+    when(taskReader.findDetail(TASK_ID))
+        .thenReturn(Optional.of(detail(assigneeId, null, List.of())));
+    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID))
+        .thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(userService.getProfile(assigneeId))
+        .thenReturn(
+            new UserProfile(
+                assigneeId,
+                "gildong@momens.works",
+                "홍길동",
+                null,
+                "https://lh3.googleusercontent.com/a/gildong",
+                AvatarPreference.INITIALS,
+                null,
+                null));
+
+    MobileTaskDetail result = projectTaskService.getTaskDetail(TASK_ID, CALLER_ID).detail();
+
+    assertThat(result.assignee()).isEqualTo(new MobileTaskDetail.Assignee(assigneeId, "홍길동", null));
+  }
+
+  @Test
   @DisplayName("담당자와 purpose가 없으면 상세는 null과 빈 목록을 반환한다")
   void getTaskDetailReturnsNullAssigneeAndPurposeWhenUnset() {
     when(taskReader.findScope(TASK_ID))
