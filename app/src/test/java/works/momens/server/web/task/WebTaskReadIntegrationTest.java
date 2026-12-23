@@ -170,6 +170,9 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.tasks[?(@.id == '%s')].creator_id", taskId).value(creatorId))
         .andExpect(
+            jsonPath("$.tasks[?(@.id == '%s')].id", legacyTaskId.toString())
+                .value(legacyTaskId.toString()))
+        .andExpect(
             jsonPath("$.tasks[?(@.id == '%s')].creator_id", legacyTaskId.toString()).isEmpty());
   }
 
