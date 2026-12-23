@@ -39,7 +39,7 @@ interface TaskRepository extends JpaRepository<Task, UUID> {
   /** 소프트 삭제되지 않은 태스크의 {@code updated_at}만 갱신합니다. JPQL bulk update라 {@code version}은 오르지 않습니다. */
   @Modifying(flushAutomatically = true)
   @Query("update Task t set t.updatedAt = :now where t.id = :id and t.deletedAt is null")
-  int touchUpdatedAt(UUID id, Instant now);
+  void touchUpdatedAt(UUID id, Instant now);
 
   /** 상세용 단건 조회. 소프트 삭제된 태스크는 제외합니다. */
   Optional<Task> findByIdAndDeletedAtIsNull(UUID taskId);

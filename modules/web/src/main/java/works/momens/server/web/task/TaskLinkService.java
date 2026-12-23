@@ -28,8 +28,6 @@ import works.momens.server.workspace.membership.WorkspaceRole;
  *
  * <p>태스크의 워크스페이스는 {@code TaskReader.findSnapshot}으로 조회합니다. {@code findScope}는 {@code
  * tasks.workspace_id}만 읽고 프로젝트의 소프트 삭제 여부를 확인하지 않습니다.
- *
- * <p>연결과 해제는 태스크의 수정으로 보고 같은 트랜잭션에서 태스크의 {@code updated_at}을 갱신합니다.
  */
 @Service
 @RequiredArgsConstructor
