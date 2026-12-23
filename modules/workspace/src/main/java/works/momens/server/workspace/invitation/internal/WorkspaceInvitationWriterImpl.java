@@ -33,6 +33,8 @@ import works.momens.server.workspace.invitation.WorkspaceInvitationWriter;
  *
  * <p>재발송과 폐기는 수락되지 않은 초대에만 반영되도록 조건을 포함한 단일 UPDATE 쿼리로 처리합니다. 상태를 먼저 조회한 뒤 Java에서 판정하면 조회와 갱신 사이에
  * 초대 수락이 완료될 수 있으며, 이 경우 이미 사용된 초대가 다시 대기 상태로 변경될 수 있습니다.
+ *
+ * <p>폐기는 대기 중인 초대에만 반영합니다. 이미 폐기된 초대를 다시 폐기하면 처음 폐기한 사용자와 시각을 덮어쓰지 않고 현재 상태를 그대로 반환합니다.
  */
 class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
 
@@ -148,10 +150,14 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
         requireNotAccepted(command.workspaceId(), command.invitationId());
     return transactionTemplate.execute(status -> {
       Instant now = clock.instant();
-      if (repository.revoke(invitation.id(), command.revokerUserId(), now) == 0) {
-        throw alreadyAccepted(invitation.id());
+      if (repository.revoke(invitation.id(), command.revokerUserId(), now) == 1) {
+        return detail(invitation.id());
       }
-      return detail(invitation.id());
+      WorkspaceInvitationDetail current = detail(invitation.id());
+      if (current.status() == InvitationStatus.REVOKED) {
+        return current;
+      }
+      throw alreadyAccepted(invitation.id());
     });
   }
 

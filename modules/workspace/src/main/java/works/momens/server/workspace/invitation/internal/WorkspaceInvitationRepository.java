@@ -48,7 +48,7 @@ interface WorkspaceInvitationRepository extends JpaRepository<WorkspaceInvitatio
           UPDATE workspace_invitations
           SET status = 'revoked', revoked_at = :now, revoked_by_user_id = :revokerUserId,
               updated_at = :now
-          WHERE id = :id AND status <> 'accepted'
+          WHERE id = :id AND status = 'pending'
           """,
       nativeQuery = true)
   int revoke(
