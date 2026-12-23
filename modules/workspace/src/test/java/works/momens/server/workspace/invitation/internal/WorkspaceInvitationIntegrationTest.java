@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -13,6 +14,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -93,6 +96,51 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
     assertThat(invitation.status()).isEqualTo(InvitationStatus.PENDING);
     verify(membershipWriter)
         .addIfAbsent(new AddMembershipCommand(workspaceId, inviteeId, WorkspaceRole.MEMBER));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "<hong@momens.works>",
+        "홍길동 <hong@momens.works>",
+        "hong@momens.works;",
+        "hong@momens.works, kim@momens.works",
+        "hong",
+        "hong@",
+        "@momens.works",
+        "hong@@momens.works",
+        "hong@momens..works"
+      })
+  @DisplayName("이메일 형식이 아닌 주소로 초대하면 INVITATION_INVALID_EMAIL을 던지고 저장하거나 발송하지 않는다")
+  void createRejectsMalformedEmail(String email) {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-malformed");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+
+    assertThatThrownBy(() ->
+            invitationWriter.create(
+                new CreateInvitationCommand(
+                    workspaceId, inviterId, email, AssignableWorkspaceRole.MEMBER)))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(InvitationErrorCode.INVITATION_INVALID_EMAIL);
+    assertThat(invitationRepository.count()).isZero();
+    verify(emailSender, never()).send(any());
+  }
+
+  @Test
+  @DisplayName("앞뒤 공백과 대문자가 있는 주소는 다듬고 소문자로 바꿔 초대한다")
+  void createNormalizesEmailBeforeValidation() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-normalize");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+    stubWorkspace(workspaceId);
+    stubProfile(inviterId, "admin@momens.works");
+
+    WorkspaceInvitationDetail invitation =
+        invitationWriter.create(
+            new CreateInvitationCommand(
+                workspaceId, inviterId, "  Hong@Momens.Works ", AssignableWorkspaceRole.MEMBER));
+
+    assertThat(invitation.email()).isEqualTo(EMAIL);
   }
 
   /**
