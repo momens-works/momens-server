@@ -129,6 +129,7 @@ class SignalActionExecutorTest {
         List.of(),
         null,
         null,
+        null,
         Instant.EPOCH,
         Instant.EPOCH,
         0L);

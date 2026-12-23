@@ -683,6 +683,7 @@ class ProjectTaskServiceTest {
         List.of(),
         null,
         null,
+        null,
         CREATED_AT,
         CREATED_AT,
         0L);
