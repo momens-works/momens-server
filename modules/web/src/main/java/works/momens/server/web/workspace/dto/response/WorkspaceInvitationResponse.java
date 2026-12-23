@@ -35,6 +35,11 @@ public record WorkspaceInvitationResponse(@Schema(description = "초대 정보")
           Instant revokedAt,
       @JsonInclude(JsonInclude.Include.NON_NULL)
           @Schema(
+              description = "초대를 폐기한 사용자 식별자입니다. 폐기하지 않았거나 폐기한 사용자 기록이 없으면 생략됩니다.",
+              nullable = true)
+          UUID revokedByUserId,
+      @JsonInclude(JsonInclude.Include.NON_NULL)
+          @Schema(
               description = "현재 초대 링크의 이메일 발송 성공을 기록한 시각입니다. 발송 성공 기록이 없으면 생략됩니다.",
               nullable = true)
           Instant lastSentAt,
@@ -52,6 +57,7 @@ public record WorkspaceInvitationResponse(@Schema(description = "초대 정보")
           detail.expiresAt(),
           detail.acceptedAt(),
           detail.revokedAt(),
+          detail.revokedByUserId(),
           detail.lastSentAt(),
           detail.createdAt(),
           detail.updatedAt());

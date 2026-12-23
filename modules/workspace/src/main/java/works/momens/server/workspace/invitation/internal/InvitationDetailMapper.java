@@ -23,6 +23,7 @@ final class InvitationDetailMapper {
         invitation.getExpiresAt(),
         invitation.getAcceptedAt(),
         invitation.getRevokedAt(),
+        invitation.getRevokedByUserId(),
         invitation.getLastSentAt(),
         invitation.getCreatedAt(),
         invitation.getUpdatedAt());

@@ -30,7 +30,7 @@ interface WorkspaceInvitationRepository extends JpaRepository<WorkspaceInvitatio
       value =
           """
           UPDATE workspace_invitations
-          SET token_hash = :tokenHash, status = 'pending', revoked_at = NULL,
+          SET token_hash = :tokenHash, status = 'pending', revoked_at = NULL, revoked_by_user_id = NULL,
               expires_at = :expiresAt, last_sent_at = NULL, updated_at = :now
           WHERE id = :id AND status <> 'accepted'
           """,
@@ -46,11 +46,13 @@ interface WorkspaceInvitationRepository extends JpaRepository<WorkspaceInvitatio
       value =
           """
           UPDATE workspace_invitations
-          SET status = 'revoked', revoked_at = :now, updated_at = :now
+          SET status = 'revoked', revoked_at = :now, revoked_by_user_id = :revokerUserId,
+              updated_at = :now
           WHERE id = :id AND status <> 'accepted'
           """,
       nativeQuery = true)
-  int revoke(@Param("id") UUID id, @Param("now") Instant now);
+  int revoke(
+      @Param("id") UUID id, @Param("revokerUserId") UUID revokerUserId, @Param("now") Instant now);
 
   /**
    * 메일로 보낸 토큰이 아직 현재 토큰일 때만 발송 시각을 기록합니다.
