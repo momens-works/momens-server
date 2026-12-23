@@ -1,6 +1,7 @@
 package works.momens.server.signal.query;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +25,19 @@ class SignalReaderImpl implements SignalReader {
   @Transactional(readOnly = true)
   public Optional<Snapshot> findLive(UUID signalId) {
     return signalRepository.findByIdAndDeletedAtIsNull(signalId).map(SignalReaderImpl::toSnapshot);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<Snapshot> findLiveByIds(UUID workspaceId, Collection<UUID> signalIds) {
+    if (signalIds.isEmpty()) {
+      return List.of();
+    }
+    return signalRepository
+        .findByWorkspaceIdAndIdInAndDeletedAtIsNull(workspaceId, signalIds)
+        .stream()
+        .map(SignalReaderImpl::toSnapshot)
+        .toList();
   }
 
   @Override

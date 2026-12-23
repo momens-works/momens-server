@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import works.momens.server.memory.ConfirmedMemoryDetail;
 import works.momens.server.memory.ConfirmedMemoryStatus;
 import works.momens.server.memory.MemoryCandidateDetail;
@@ -21,10 +22,13 @@ import works.momens.server.project.core.ProjectStatus;
 import works.momens.server.project.milestone.MilestoneDetail;
 import works.momens.server.project.milestone.MilestoneHealthStatus;
 import works.momens.server.project.milestone.MilestoneStatus;
+import works.momens.server.project.task.TaskOrigin;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.task.TaskStatus;
+import works.momens.server.signal.SignalReader;
+import works.momens.server.signal.SignalType;
 import works.momens.server.source.LegacySourceRefDetail;
 import works.momens.server.web.workspace.WorkspaceMemberView;
 import works.momens.server.workspace.core.WorkspaceDetail;
@@ -50,6 +54,7 @@ public record WorkspaceSnapshotResponse(
       List<ProjectDetail> projects,
       List<MilestoneDetail> milestones,
       List<TaskSnapshot> tasks,
+      Map<UUID, SignalReader.Snapshot> originSignalsById,
       List<BlockerDetail> blockers,
       List<MemoryCandidateDetail> candidates,
       List<ConfirmedMemoryDetail> memories,
@@ -60,7 +65,10 @@ public record WorkspaceSnapshotResponse(
         members.stream().map(WorkspaceMemberResponse::from).toList(),
         projects.stream().map(SnapshotProjectResponse::from).toList(),
         milestones.stream().map(SnapshotMilestoneResponse::from).toList(),
-        tasks.stream().map(SnapshotTaskResponse::from).toList(),
+        tasks.stream()
+            .map(task ->
+                SnapshotTaskResponse.from(task, originSignalsById.get(task.originSignalId())))
+            .toList(),
         blockers.stream().map(SnapshotBlockerResponse::from).toList(),
         candidates.stream().map(SnapshotMemoryCandidateResponse::from).toList(),
         memories.stream().map(SnapshotMemoryResponse::from).toList(),
@@ -160,8 +168,11 @@ public record WorkspaceSnapshotResponse(
       @Schema(nullable = true) LocalDate dueDate,
       Instant createdAt,
       Instant updatedAt,
-      long version) {
-    static SnapshotTaskResponse from(TaskSnapshot task) {
+      long version,
+      @Schema(implementation = TaskOrigin.class) String originType,
+      @Schema(nullable = true) @Nullable SnapshotTaskOriginSignalResponse originSignal) {
+    static SnapshotTaskResponse from(
+        TaskSnapshot task, SignalReader.@Nullable Snapshot originSignal) {
       return new SnapshotTaskResponse(
           task.id(),
           task.projectId(),
@@ -177,7 +188,16 @@ public record WorkspaceSnapshotResponse(
           task.dueDate(),
           task.createdAt(),
           task.updatedAt(),
-          task.version());
+          task.version(),
+          task.originType(),
+          originSignal == null ? null : SnapshotTaskOriginSignalResponse.from(originSignal));
+    }
+  }
+
+  public record SnapshotTaskOriginSignalResponse(
+      UUID id, @Schema(implementation = SignalType.class) String type, String title) {
+    static SnapshotTaskOriginSignalResponse from(SignalReader.Snapshot signal) {
+      return new SnapshotTaskOriginSignalResponse(signal.id(), signal.type(), signal.title());
     }
   }
 

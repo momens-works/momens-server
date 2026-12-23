@@ -646,7 +646,9 @@ class McpReadToolServiceTest {
             null,
             now,
             now,
-            0L);
+            0L,
+            "manual",
+            null);
     when(tasks.findSnapshotInWorkspace(workspaceId, taskId)).thenReturn(Optional.of(task));
     when(tasks.listPage(workspaceId, null, null, false, null, null, null, 21))
         .thenReturn(List.of(task));
@@ -777,7 +779,9 @@ class McpReadToolServiceTest {
         null,
         now,
         now,
-        0L);
+        0L,
+        "manual",
+        null);
   }
 
   private MilestoneDetail milestoneForProject(UUID id, UUID parentId) {
@@ -841,7 +845,9 @@ class McpReadToolServiceTest {
             LocalDate.parse("2026-10-01"),
             now,
             now,
-            0L);
+            0L,
+            "manual",
+            null);
     when(projects.listByIds(workspaceId, List.of(projectId))).thenReturn(List.of(project));
     when(projects.listPage(workspaceId, null, null, 21)).thenReturn(List.of(project));
     when(projects.findReferenceCandidates(eq(workspaceId), any(), anyString()))

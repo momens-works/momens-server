@@ -1,6 +1,7 @@
 package works.momens.server.signal;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -9,6 +10,9 @@ import java.util.UUID;
 public interface SignalReader {
 
   Optional<Snapshot> findLive(UUID signalId);
+
+  /** 워크스페이스에 속한 삭제되지 않은 Signal 중 {@code signalIds}에 해당하는 것을 순서 없이 반환합니다. */
+  List<Snapshot> findLiveByIds(UUID workspaceId, Collection<UUID> signalIds);
 
   /** 프로젝트 내에서 생성 시각이 {@code [from, toExclusive)} 범위에 속하는 삭제되지 않은 Signal을 생성 시각 내림차순으로 반환합니다. */
   List<Snapshot> findLiveByCreatedRange(UUID projectId, Instant from, Instant toExclusive);

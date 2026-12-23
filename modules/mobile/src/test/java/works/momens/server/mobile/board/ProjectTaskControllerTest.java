@@ -112,7 +112,9 @@ class ProjectTaskControllerTest {
                 null,
                 Instant.EPOCH,
                 Instant.EPOCH,
-                0L));
+                0L,
+                "manual",
+                null));
 
     mockMvc
         .perform(
@@ -150,7 +152,9 @@ class ProjectTaskControllerTest {
                 null,
                 Instant.EPOCH,
                 Instant.EPOCH,
-                0L));
+                0L,
+                "manual",
+                null));
 
     mockMvc
         .perform(

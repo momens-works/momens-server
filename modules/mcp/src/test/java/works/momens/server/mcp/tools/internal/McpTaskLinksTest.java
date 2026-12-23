@@ -77,6 +77,8 @@ class McpTaskLinksTest {
         null,
         null,
         null,
-        0);
+        0,
+        "manual",
+        null);
   }
 }

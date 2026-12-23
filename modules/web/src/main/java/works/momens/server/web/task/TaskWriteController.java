@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import works.momens.server.common.api.CurrentUser;
+import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.taskupdate.TaskUpdateDetail;
 import works.momens.server.web.dto.response.WebMessageResponse;
 import works.momens.server.web.task.dto.request.CreateTaskUpdateRequest;
@@ -29,6 +30,7 @@ import works.momens.server.web.task.dto.response.WebTaskResponse;
 class TaskWriteController implements TaskWriteControllerDocs {
   private final TaskWriteService taskWriteService;
   private final TaskUpdateService taskUpdateService;
+  private final TaskOriginSignals taskOriginSignals;
 
   @PostMapping(path = "/projects/{projectId}/tasks", version = "1")
   @ResponseStatus(HttpStatus.CREATED)
@@ -36,7 +38,7 @@ class TaskWriteController implements TaskWriteControllerDocs {
       @PathVariable UUID projectId,
       @Valid @RequestBody CreateWebTaskRequest request,
       Principal principal) {
-    return WebTaskResponse.from(
+    TaskSnapshot task =
         taskWriteService.create(
             projectId,
             CurrentUser.id(principal),
@@ -47,7 +49,8 @@ class TaskWriteController implements TaskWriteControllerDocs {
             request.priority(),
             request.roles(),
             request.assigneeId(),
-            request.dueDate()));
+            request.dueDate());
+    return WebTaskResponse.from(task, taskOriginSignals.find(task));
   }
 
   @PatchMapping(path = "/tasks/{taskId}", version = "1")
@@ -55,7 +58,7 @@ class TaskWriteController implements TaskWriteControllerDocs {
       @PathVariable UUID taskId,
       @Valid @RequestBody UpdateWebTaskRequest request,
       Principal principal) {
-    return WebTaskResponse.from(
+    TaskSnapshot task =
         taskWriteService.update(
             taskId,
             CurrentUser.id(principal),
@@ -75,7 +78,8 @@ class TaskWriteController implements TaskWriteControllerDocs {
             request.assigneeIdSet(),
             request.dueDate(),
             request.dueDateSet(),
-            request.version()));
+            request.version());
+    return WebTaskResponse.from(task, taskOriginSignals.find(task));
   }
 
   @DeleteMapping(path = "/tasks/{taskId}", version = "1")

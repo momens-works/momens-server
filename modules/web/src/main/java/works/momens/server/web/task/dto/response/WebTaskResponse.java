@@ -7,6 +7,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import works.momens.server.project.task.TaskOrigin;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskSnapshot;
@@ -36,8 +38,13 @@ public record WebTaskResponse(
     @Schema(description = "마감일", example = "2026-08-31", nullable = true) LocalDate dueDate,
     @Schema(description = "생성 시각(UTC)", example = "2026-08-20T00:00:00Z") Instant createdAt,
     @Schema(description = "수정 시각(UTC)", example = "2026-08-20T00:00:00Z") Instant updatedAt,
-    @Schema(description = "수정 충돌 확인용 버전", minimum = "0") long version) {
-  public static WebTaskResponse from(TaskSnapshot task) {
+    @Schema(description = "수정 충돌 확인용 버전", minimum = "0") long version,
+    @Schema(description = "작업을 만든 방식", implementation = TaskOrigin.class, example = "signal")
+        String originType,
+    @Schema(description = "작업을 만든 Signal. 직접 만든 작업이거나 Signal이 삭제되면 없습니다.", nullable = true)
+        @Nullable TaskOriginSignalResponse originSignal) {
+  public static WebTaskResponse from(
+      TaskSnapshot task, @Nullable TaskOriginSignalResponse originSignal) {
     return new WebTaskResponse(
         task.id(),
         task.projectId(),
@@ -53,6 +60,8 @@ public record WebTaskResponse(
         task.dueDate(),
         task.createdAt(),
         task.updatedAt(),
-        task.version());
+        task.version(),
+        task.originType(),
+        originSignal);
   }
 }

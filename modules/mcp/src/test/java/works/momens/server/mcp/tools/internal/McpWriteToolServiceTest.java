@@ -715,7 +715,9 @@ class McpWriteToolServiceTest {
         LocalDate.parse("2026-10-01"),
         now,
         now,
-        0L);
+        0L,
+        "manual",
+        null);
   }
 
   private MilestoneDetail milestone(UUID id, UUID project, String name) {
