@@ -109,6 +109,7 @@ class ProjectTaskControllerTest {
                 List.of(),
                 null,
                 null,
+                null,
                 Instant.EPOCH,
                 Instant.EPOCH,
                 0L));
@@ -144,6 +145,7 @@ class ProjectTaskControllerTest {
                 "todo",
                 "urgent",
                 List.of(),
+                null,
                 null,
                 null,
                 Instant.EPOCH,

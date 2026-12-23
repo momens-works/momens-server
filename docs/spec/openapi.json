@@ -2877,6 +2877,10 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "creator_id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "description" : {
             "type" : "string"
           },
@@ -4440,6 +4444,11 @@
             "description" : "생성 시각(UTC)",
             "example" : "2026-08-20T00:00:00Z",
             "format" : "date-time",
+            "type" : "string"
+          },
+          "creator_id" : {
+            "description" : "만든 사람 식별자. 만든 사람을 기록하기 전에 만든 작업에는 없습니다.",
+            "format" : "uuid",
             "type" : "string"
           },
           "description" : {
