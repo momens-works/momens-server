@@ -130,6 +130,50 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("웹에서 만든 태스크는 생성·상세·목록·snapshot 응답에 만든 사람을 담고, 만든 사람 기록이 없는 태스크는 creator_id를 생략한다")
+  void exposesCreatorAndOmitsItWhenNotRecorded() throws Exception {
+    UserProfile caller = userService.findOrCreate("web-task-creator@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace();
+    UUID projectId = insertProject(workspaceId, caller.id());
+    UUID legacyTaskId = insertTask(workspaceId, projectId, "MOM-104");
+    addMember(workspaceId, caller.id());
+    String creatorId = caller.id().toString();
+
+    String created =
+        mockMvc
+            .perform(
+                authorized(post("/api/projects/{projectId}/tasks", projectId), caller.id())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\":\"만든 사람\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.creator_id").value(creatorId))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String taskId = JsonPath.read(created, "$.id");
+
+    mockMvc
+        .perform(authorized(get("/api/tasks/{taskId}", taskId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.creator_id").value(creatorId));
+    mockMvc
+        .perform(authorized(get("/api/tasks/{taskId}", legacyTaskId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.creator_id").doesNotExist());
+    mockMvc
+        .perform(authorized(get("/api/projects/{projectId}/tasks", projectId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tasks[?(@.id == '%s')].creator_id", taskId).value(creatorId));
+    mockMvc
+        .perform(
+            authorized(get("/api/workspaces/{workspaceId}/snapshot", workspaceId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tasks[?(@.id == '%s')].creator_id", taskId).value(creatorId))
+        .andExpect(
+            jsonPath("$.tasks[?(@.id == '%s')].creator_id", legacyTaskId.toString()).isEmpty());
+  }
+
+  @Test
   @DisplayName("웹에서 role만 수정해도 version과 updated_at이 갱신되며, 변경된 role 목록이 모바일 상세 조회에 반영된다")
   void patchingOnlyRolesIncrementsVersionAndIsReadableFromMobile() throws Exception {
     UserProfile caller =
