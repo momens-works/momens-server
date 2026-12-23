@@ -23,7 +23,8 @@ interface TaskLinkControllerDocs {
   @Operation(
       operationId = "linkTaskMemory",
       summary = "작업에 메모리 연결",
-      description = "워크스페이스 멤버가 작업에 확정 메모리를 연결합니다. 이미 연결되어 있으면 변경하지 않고 같은 응답을 반환합니다.")
+      description =
+          "워크스페이스 멤버가 작업에 확정 메모리를 연결하고 작업의 수정 시각을 갱신합니다. 이미 연결되어 있으면 연결은 그대로 두고 같은 응답을 반환합니다.")
   @ApiResponse(
       responseCode = "201",
       description = "연결 성공",
@@ -46,7 +47,7 @@ interface TaskLinkControllerDocs {
   @Operation(
       operationId = "unlinkTaskMemory",
       summary = "작업의 메모리 연결 해제",
-      description = "워크스페이스 멤버가 작업과 메모리의 연결을 해제합니다. 해제할 연결이 없으면 404로 응답합니다.")
+      description = "워크스페이스 멤버가 작업과 메모리의 연결을 해제하고 작업의 수정 시각을 갱신합니다. 해제할 연결이 없으면 404로 응답합니다.")
   @ApiResponse(
       responseCode = "200",
       description = "해제 성공",
@@ -67,7 +68,7 @@ interface TaskLinkControllerDocs {
       operationId = "createTaskSourceRef",
       summary = "작업에 링크 첨부",
       description =
-          "워크스페이스 멤버가 입력한 주소로 source-ref를 생성하고 작업에 연결합니다. 같은 주소를 두 번 첨부하면 source-ref가 두 건 생성됩니다.")
+          "워크스페이스 멤버가 입력한 주소로 source-ref를 생성해 작업에 연결하고 작업의 수정 시각을 갱신합니다. 같은 주소를 두 번 첨부하면 source-ref가 두 건 생성됩니다.")
   @ApiResponse(
       responseCode = "201",
       description = "생성 성공",
@@ -84,7 +85,8 @@ interface TaskLinkControllerDocs {
   @Operation(
       operationId = "unlinkTaskSourceRef",
       summary = "작업의 source-ref 연결 해제",
-      description = "워크스페이스 멤버가 작업과 source-ref의 연결을 해제합니다. source-ref 행은 삭제하지 않습니다.")
+      description =
+          "워크스페이스 멤버가 작업과 source-ref의 연결을 해제하고 작업의 수정 시각을 갱신합니다. source-ref 행은 삭제하지 않습니다.")
   @ApiResponse(
       responseCode = "200",
       description = "해제 성공",
