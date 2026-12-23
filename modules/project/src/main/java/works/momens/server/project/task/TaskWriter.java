@@ -18,8 +18,8 @@ public interface TaskWriter {
   /**
    * 태스크에 연결된 컨텍스트가 바뀐 것을 태스크의 수정으로 기록합니다. 호출자의 트랜잭션에 참여합니다.
    *
-   * <p>{@code updated_at}만 갱신하고 {@code version}은 올리지 않습니다. 연결 응답은 version을 돌려주지 않으므로, 올리면 클라이언트가 가진
-   * version으로 보내는 다음 수정이 충돌로 거부됩니다.
+   * <p>{@code updated_at}만 갱신하고 {@code version}은 올리지 않습니다. 컨텍스트 연결은 태스크의 필드를 바꾸지 않으므로 같은 태스크의 필드
+   * 수정과 충돌시키지 않습니다.
    */
   void markContextChanged(UUID taskId);
 
