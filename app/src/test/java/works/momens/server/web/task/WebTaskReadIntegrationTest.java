@@ -258,6 +258,68 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName(
+      "태스크 상세·목록·수정·snapshot 응답은 만든 방식을 담고, Signal로 만든 태스크에는 그 Signal을 담되 Signal이 삭제되면 생략한다")
+  void exposesTaskOriginAndOmitsDeletedSignal() throws Exception {
+    UserProfile caller = userService.findOrCreate("web-task-origin@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace();
+    UUID projectId = insertProject(workspaceId, caller.id());
+    addMember(workspaceId, caller.id());
+    UUID signalId = insertSignal(workspaceId, projectId, "앱 심사 제출 담당 논의");
+    UUID deletedSignalId = insertSignal(workspaceId, projectId, "삭제된 Signal");
+    jdbcTemplate.update(
+        "UPDATE signals SET deleted_at = ? WHERE id = ?",
+        Timestamp.from(Instant.now()),
+        deletedSignalId);
+    String manualTaskId = insertTask(workspaceId, projectId, "MOM-105").toString();
+    String signalTaskId = insertSignalTask(workspaceId, projectId, "MOM-106", signalId).toString();
+    String deletedSignalTaskId =
+        insertSignalTask(workspaceId, projectId, "MOM-107", deletedSignalId).toString();
+
+    mockMvc
+        .perform(authorized(get("/api/tasks/{taskId}", signalTaskId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.origin_type").value("signal"))
+        .andExpect(jsonPath("$.origin_signal.id").value(signalId.toString()))
+        .andExpect(jsonPath("$.origin_signal.type").value("decision"))
+        .andExpect(jsonPath("$.origin_signal.title").value("앱 심사 제출 담당 논의"));
+    mockMvc
+        .perform(authorized(get("/api/tasks/{taskId}", manualTaskId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.origin_type").value("manual"))
+        .andExpect(jsonPath("$.origin_signal").doesNotExist());
+    mockMvc
+        .perform(authorized(get("/api/tasks/{taskId}", deletedSignalTaskId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.origin_type").value("signal"))
+        .andExpect(jsonPath("$.origin_signal").doesNotExist());
+    mockMvc
+        .perform(
+            authorized(patch("/api/tasks/{taskId}", signalTaskId), caller.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"제목 수정\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.origin_signal.id").value(signalId.toString()));
+
+    for (String path : new String[] {"/api/projects/{id}/tasks", "/api/workspaces/{id}/snapshot"}) {
+      UUID id = path.startsWith("/api/projects") ? projectId : workspaceId;
+      mockMvc
+          .perform(authorized(get(path, id), caller.id()))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.tasks[?(@.id == '%s')].origin_type", signalTaskId).value("signal"))
+          .andExpect(
+              jsonPath("$.tasks[?(@.id == '%s')].origin_signal.id", signalTaskId)
+                  .value(signalId.toString()))
+          .andExpect(jsonPath("$.tasks[?(@.id == '%s')].origin_type", manualTaskId).value("manual"))
+          .andExpect(jsonPath("$.tasks[?(@.id == '%s')].origin_signal", manualTaskId).isEmpty())
+          .andExpect(
+              jsonPath("$.tasks[?(@.id == '%s')].origin_type", deletedSignalTaskId).value("signal"))
+          .andExpect(
+              jsonPath("$.tasks[?(@.id == '%s')].origin_signal", deletedSignalTaskId).isEmpty());
+    }
+  }
+
+  @Test
   @DisplayName("없는 태스크는 멤버십 확인보다 먼저 TASK_NOT_FOUND를 응답한다")
   void returnsTaskNotFoundBeforeMembershipCheck() throws Exception {
     UserProfile caller = userService.findOrCreate("web-task-404@momens.works", "홍길동", null);
@@ -475,6 +537,29 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
         workspaceId,
         projectId,
         label);
+    return id;
+  }
+
+  private UUID insertSignalTask(UUID workspaceId, UUID projectId, String label, UUID signalId) {
+    UUID id = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO tasks (id, workspace_id, project_id, label, title, status, priority, origin_type, origin_signal_id) VALUES (?, ?, ?, ?, '태스크', 'todo', 'medium', 'signal', ?)",
+        id,
+        workspaceId,
+        projectId,
+        label,
+        signalId);
+    return id;
+  }
+
+  private UUID insertSignal(UUID workspaceId, UUID projectId, String title) {
+    UUID id = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO signals (id, workspace_id, project_id, type, title, description) VALUES (?, ?, ?, 'decision', ?, '설명')",
+        id,
+        workspaceId,
+        projectId,
+        title);
     return id;
   }
 
