@@ -45,6 +45,12 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
               + "@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
               + "(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$");
 
+  /**
+   * RFC 5321이 허용하는 주소의 최대 길이입니다. {@link #EMAIL_FORMAT}은 도메인의 점마다 재귀하므로 이보다 긴 입력을 검사하면 스택이 넘칠 수 있어,
+   * 정규식보다 먼저 길이를 검사합니다.
+   */
+  private static final int MAX_EMAIL_LENGTH = 254;
+
   private final WorkspaceInvitationRepository repository;
   private final PendingInvitationUpserter upserter;
   private final TransactionTemplate transactionTemplate;
@@ -73,7 +79,7 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
   @Override
   public WorkspaceInvitationDetail create(CreateInvitationCommand command) {
     String email = normalizeEmail(command.email());
-    if (!EMAIL_FORMAT.matcher(email).matches()) {
+    if (email.length() > MAX_EMAIL_LENGTH || !EMAIL_FORMAT.matcher(email).matches()) {
       throw new BusinessException(
           InvitationErrorCode.INVITATION_INVALID_EMAIL,
           Map.of("email", String.valueOf(command.email())));
