@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.user.UserProfile;
@@ -37,6 +38,13 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
 
   private static final Duration TIME_TO_LIVE = Duration.ofDays(7);
 
+  /** 브라우저가 {@code <input type="email">}을 검사하는 WHATWG HTML 표준의 이메일 형식입니다. */
+  private static final Pattern EMAIL_FORMAT =
+      Pattern.compile(
+          "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+"
+              + "@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
+              + "(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$");
+
   private final WorkspaceInvitationRepository repository;
   private final PendingInvitationUpserter upserter;
   private final TransactionTemplate transactionTemplate;
@@ -65,7 +73,7 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
   @Override
   public WorkspaceInvitationDetail create(CreateInvitationCommand command) {
     String email = normalizeEmail(command.email());
-    if (email.isEmpty()) {
+    if (!EMAIL_FORMAT.matcher(email).matches()) {
       throw new BusinessException(
           InvitationErrorCode.INVITATION_INVALID_EMAIL,
           Map.of("email", String.valueOf(command.email())));
