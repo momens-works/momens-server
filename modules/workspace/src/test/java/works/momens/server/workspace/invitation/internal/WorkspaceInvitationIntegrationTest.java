@@ -47,6 +47,7 @@ import works.momens.server.workspace.invitation.CreateInvitationCommand;
 import works.momens.server.workspace.invitation.InvitationErrorCode;
 import works.momens.server.workspace.invitation.InvitationStatus;
 import works.momens.server.workspace.invitation.ResendInvitationCommand;
+import works.momens.server.workspace.invitation.RevokeInvitationCommand;
 import works.momens.server.workspace.invitation.WorkspaceInvitationAcceptor;
 import works.momens.server.workspace.invitation.WorkspaceInvitationDetail;
 import works.momens.server.workspace.invitation.WorkspaceInvitationWriter;
@@ -305,6 +306,31 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
 
     assertThat(firstResend.lastSentAt()).isNull();
     assertThat(storedLastSentAt(sent.id())).isNull();
+  }
+
+  @Test
+  @DisplayName("폐기하면 폐기한 사용자를 기록하고, 폐기한 초대를 Resend하면 그 기록을 비운다")
+  void revokeRecordsRevokerUntilResend() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-revoke");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+    UUID revokerId = WorkspaceSeedSql.insertUser(entityManager, "owner@momens.works");
+    stubWorkspace(workspaceId);
+    stubProfile(inviterId, "admin@momens.works");
+    WorkspaceInvitationDetail sent = create(workspaceId, inviterId);
+
+    WorkspaceInvitationDetail revoked =
+        invitationWriter.revoke(new RevokeInvitationCommand(workspaceId, sent.id(), revokerId));
+
+    assertThat(revoked.status()).isEqualTo(InvitationStatus.REVOKED);
+    assertThat(revoked.revokedByUserId()).isEqualTo(revokerId);
+    assertThat(revoked.inviterId()).isEqualTo(inviterId);
+
+    WorkspaceInvitationDetail resent =
+        invitationWriter.resend(new ResendInvitationCommand(workspaceId, sent.id(), inviterId));
+
+    assertThat(resent.status()).isEqualTo(InvitationStatus.PENDING);
+    assertThat(resent.revokedAt()).isNull();
+    assertThat(resent.revokedByUserId()).isNull();
   }
 
   private WorkspaceInvitationDetail create(UUID workspaceId, UUID inviterId) {
