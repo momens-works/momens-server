@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
 import java.util.Map;
 import java.util.UUID;
@@ -141,7 +142,7 @@ class WebTaskLinkIntegrationTest extends AbstractPostgresIntegrationTest {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    UUID sourceRefId = UUID.fromString(body.replaceAll(".*\"id\"\\s*:\\s*\"([^\"]+)\".*", "$1"));
+    UUID sourceRefId = UUID.fromString(JsonPath.read(body, "$.id"));
     assertTouchedWithoutVersionBump(taskId);
 
     resetUpdatedAt(taskId);
