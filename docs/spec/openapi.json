@@ -1445,6 +1445,11 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "revoked_by_user_id" : {
+            "description" : "초대를 폐기한 사용자 식별자입니다. 폐기하지 않았거나 폐기한 사용자 기록이 없으면 생략됩니다.",
+            "format" : "uuid",
+            "type" : "string"
+          },
           "role" : {
             "description" : "초대 수락 시 부여할 권한입니다.",
             "enum" : [
