@@ -14,5 +14,7 @@ public record UpdateMeRequest(
     @Schema(description = "직무", example = "Engineer", maxLength = 255, nullable = true)
         @Size(max = 255)
         String jobRole,
-    @Schema(description = "팀원에게 표시할 프로필 이미지. `initials`를 고르면 팀원이 받는 응답의 `avatar_url`이 비워집니다.")
+    @Schema(
+            description =
+                "프로필 사진과 이니셜 중 표시할 것. `initials`를 고르면 `/api/me`를 제외한 응답에서 이 사용자의 `avatar_url`이 null이거나 생략됩니다.")
         AvatarPreference avatarPreference) {}

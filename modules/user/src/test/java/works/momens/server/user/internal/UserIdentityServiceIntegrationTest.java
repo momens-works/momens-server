@@ -47,7 +47,7 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
     assertThat(created.id()).isNotNull();
     assertThat(created.email()).isEqualTo("new@momens.works");
     assertThat(created.name()).isEqualTo("홍길동");
-    assertThat(created.avatarUrl()).isEqualTo("https://a/x.png");
+    assertThat(created.storedAvatarUrl()).isEqualTo("https://a/x.png");
     assertThat(
             userIdentityRepository
                 .findByProviderAndProviderUserId(UserService.PROVIDER_GOOGLE, "sub-new")
@@ -76,7 +76,7 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
 
       assertThat(second.id()).isEqualTo(first.id());
       assertThat(second.name()).isEqualTo("직접 수정");
-      assertThat(second.avatarUrl()).isEqualTo("https://a/y.png");
+      assertThat(second.storedAvatarUrl()).isEqualTo("https://a/y.png");
       assertThat(userService.getProfile(first.id()).name()).isEqualTo("직접 수정");
     } finally {
       new TransactionTemplate(transactionManager)

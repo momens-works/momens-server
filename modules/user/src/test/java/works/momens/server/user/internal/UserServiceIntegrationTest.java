@@ -39,7 +39,7 @@ class UserServiceIntegrationTest extends AbstractPostgresIntegrationTest {
     assertThat(created.id()).isNotNull();
     assertThat(created.email()).isEqualTo("new@momens.works");
     assertThat(created.name()).isEqualTo("홍길동");
-    assertThat(created.avatarUrl()).isEqualTo("https://a/x.png");
+    assertThat(created.storedAvatarUrl()).isEqualTo("https://a/x.png");
     assertThat(created.jobRole()).isNull();
   }
 
@@ -59,7 +59,7 @@ class UserServiceIntegrationTest extends AbstractPostgresIntegrationTest {
 
     assertThat(second.id()).isEqualTo(first.id());
     assertThat(second.name()).isEqualTo("이전");
-    assertThat(second.avatarUrl()).isEqualTo("https://a/y.png");
+    assertThat(second.storedAvatarUrl()).isEqualTo("https://a/y.png");
 
     userRepository.deleteById(second.id());
     TestTransaction.flagForCommit();
@@ -97,7 +97,7 @@ class UserServiceIntegrationTest extends AbstractPostgresIntegrationTest {
 
     UserProfile reloaded = userService.getProfile(created.id());
     assertThat(reloaded.avatarPreference()).isEqualTo(AvatarPreference.INITIALS);
-    assertThat(reloaded.avatarUrl()).isEqualTo("https://a/new.png");
+    assertThat(reloaded.storedAvatarUrl()).isEqualTo("https://a/new.png");
     assertThat(reloaded.visibleAvatarUrl()).isNull();
   }
 
