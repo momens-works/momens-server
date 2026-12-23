@@ -148,7 +148,7 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
         requireNotAccepted(command.workspaceId(), command.invitationId());
     return transactionTemplate.execute(status -> {
       Instant now = clock.instant();
-      if (repository.revoke(invitation.id(), now) == 0) {
+      if (repository.revoke(invitation.id(), command.revokerUserId(), now) == 0) {
         throw alreadyAccepted(invitation.id());
       }
       return detail(invitation.id());

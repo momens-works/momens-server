@@ -13,6 +13,7 @@ public record WorkspaceInvitationDetail(
     Instant expiresAt,
     Instant acceptedAt,
     Instant revokedAt,
+    UUID revokedByUserId,
     Instant lastSentAt,
     Instant createdAt,
     Instant updatedAt) {}

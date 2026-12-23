@@ -54,7 +54,8 @@ class WorkspaceInvitationService {
 
   WorkspaceInvitationDetail revoke(UUID workspaceId, UUID userId, UUID invitationId) {
     requireAdmin(workspaceId, userId);
-    return workspaceInvitationWriter.revoke(new RevokeInvitationCommand(workspaceId, invitationId));
+    return workspaceInvitationWriter.revoke(
+        new RevokeInvitationCommand(workspaceId, invitationId, userId));
   }
 
   void addMember(UUID workspaceId, UUID userId, String email, AssignableWorkspaceRole role) {
