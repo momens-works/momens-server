@@ -141,6 +141,6 @@ class DevTokenIntegrationTest extends AbstractPostgresIntegrationTest {
     // dev 토큰 발급은 findByEmail로 기존 사용자를 먼저 조회하므로 저장된 프로필이 유지되어야 합니다.
     UserProfile after = userService.getProfile(userId);
     assertThat(after.name()).isEqualTo("홍길동");
-    assertThat(after.avatarUrl()).isEqualTo("https://example.com/a.png");
+    assertThat(after.storedAvatarUrl()).isEqualTo("https://example.com/a.png");
   }
 }

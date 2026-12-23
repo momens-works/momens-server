@@ -18,7 +18,7 @@ public record UserResponse(
             example = "https://cdn.momens.works/avatars/abc.png",
             nullable = true)
         String avatarUrl,
-    @Schema(description = "팀원에게 표시할 프로필 이미지") AvatarPreference avatarPreference,
+    @Schema(description = "프로필 사진과 이니셜 중 표시할 것") AvatarPreference avatarPreference,
     @Schema(description = "직무. 미설정이면 null로 포함됩니다.", example = "Engineer", nullable = true)
         String jobRole,
     @Schema(description = "생성 시각(UTC)", example = "2026-06-24T00:00:00Z") Instant createdAt,
@@ -29,7 +29,7 @@ public record UserResponse(
         p.id(),
         p.email(),
         p.name(),
-        p.avatarUrl(),
+        p.storedAvatarUrl(),
         p.avatarPreference(),
         p.jobRole(),
         p.createdAt(),
