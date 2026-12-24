@@ -38,8 +38,8 @@ class ProjectSubDomainBoundaryTests {
   }
 
   /**
-   * 허용한 의존 방향은 milestone -> core, task -> core, task -> milestone, taskupdate -> task, decision ->
-   * core, task -> mention, taskupdate -> mention입니다.
+   * 허용한 의존 방향은 milestone -> core, task -> core, task -> milestone, task -> blocker, taskupdate ->
+   * task, decision -> core, task -> mention, taskupdate -> mention입니다.
    *
    * <p>core는 어떤 하위 도메인도 참조하지 않습니다. 진행률처럼 task를 읽어야 하는 계산은 task가 소유합니다. blocker는 호출자가 확인한 workspace와
    * 대상 식별자를 사용하므로 다른 하위 도메인에 의존하지 않습니다. mention은 task와 taskupdate가 함께 쓰는 멘션 추출·검증만 담당하므로 다른 하위 도메인에
@@ -54,7 +54,7 @@ class ProjectSubDomainBoundaryTests {
     denyDependency(
         "blocker", List.of("core", "task", "taskupdate", "milestone", "decision", "mention"));
     denyDependency("milestone", List.of("task", "taskupdate", "blocker", "decision", "mention"));
-    denyDependency("task", List.of("taskupdate", "blocker", "decision"));
+    denyDependency("task", List.of("taskupdate", "decision"));
     denyDependency("taskupdate", List.of("core", "milestone", "blocker", "decision"));
     denyDependency(
         "mention", List.of("core", "task", "taskupdate", "milestone", "blocker", "decision"));

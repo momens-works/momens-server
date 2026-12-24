@@ -19,6 +19,7 @@ import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.ExpectedVersion;
 import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.outbox.OutboxAppender;
+import works.momens.server.project.blocker.BlockerWriter;
 import works.momens.server.project.mention.MentionParser;
 import works.momens.server.project.mention.MentionedMemberValidator;
 import works.momens.server.project.milestone.MilestoneDirectory;
@@ -29,6 +30,7 @@ import works.momens.server.project.task.TaskErrorCode;
 import works.momens.server.project.task.TaskPolicy;
 import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskSnapshot;
+import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.task.TaskWriter;
 import works.momens.server.project.task.UpdateTaskCommand;
 import works.momens.server.workspace.label.LabelAllocator;
@@ -49,6 +51,7 @@ class TaskWriterImpl implements TaskWriter {
   private final LabelAllocator labelAllocator;
   private final OutboxAppender outboxAppender;
   private final MentionedMemberValidator mentionedMemberValidator;
+  private final BlockerWriter blockerWriter;
 
   @Override
   @Transactional
@@ -92,6 +95,7 @@ class TaskWriterImpl implements TaskWriter {
     validateChecklistItemIds(task, command.checklistItems());
     task.replaceChecklist(command.checklistItems());
     appendUpdatedEventIfChanged(task, before);
+    resolveBlockersIfClosed(task, before);
     taskRepository.flush();
     return TaskDetailMapper.toDetail(task);
   }
@@ -132,6 +136,7 @@ class TaskWriterImpl implements TaskWriter {
         command.dueDate(),
         command.dueDateSet());
     appendUpdatedEventIfChanged(task, before);
+    resolveBlockersIfClosed(task, before);
     taskRepository.flush();
     return TaskSnapshotMapper.toSnapshot(task);
   }
@@ -291,6 +296,13 @@ class TaskWriterImpl implements TaskWriter {
         EVENT_TASK_UPDATED,
         Map.of(),
         EVENT_TASK_UPDATED + ":" + taskId + ":" + UUID.randomUUID());
+  }
+
+  private void resolveBlockersIfClosed(Task task, TaskRowFields before) {
+    boolean closed = TaskStatus.from(task.getStatus()).filter(TaskStatus::isClosed).isPresent();
+    if (closed && !task.getStatus().equals(before.status())) {
+      blockerWriter.resolveActiveForTask(task.getWorkspaceId(), task.getId());
+    }
   }
 
   private record TaskRowFields(

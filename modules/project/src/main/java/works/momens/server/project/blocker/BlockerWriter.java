@@ -9,5 +9,8 @@ public interface BlockerWriter {
 
   void resolve(UUID workspaceId, UUID blockerId);
 
+  /** 태스크의 active blocker를 모두 해결합니다. 이미 해결된 blocker의 해결 시각은 바꾸지 않습니다. */
+  void resolveActiveForTask(UUID workspaceId, UUID taskId);
+
   void delete(UUID workspaceId, UUID blockerId);
 }

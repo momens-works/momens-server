@@ -1,6 +1,7 @@
 package works.momens.server.project.blocker.internal;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -36,13 +37,23 @@ class BlockerWriterImpl implements BlockerWriter {
     // 잠금을 얻은 뒤 한 시각으로 세 컬럼만 갱신합니다. JPA auditing과 별도 시계를 쓰지 않습니다.
     blockerRepository.resolve(
         workspaceId, blockerId, BlockerStatus.RESOLVED.value(), Instant.now());
-    outboxAppender.appendWithIdempotencyKey(
-        workspaceId,
-        "blocker",
-        blockerId.toString(),
-        "blocker.resolved",
-        Map.of(),
-        "blocker.resolved:" + blockerId + ":" + UUID.randomUUID());
+    appendResolvedEvent(workspaceId, blockerId);
+  }
+
+  @Override
+  @Transactional
+  public void resolveActiveForTask(UUID workspaceId, UUID taskId) {
+    List<UUID> blockerIds =
+        blockerRepository
+            .findByTaskForUpdate(workspaceId, taskId, BlockerStatus.ACTIVE.value())
+            .stream()
+            .map(Blocker::getId)
+            .toList();
+    if (blockerIds.isEmpty()) {
+      return;
+    }
+    blockerRepository.resolveAll(blockerIds, BlockerStatus.RESOLVED.value(), Instant.now());
+    blockerIds.forEach(blockerId -> appendResolvedEvent(workspaceId, blockerId));
   }
 
   @Override
@@ -53,6 +64,16 @@ class BlockerWriterImpl implements BlockerWriter {
     blockerRepository.flush();
     outboxAppender.append(
         workspaceId, "blocker", blockerId.toString(), "blocker.deleted", Map.of());
+  }
+
+  private void appendResolvedEvent(UUID workspaceId, UUID blockerId) {
+    outboxAppender.appendWithIdempotencyKey(
+        workspaceId,
+        "blocker",
+        blockerId.toString(),
+        "blocker.resolved",
+        Map.of(),
+        "blocker.resolved:" + blockerId + ":" + UUID.randomUUID());
   }
 
   private Blocker findBlocker(UUID workspaceId, UUID blockerId) {
