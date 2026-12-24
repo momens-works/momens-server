@@ -78,7 +78,9 @@ interface WorkspaceMemberControllerDocs {
   @Operation(
       operationId = "removeWorkspaceMember",
       summary = "워크스페이스 멤버 제거",
-      description = "멤버를 워크스페이스에서 제거합니다. admin 또는 owner 권한이 필요하며 자기 자신과 owner인 멤버는 제거할 수 없습니다.")
+      description =
+          "멤버를 워크스페이스에서 제거합니다. admin 또는 owner 권한이 필요하며 자기 자신과 owner인 멤버는 제거할 수 없습니다."
+              + " 제거한 멤버의 이메일로 보낸 대기 중인 초대도 함께 폐기합니다.")
   @ApiResponse(
       responseCode = "200",
       description = "제거 성공",

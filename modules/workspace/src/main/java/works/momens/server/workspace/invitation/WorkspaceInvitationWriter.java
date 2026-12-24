@@ -16,4 +16,11 @@ public interface WorkspaceInvitationWriter {
   WorkspaceInvitationDetail resend(ResendInvitationCommand command);
 
   WorkspaceInvitationDetail revoke(RevokeInvitationCommand command);
+
+  /**
+   * 사용자의 이메일로 보낸 대기 중인 초대를 모두 폐기합니다. 멤버십이 끝나는 사용자가 그 전에 받은 초대로 다시 들어오지 못하게 할 때 사용합니다.
+   *
+   * <p>호출자의 트랜잭션에 참여합니다. 사용자가 없으면 아무것도 하지 않습니다.
+   */
+  void revokePendingForInvitee(RevokeInviteeInvitationsCommand command);
 }

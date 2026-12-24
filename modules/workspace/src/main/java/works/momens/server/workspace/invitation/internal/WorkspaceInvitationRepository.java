@@ -63,6 +63,22 @@ interface WorkspaceInvitationRepository extends JpaRepository<WorkspaceInvitatio
   int revoke(
       @Param("id") UUID id, @Param("revokerUserId") UUID revokerUserId, @Param("now") Instant now);
 
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+      value =
+          """
+          UPDATE workspace_invitations
+          SET status = 'revoked', revoked_at = :now, revoked_by_user_id = :revokerUserId,
+              updated_at = :now
+          WHERE workspace_id = :workspaceId AND lower(email) = :email AND status = 'pending'
+          """,
+      nativeQuery = true)
+  int revokePendingByEmail(
+      @Param("workspaceId") UUID workspaceId,
+      @Param("email") String email,
+      @Param("revokerUserId") UUID revokerUserId,
+      @Param("now") Instant now);
+
   /**
    * 메일로 보낸 토큰이 아직 현재 토큰일 때만 발송 시각을 기록합니다.
    *

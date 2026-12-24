@@ -6,6 +6,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.web.WorkspaceAccessChecker;
+import works.momens.server.workspace.invitation.RevokeInviteeInvitationsCommand;
+import works.momens.server.workspace.invitation.WorkspaceInvitationWriter;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.ChangeMembershipRoleCommand;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
@@ -24,6 +26,7 @@ class WorkspaceMemberService {
   private final WorkspaceAccessChecker workspaceAccessChecker;
   private final WorkspaceMemberListService workspaceMemberListService;
   private final WorkspaceMembershipWriter workspaceMembershipWriter;
+  private final WorkspaceInvitationWriter workspaceInvitationWriter;
 
   /**
    * 워크스페이스 존재 여부를 확인한 뒤 멤버 목록 조회를 {@link WorkspaceMemberListService}에 위임합니다. 정렬 기준과 사용자 정보 결합은 해당
@@ -56,6 +59,9 @@ class WorkspaceMemberService {
   public void remove(UUID workspaceId, UUID userId, UUID targetUserId) {
     workspaceAccessChecker.requireWorkspaceExists(workspaceId);
     workspaceAccessChecker.requireRoleAtLeast(workspaceId, userId, WorkspaceRole.ADMIN);
+    // 초대 행을 멤버십보다 먼저 잠급니다. 같은 사용자의 초대 수락은 초대 행을 잠근 뒤 멤버십을 추가하므로, 순서가 반대면 서로를 기다릴 수 있습니다.
+    workspaceInvitationWriter.revokePendingForInvitee(
+        new RevokeInviteeInvitationsCommand(workspaceId, targetUserId, userId));
     workspaceMembershipWriter.remove(
         new RemoveMembershipCommand(workspaceId, userId, targetUserId));
   }
