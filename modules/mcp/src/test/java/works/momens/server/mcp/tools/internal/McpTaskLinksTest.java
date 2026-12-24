@@ -73,6 +73,7 @@ class McpTaskLinksTest {
         "medium",
         List.of(),
         null,
+        List.of(),
         null,
         null,
         null,

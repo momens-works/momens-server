@@ -2904,6 +2904,14 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "collaborator_ids" : {
+            "description" : "협업자 사용자 식별자 목록입니다. 식별자 문자열 순으로 정렬되며, 협업자가 없으면 빈 배열을 반환합니다. 워크스페이스를 떠난 사용자도 담당자와 같이 남을 수 있습니다.",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "created_at" : {
             "format" : "date-time",
             "type" : "string"
@@ -2988,6 +2996,7 @@
           }
         },
         "required" : [
+          "collaborator_ids",
           "created_at",
           "id",
           "origin_type",
@@ -3993,6 +4002,16 @@
             "type" : "string",
             "writeOnly" : true
           },
+          "collaborator_ids" : {
+            "description" : "협업자 사용자 식별자 목록. 보낸 목록으로 교체하며, 빈 배열이면 협업자를 모두 제거합니다. 생략하면 기존 값을 유지하며, null은 허용하지 않습니다. 새로 추가하는 사용자는 작업의 워크스페이스 멤버여야 합니다.",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array",
+            "uniqueItems" : true,
+            "writeOnly" : true
+          },
           "description" : {
             "description" : "작업 설명. null이면 설명을 제거합니다. `[@표시이름](momens://user/<UUID>)` 링크는 멘션으로 저장합니다.",
             "type" : "string",
@@ -4531,6 +4550,14 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "collaborator_ids" : {
+            "description" : "협업자 사용자 식별자 목록입니다. 식별자 문자열 순으로 정렬되며, 협업자가 없으면 빈 배열을 반환합니다. 워크스페이스를 떠난 사용자도 담당자와 같이 남을 수 있습니다.",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "created_at" : {
             "description" : "생성 시각(UTC)",
             "example" : "2026-08-20T00:00:00Z",
@@ -4641,6 +4668,7 @@
           }
         },
         "required" : [
+          "collaborator_ids",
           "created_at",
           "id",
           "origin_type",

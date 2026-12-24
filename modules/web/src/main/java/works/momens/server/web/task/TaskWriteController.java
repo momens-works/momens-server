@@ -71,6 +71,8 @@ class TaskWriteController implements TaskWriteControllerDocs {
         request.milestoneIdSet(),
         request.assigneeId(),
         request.assigneeIdSet(),
+        request.collaboratorIds(),
+        request.collaboratorIdsSet(),
         request.dueDate(),
         request.dueDateSet(),
         request.version());

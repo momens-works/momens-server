@@ -128,6 +128,7 @@ class SignalActionExecutorTest {
         priority,
         List.of(),
         null,
+        List.of(),
         null,
         null,
         Instant.EPOCH,

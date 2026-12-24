@@ -711,6 +711,7 @@ class McpWriteToolServiceTest {
         "medium",
         List.of(),
         userId,
+        List.of(),
         null,
         LocalDate.parse("2026-10-01"),
         now,

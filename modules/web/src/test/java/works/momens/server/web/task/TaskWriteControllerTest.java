@@ -136,6 +136,8 @@ class TaskWriteControllerTest {
             anyBoolean(),
             any(),
             anyBoolean(),
+            any(),
+            anyBoolean(),
             isNull()))
         .thenReturn(task());
 
@@ -204,6 +206,8 @@ class TaskWriteControllerTest {
             anyBoolean(),
             any(),
             anyBoolean(),
+            any(),
+            anyBoolean(),
             isNull()))
         .thenReturn(task());
 
@@ -234,6 +238,8 @@ class TaskWriteControllerTest {
             eq(false),
             isNull(),
             eq(true),
+            isNull(),
+            eq(false),
             isNull(),
             eq(false),
             isNull());
@@ -294,6 +300,7 @@ class TaskWriteControllerTest {
             "medium",
             List.of(),
             null,
+            List.of(),
             null,
             LocalDate.parse("2026-08-31"),
             Instant.parse("2026-08-21T00:00:00Z"),

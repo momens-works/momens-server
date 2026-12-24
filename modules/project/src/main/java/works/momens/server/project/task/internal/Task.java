@@ -14,6 +14,7 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -101,6 +102,13 @@ class Task extends BaseEntity {
   @Column(name = "mentioned_user_id", nullable = false, columnDefinition = "uuid")
   private Set<UUID> mentionedUserIds = new HashSet<>();
 
+  /** 협업자 목록입니다. role 목록처럼 여러 태스크의 목록을 한 번의 쿼리로 조회합니다. */
+  @ElementCollection
+  @CollectionTable(name = "task_collaborators", joinColumns = @JoinColumn(name = "task_id"))
+  @Column(name = "user_id", nullable = false, columnDefinition = "uuid")
+  @BatchSize(size = 100)
+  private Set<UUID> collaboratorIds = new HashSet<>();
+
   @Column(name = "origin_type", nullable = false)
   private String originType;
 
@@ -184,6 +192,8 @@ class Task extends BaseEntity {
       boolean milestoneSet,
       UUID assigneeId,
       boolean assigneeSet,
+      Set<UUID> collaboratorIds,
+      boolean collaboratorsSet,
       LocalDate dueDate,
       boolean dueDateSet) {
     if (titleSet) {
@@ -208,6 +218,10 @@ class Task extends BaseEntity {
     if (assigneeSet) {
       this.assigneeId = assigneeId;
     }
+    if (collaboratorsSet) {
+      this.collaboratorIds.retainAll(collaboratorIds);
+      this.collaboratorIds.addAll(collaboratorIds);
+    }
     if (dueDateSet) {
       this.dueDate = dueDate;
     }
@@ -215,6 +229,18 @@ class Task extends BaseEntity {
 
   List<String> roleValues() {
     return roles.stream().map(TaskRole::value).toList();
+  }
+
+  /** 응답 순서를 일정하게 유지하기 위해 식별자 문자열 순으로 정렬합니다. */
+  List<UUID> sortedCollaboratorIds() {
+    return collaboratorIds.stream().sorted(Comparator.comparing(UUID::toString)).toList();
+  }
+
+  /** 전달받은 협업자 중 아직 저장되지 않은 사용자를 반환합니다. */
+  Set<UUID> newCollaborators(Set<UUID> userIds) {
+    return userIds.stream()
+        .filter(userId -> !collaboratorIds.contains(userId))
+        .collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
   void checklistChanged() {

@@ -66,6 +66,10 @@ public final class UpdateWebTaskRequest {
 
   private boolean assigneeIdSet;
 
+  @UniqueElements private List<@NotNull UUID> collaboratorIds;
+
+  private boolean collaboratorIdsSet;
+
   private LocalDate dueDate;
 
   private boolean dueDateSet;
@@ -122,6 +126,19 @@ public final class UpdateWebTaskRequest {
   public void setAssigneeId(UUID value) {
     assigneeId = value;
     assigneeIdSet = true;
+  }
+
+  @ArraySchema(
+      arraySchema =
+          @Schema(
+              description =
+                  "협업자 사용자 식별자 목록. 보낸 목록으로 교체하며, 빈 배열이면 협업자를 모두 제거합니다. 생략하면 기존 값을 유지하며, null은 허용하지 않습니다. 새로 추가하는 사용자는 작업의 워크스페이스 멤버여야 합니다."),
+      schema = @Schema(format = "uuid"),
+      uniqueItems = true)
+  @JsonSetter("collaborator_ids")
+  public void setCollaboratorIds(List<UUID> value) {
+    collaboratorIds = value;
+    collaboratorIdsSet = true;
   }
 
   @Schema(description = "마감일. null이면 마감일을 제거합니다.", format = "date")
@@ -192,6 +209,15 @@ public final class UpdateWebTaskRequest {
   @Schema(hidden = true)
   public boolean assigneeIdSet() {
     return assigneeIdSet;
+  }
+
+  public List<UUID> collaboratorIds() {
+    return collaboratorIds;
+  }
+
+  @Schema(hidden = true)
+  public boolean collaboratorIdsSet() {
+    return collaboratorIdsSet;
   }
 
   public LocalDate dueDate() {

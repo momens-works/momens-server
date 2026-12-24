@@ -104,6 +104,8 @@ class TaskWriteServiceTest {
         false,
         null,
         false,
+        null,
+        false,
         null);
 
     ArgumentCaptor<PatchTaskCommand> captor = ArgumentCaptor.captor();
@@ -116,7 +118,7 @@ class TaskWriteServiceTest {
     assertThatThrownBy(() ->
             service.update(
                 TASK_ID, USER_ID, null, false, null, false, null, true, null, false, null, false,
-                null, false, null, false, null, false, null))
+                null, false, null, false, null, false, null, false, null))
         .isInstanceOf(BusinessException.class);
   }
 
@@ -133,6 +135,7 @@ class TaskWriteServiceTest {
         "medium",
         List.of(),
         null,
+        List.of(),
         null,
         null,
         Instant.EPOCH,

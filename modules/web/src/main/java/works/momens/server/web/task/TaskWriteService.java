@@ -90,6 +90,8 @@ class TaskWriteService {
       boolean milestoneSet,
       UUID assigneeId,
       boolean assigneeSet,
+      List<UUID> collaboratorIds,
+      boolean collaboratorsSet,
       LocalDate dueDate,
       boolean dueDateSet,
       Long version) {
@@ -105,6 +107,9 @@ class TaskWriteService {
     }
     if (rolesSet && roles == null) {
       throw FieldValidationException.forField("roles");
+    }
+    if (collaboratorsSet && collaboratorIds == null) {
+      throw FieldValidationException.forField("collaborator_ids");
     }
     boolean effectiveTitleSet = titleSet && !title.isEmpty();
     TaskSnapshot task =
@@ -125,6 +130,8 @@ class TaskWriteService {
                 milestoneSet,
                 assigneeId,
                 assigneeSet,
+                collaboratorsSet ? Set.copyOf(collaboratorIds) : null,
+                collaboratorsSet,
                 dueDate,
                 dueDateSet,
                 version));

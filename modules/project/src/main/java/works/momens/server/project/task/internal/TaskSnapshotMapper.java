@@ -19,6 +19,7 @@ final class TaskSnapshotMapper {
         task.getPriority(),
         task.roleValues(),
         task.getAssigneeId(),
+        task.sortedCollaboratorIds(),
         task.getCreatorId(),
         task.getDueDate(),
         task.getCreatedAt(),
