@@ -3,6 +3,7 @@ package works.momens.server.workspace.membership.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,6 +54,22 @@ class WorkspaceMembershipWriterIntegrationTest extends AbstractPostgresIntegrati
     entityManager.clear();
 
     assertThat(readRole(workspaceId, member)).isEqualTo("admin");
+  }
+
+  @Test
+  @DisplayName("같은 역할로 변경하면 updated_at을 유지한다")
+  void changeRoleToSameRoleKeepsUpdatedAt() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-same-role");
+    UUID member = WorkspaceSeedSql.insertUser(entityManager, "same-role@momens.works");
+    addMember(workspaceId, member, "admin");
+    entityManager.flush();
+    entityManager.clear();
+    Instant before = readUpdatedAt(workspaceId, member);
+
+    workspaceMembershipWriter.changeRole(
+        new ChangeMembershipRoleCommand(workspaceId, member, AssignableWorkspaceRole.ADMIN));
+
+    assertThat(readUpdatedAt(workspaceId, member)).isEqualTo(before);
   }
 
   @Test
@@ -178,6 +195,13 @@ class WorkspaceMembershipWriterIntegrationTest extends AbstractPostgresIntegrati
   private void addMember(UUID workspaceId, UUID userId, String role) {
     workspaceMemberRepository.save(
         WorkspaceMember.builder().workspaceId(workspaceId).userId(userId).role(role).build());
+  }
+
+  private Instant readUpdatedAt(UUID workspaceId, UUID userId) {
+    return workspaceMemberRepository
+        .findByWorkspaceIdAndUserId(workspaceId, userId)
+        .orElseThrow()
+        .getUpdatedAt();
   }
 
   private String readRole(UUID workspaceId, UUID userId) {
