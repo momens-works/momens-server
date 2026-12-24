@@ -235,7 +235,7 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("snapshot은 작업이 100개 이하인 최악 조건에서 쿼리 예산 15회를 정확히 사용한다")
+  @DisplayName("snapshot은 작업이 100개 이하인 최악 조건에서 쿼리 예산 16회를 정확히 사용한다")
   void snapshotUsesExactQueryBudget() {
     UserProfile caller =
         userService.findOrCreate("web-it-snapshot-query-budget@momens.works", "홍길동", null);
@@ -262,6 +262,16 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
     link(workspaceId, taskId, "SOURCE_OBJECT", sourceRefId);
     insertCandidate(
         workspaceId, "PROPOSED", insertSourceRef(workspaceId, "query-budget-candidate"));
+    UUID signalId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO signals (id, workspace_id, project_id, type, title, description) VALUES (?, ?, ?, 'decision', 'Signal', '설명')",
+        signalId,
+        workspaceId,
+        projectId);
+    jdbcTemplate.update(
+        "UPDATE tasks SET origin_type = 'signal', origin_signal_id = ? WHERE id = ?",
+        signalId,
+        insertTask(workspaceId, projectId, "MOM-1465-query-budget"));
 
     TransactionTemplate transaction = new TransactionTemplate(transactionManager);
     transaction.setReadOnly(true);
@@ -292,7 +302,7 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
           workspaceSnapshotService.get(workspaceId, caller.id());
           return count.get();
         });
-    assertThat(queryCount).isEqualTo(15);
+    assertThat(queryCount).isEqualTo(16);
   }
 
   @Test
