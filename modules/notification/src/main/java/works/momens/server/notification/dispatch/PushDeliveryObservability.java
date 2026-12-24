@@ -35,6 +35,8 @@ class PushDeliveryObservability {
         DeliveryStatus.CANCELLED.value(), PushDeliveryLedger.CATEGORY_INSTALLATION_MISMATCH);
     completionAttempts(
         DeliveryStatus.CANCELLED.value(), PushDeliveryLedger.CATEGORY_EVENT_UNAVAILABLE);
+    completionAttempts(
+        DeliveryStatus.CANCELLED.value(), PushDeliveryLedger.CATEGORY_RECIPIENT_NOT_MEMBER);
     reclaims();
     staleResults();
     FcmClient.TRANSIENT_ERROR_CODES.forEach(this::retryExhaustions);

@@ -38,6 +38,7 @@ class PushDeliveryLedger {
   static final String CATEGORY_RETRY_EXHAUSTED = "retry_exhausted";
   static final String CATEGORY_INSTALLATION_MISMATCH = "installation_mismatch";
   static final String CATEGORY_EVENT_UNAVAILABLE = "event_unavailable";
+  static final String CATEGORY_RECIPIENT_NOT_MEMBER = "recipient_not_member";
 
   private final PushDeliveryRepository pushDeliveryRepository;
   private final PushInstallationDirectory pushInstallationDirectory;
@@ -85,6 +86,7 @@ class PushDeliveryLedger {
           new ClaimedPushDelivery(
               delivery.getOutboxEventId(),
               delivery.getInstallationId(),
+              delivery.getTargetUserId(),
               installation.fcmRegistrationToken(),
               claimToken));
     }
@@ -152,7 +154,7 @@ class PushDeliveryLedger {
     }
   }
 
-  /** event 본문(Signal·Project)을 더는 hydrate할 수 없는 delivery를 종결한다. */
+  /** 발송하지 않을 delivery를 종결한다. event 본문을 hydrate할 수 없거나 수신자가 더는 워크스페이스 멤버가 아닐 때 쓴다. */
   @Transactional
   public void cancelAll(List<ClaimedPushDelivery> claims, String failureCategory) {
     for (ClaimedPushDelivery claim : claims) {
