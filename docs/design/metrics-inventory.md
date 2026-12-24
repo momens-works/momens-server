@@ -65,7 +65,7 @@ provider Observation은 lazy client 생성부터 응답까지 포함한다. prov
 
 | 지표 이름 | 계기 | 태그 | 무엇을 판단하는 값인가 |
 | --- | --- | --- | --- |
-| `momens.notification.push.delivery.completion.attempts` | summary (`attempts`) | `outcome` (`sent`, `failed`, `cancelled`), `completion.reason` (`none`, `invalid_token`, `retry_exhausted`, `installation_mismatch`, `event_unavailable`) | `_count`로 결과·사유별 종료 건수를, `_sum`으로 종료된 delivery가 소모한 claim 수를 판단한다. |
+| `momens.notification.push.delivery.completion.attempts` | summary (`attempts`) | `outcome` (`sent`, `failed`, `cancelled`), `completion.reason` (`none`, `invalid_token`, `retry_exhausted`, `installation_mismatch`, `event_unavailable`, `recipient_not_member`) | `_count`로 결과·사유별 종료 건수를, `_sum`으로 종료된 delivery가 소모한 claim 수를 판단한다. |
 | `momens.notification.push.delivery.reclaims` | counter | 없음 | lease 만료로 회수한 delivery 수를 판단한다. 회수 직후 시도 한도나 설치 불일치로 바로 닫히는 행도 포함한다. `stale.results`와 함께 lease 길이를 평가한다. |
 | `momens.notification.push.delivery.retry.exhaustions` | counter | `failure.reason` (`invalid_argument`, `third_party_auth_error`, `internal`, `quota_exceeded`, `unavailable`, `none`) | 재시도 한도에 걸린 원인이 payload 오류·FCM 장애·할당량 중 어디에 치우치는지 마지막 시도의 FCM 오류 코드로 판단한다. |
 | `momens.notification.push.delivery.stale.results` | counter | 없음 | claim token 불일치로 반영하지 않은 lease 갱신·결과 기록·취소 수를 판단한다. `reclaims`와 함께 lease 길이를 평가한다. |
