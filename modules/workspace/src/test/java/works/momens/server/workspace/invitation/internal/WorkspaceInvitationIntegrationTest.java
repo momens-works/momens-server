@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -12,6 +13,11 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,8 +31,11 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -72,9 +81,11 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
 
   @Autowired private WorkspaceInvitationWriter invitationWriter;
   @Autowired private WorkspaceInvitationAcceptor invitationAcceptor;
-  @Autowired private WorkspaceInvitationRepository invitationRepository;
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private TestEntityManager entityManager;
+  @Autowired private JdbcTemplate jdbcTemplate;
+
+  @MockitoSpyBean private WorkspaceInvitationRepository invitationRepository;
 
   @MockitoBean private WorkspaceReader workspaceReader;
   @MockitoBean private WorkspaceMembershipWriter membershipWriter;
@@ -352,6 +363,95 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
     assertThat(second.status()).isEqualTo(InvitationStatus.REVOKED);
     assertThat(second.revokedByUserId()).isEqualTo(inviterId);
     assertThat(second.revokedAt()).isEqualTo(first.revokedAt());
+  }
+
+  /**
+   * 폐기 UPDATE가 끝난 직후 다른 트랜잭션에서 Resend를 시작합니다. Resend가 먼저 커밋되거나 폐기 트랜잭션의 행 lock을 기다리는 상태가 된 뒤에 폐기를
+   * 이어서 실행합니다. 두 트랜잭션이 실제로 커밋되어야 하므로 비트랜잭션(NOT_SUPPORTED)으로 두고, 준비한 행은 직접 정리합니다.
+   */
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @DisplayName("이미 폐기된 초대를 다시 폐기하는 사이 Resend가 겹쳐도 수락된 초대로 응답하지 않는다")
+  void revokeAgainDuringResendIsNotReportedAsAccepted() throws Exception {
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    UUID workspaceId =
+        tx.execute(status -> WorkspaceSeedSql.insertWorkspace(entityManager, "invite-revoke-race"));
+    UUID inviterId =
+        tx.execute(status -> WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works"));
+    UUID secondRevokerId =
+        tx.execute(status -> WorkspaceSeedSql.insertUser(entityManager, "owner@momens.works"));
+    try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+      stubWorkspace(workspaceId);
+      stubProfile(inviterId, "admin@momens.works");
+      UUID invitationId = create(workspaceId, inviterId).id();
+      invitationWriter.revoke(new RevokeInvitationCommand(workspaceId, invitationId, inviterId));
+      AtomicReference<Future<WorkspaceInvitationDetail>> resend = new AtomicReference<>();
+      doAnswer(
+              invocation -> {
+                Object updated =
+                    mockingDetails(invocation.getMock())
+                        .getMockCreationSettings()
+                        .getDefaultAnswer()
+                        .answer(invocation);
+                int revokerPid =
+                    jdbcTemplate.queryForObject("SELECT pg_backend_pid()", Integer.class);
+                resend.set(
+                    executor.submit(() ->
+                        invitationWriter.resend(
+                            new ResendInvitationCommand(workspaceId, invitationId, inviterId))));
+                awaitDoneOrBlockedBy(resend.get(), revokerPid);
+                return updated;
+              })
+          .when(invitationRepository)
+          .revoke(any(), any(), any());
+
+      WorkspaceInvitationDetail revoked =
+          invitationWriter.revoke(
+              new RevokeInvitationCommand(workspaceId, invitationId, secondRevokerId));
+
+      assertThat(revoked.status()).isEqualTo(InvitationStatus.REVOKED);
+      assertThat(revoked.revokedByUserId()).isEqualTo(inviterId);
+      assertThat(resend.get().get(10, TimeUnit.SECONDS).status())
+          .isEqualTo(InvitationStatus.PENDING);
+    } finally {
+      jdbcTemplate.update("DELETE FROM workspaces WHERE id = ?", workspaceId);
+      jdbcTemplate.update("DELETE FROM users WHERE id IN (?, ?)", inviterId, secondRevokerId);
+    }
+  }
+
+  @Test
+  @DisplayName("수락된 초대는 폐기 UPDATE의 대상이 아니다")
+  void revokeDoesNotUpdateAcceptedInvitation() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-revoke-accepted");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+    stubWorkspace(workspaceId);
+    stubProfile(inviterId, "admin@momens.works");
+    UUID invitationId = create(workspaceId, inviterId).id();
+    jdbcTemplate.update(
+        "UPDATE workspace_invitations SET status = 'accepted', accepted_at = NOW() WHERE id = ?",
+        invitationId);
+
+    assertThat(invitationRepository.revoke(invitationId, inviterId, Instant.now())).isZero();
+  }
+
+  /** pg_stat_activity는 트랜잭션 안에서 처음 읽은 값을 유지하므로, 매번 새 트랜잭션에서 조회합니다. */
+  private void awaitDoneOrBlockedBy(Future<?> task, int pid) throws InterruptedException {
+    TransactionTemplate newTransaction = new TransactionTemplate(transactionManager);
+    newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (System.nanoTime() < deadline) {
+      Integer blocked =
+          newTransaction.execute(status ->
+              jdbcTemplate.queryForObject(
+                  "SELECT count(*) FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid))",
+                  Integer.class,
+                  pid));
+      if (task.isDone() || blocked > 0) {
+        return;
+      }
+      Thread.sleep(20);
+    }
+    throw new AssertionError("resend neither finished nor reached the invitation row lock");
   }
 
   private WorkspaceInvitationDetail create(UUID workspaceId, UUID inviterId) {
