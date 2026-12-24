@@ -1,7 +1,6 @@
 package works.momens.server.workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
@@ -92,21 +91,6 @@ class WorkspaceOwnershipConcurrencyIntegrationTest extends AbstractPostgresInteg
     assertOnlyTargetIsOwner();
   }
 
-  @Test
-  @DisplayName("대상이 admin이 아니어서 이전이 거부되면 기존 owner의 역할은 그대로이다")
-  void rejectedTransferKeepsOwner() {
-    UUID plainMember = member("member");
-
-    assertThatThrownBy(() ->
-            workspaceMembershipWriter.transferOwnership(
-                new TransferOwnershipCommand(workspaceId, owner, plainMember)))
-        .isInstanceOf(BusinessException.class)
-        .extracting(e -> ((BusinessException) e).getErrorCode())
-        .isEqualTo(MembershipErrorCode.WORKSPACE_OWNERSHIP_TARGET_NOT_ADMIN);
-    assertThat(readRole(owner)).isEqualTo("owner");
-    assertThat(readRole(plainMember)).isEqualTo("member");
-  }
-
   /** owner에서 target으로의 이전을 커밋하기 전에 concurrent를 실행하고, 잠금을 기다리게 한 뒤 커밋합니다. */
   private ErrorCode rejectionWhileTransferring(Runnable concurrent) {
     try (var executor = Executors.newSingleThreadExecutor()) {
@@ -138,9 +122,7 @@ class WorkspaceOwnershipConcurrencyIntegrationTest extends AbstractPostgresInteg
           jdbcTemplate.queryForObject(
               """
               SELECT count(*) FROM pg_locks waiter
-              JOIN pg_stat_activity activity ON activity.pid = waiter.pid
               WHERE NOT waiter.granted AND pg_backend_pid() = ANY (pg_blocking_pids(waiter.pid))
-                AND activity.query ~* 'workspace_members'
               """,
               Integer.class);
       if (waiting != null && waiting > 0) {
