@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClientException;
@@ -32,6 +33,7 @@ import works.momens.server.workspace.membership.WorkspaceRole;
  *
  * <p>Figma 연결만 대기 상태로 저장합니다. 수집을 시작하기 전에 별도 설정을 완료해야 하기 때문입니다.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 class SourceInstallerImpl implements SourceInstaller {
@@ -69,6 +71,10 @@ class SourceInstallerImpl implements SourceInstaller {
         .roleOf(state.workspaceId(), state.userId())
         .map(role -> role.isAtLeast(WorkspaceRole.ADMIN))
         .orElse(false)) {
+      log.info(
+          "source oauth state rejected: reason=not_admin workspace_id={} user_id={}",
+          state.workspaceId(),
+          state.userId());
       throw new BusinessException(SourceErrorCode.SOURCE_OAUTH_INVALID_STATE, Map.of());
     }
     OAuthProvider provider = configuredProvider(state.provider());
