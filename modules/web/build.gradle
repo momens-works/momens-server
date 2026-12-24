@@ -20,7 +20,6 @@ dependencies {
     implementation project(':onboarding')
     implementation project(':source')
     implementation project(':user')
-    // 웹 작업 응답에 작업을 만든 Signal을 담기 위해 SignalReader를 씁니다.
     implementation project(':signal')
     // 웹 인증 표면(MOM-0852)이 auth의 WebAuthSession public API에 위임합니다.
     implementation project(':auth')

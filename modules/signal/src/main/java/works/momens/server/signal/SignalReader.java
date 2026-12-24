@@ -24,7 +24,7 @@ public interface SignalReader {
   List<DraftEvidence> findDraftEvidence(UUID signalId);
 
   /**
-   * action 처리에 필요한 Signal 스냅샷.
+   * action 처리와 작업 응답의 출처 표시에 쓰는 Signal 스냅샷.
    *
    * <p>{@code type}·{@code description}·{@code impact}는 task draft 생성 입력이다. evidence는 convert 신규
    * 처리에서만 필요하므로 여기 포함하지 않고 {@link #findDraftEvidence(UUID)}로 분리한다.
