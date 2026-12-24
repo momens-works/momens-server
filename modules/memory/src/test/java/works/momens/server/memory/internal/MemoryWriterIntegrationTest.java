@@ -403,7 +403,13 @@ class MemoryWriterIntegrationTest extends AbstractPostgresIntegrationTest {
 
     assertThat(isDeleted(entityManager, memory)).isTrue();
     verify(outboxAppender)
-        .append(eq(workspaceId), eq("memory"), eq(memory.toString()), eq("memory.updated"), any());
+        .appendWithIdempotencyKey(
+            eq(workspaceId),
+            eq("memory"),
+            eq(memory.toString()),
+            eq("memory.updated"),
+            any(),
+            any());
   }
 
   @Test
