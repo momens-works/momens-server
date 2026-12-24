@@ -17,7 +17,7 @@ import works.momens.server.common.persistence.BaseEntity;
 import works.momens.server.memory.ConfirmedMemoryStatus;
 
 /**
- * 조회는 DTO projection, 후보 검토·해결은 네이티브 SQL, 새 행 생성은 엔티티를 사용합니다.
+ * 조회는 DTO projection, 후보 검토·해결·삭제는 네이티브 SQL, 새 행 생성은 엔티티를 사용합니다.
  *
  * <p>삭제 판정은 상태값이 아닌 {@code deleted_at}을 기준으로 합니다.
  */
