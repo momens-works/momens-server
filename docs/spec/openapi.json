@@ -23164,7 +23164,7 @@
     },
     "/api/workspaces/{workspaceId}/invitations/{invitationId}/resend" : {
       "post" : {
-        "description" : "초대 토큰과 만료 시각을 새로 발급한 뒤 초대 링크를 다시 발송합니다. 만료되었거나 폐기된 초대도 재발송할 수 있지만, 이미 수락된 초대는 재발송할 수 없습니다.",
+        "description" : "초대 토큰과 만료 시각을 새로 발급한 뒤 초대 링크를 다시 발송합니다. 만료되었거나 폐기된 초대도 재발송할 수 있지만, 이미 수락된 초대는 재발송할 수 없습니다. 폐기된 초대와 같은 이메일로 보낸 다른 초대가 대기 중이면 폐기된 초대는 재발송할 수 없습니다.",
         "operationId" : "resendWorkspaceInvitation",
         "parameters" : [
           {
@@ -23386,6 +23386,16 @@
                       "error" : {
                         "code" : "INVITATION_ALREADY_ACCEPTED",
                         "message" : "이미 수락된 초대입니다."
+                      }
+                    }
+                  },
+                  "INVITATION_ALREADY_PENDING" : {
+                    "description" : "같은 이메일로 보낸 대기 중인 초대가 이미 있습니다.",
+                    "summary" : "INVITATION_ALREADY_PENDING",
+                    "value" : {
+                      "error" : {
+                        "code" : "INVITATION_ALREADY_PENDING",
+                        "message" : "같은 이메일로 보낸 대기 중인 초대가 이미 있습니다."
                       }
                     }
                   }

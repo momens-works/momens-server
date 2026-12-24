@@ -7,6 +7,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.user.UserProfile;
@@ -33,8 +35,6 @@ import works.momens.server.workspace.invitation.WorkspaceInvitationWriter;
  *
  * <p>재발송과 폐기는 수락되지 않은 초대에만 반영되도록 조건을 포함한 단일 UPDATE 쿼리로 처리합니다. 상태를 먼저 조회한 뒤 Java에서 판정하면 조회와 갱신 사이에
  * 초대 수락이 완료될 수 있으며, 이 경우 이미 사용된 초대가 다시 대기 상태로 변경될 수 있습니다.
- *
- * <p>이미 폐기된 초대를 다시 폐기하면 처음 폐기한 사용자와 시각을 덮어쓰지 않고 현재 상태를 그대로 반환합니다.
  */
 class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
 
@@ -52,6 +52,9 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
    * 정규식보다 먼저 길이를 검사합니다.
    */
   private static final int MAX_EMAIL_LENGTH = 254;
+
+  private static final String PENDING_EMAIL_CONSTRAINT =
+      "idx_workspace_invitations_pending_email_unique";
 
   private final WorkspaceInvitationRepository repository;
   private final PendingInvitationUpserter upserter;
@@ -126,11 +129,7 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
     String rawToken = InvitationToken.generate();
     Instant now = clock.instant();
     Instant expiresAt = now.plus(TIME_TO_LIVE);
-    int rotated =
-        transactionTemplate.execute(status ->
-            repository.rotateToken(
-                invitation.id(), InvitationToken.hash(rawToken), expiresAt, now));
-    if (rotated == 0) {
+    if (rotateToken(invitation.id(), InvitationToken.hash(rawToken), expiresAt, now) == 0) {
       throw alreadyAccepted(invitation.id());
     }
 
@@ -154,6 +153,22 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
       }
       return detail(invitation.id());
     });
+  }
+
+  /** 폐기된 초대를 대기 상태로 되돌릴 때 같은 이메일로 새로 보낸 초대가 대기 중이면, 대기 중인 초대의 이메일 유일성 제약에 걸립니다. */
+  private int rotateToken(UUID invitationId, String tokenHash, Instant expiresAt, Instant now) {
+    try {
+      return transactionTemplate.execute(
+          status -> repository.rotateToken(invitationId, tokenHash, expiresAt, now));
+    } catch (DataIntegrityViolationException e) {
+      if (e.getCause() instanceof ConstraintViolationException violation
+          && PENDING_EMAIL_CONSTRAINT.equals(violation.getConstraintName())) {
+        throw new BusinessException(
+            InvitationErrorCode.INVITATION_ALREADY_PENDING,
+            Map.of("invitation_id", invitationId.toString()));
+      }
+      throw e;
+    }
   }
 
   private WorkspaceInvitationDetail sendAndMarkSent(
