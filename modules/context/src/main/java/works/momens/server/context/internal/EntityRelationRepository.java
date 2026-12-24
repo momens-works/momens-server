@@ -35,6 +35,21 @@ interface EntityRelationRepository extends JpaRepository<EntityRelation, UUID> {
 
   @Query(
       """
+      select r.fromEntityId, r.toEntityType, r.toEntityId from EntityRelation r
+      where r.workspaceId = :workspaceId
+        and ((r.fromEntityType = 'PROJECT' and r.fromEntityId in :projectIds)
+          or (r.fromEntityType = 'MILESTONE' and r.fromEntityId in :milestoneIds))
+        and r.relationType = 'LINKED_TO' and r.toEntityType in ('MEMORY', 'SOURCE_OBJECT', 'PROJECT')
+        and r.deletedAt is null
+      order by r.createdAt desc, r.id desc
+      """)
+  List<Object[]> findProjectAndMilestoneContextLinks(
+      @Param("workspaceId") UUID workspaceId,
+      @Param("projectIds") Collection<UUID> projectIds,
+      @Param("milestoneIds") Collection<UUID> milestoneIds);
+
+  @Query(
+      """
       select count(r) > 0 from EntityRelation r
       where r.workspaceId = :workspaceId
         and r.fromEntityType = :fromType and r.fromEntityId = :fromId

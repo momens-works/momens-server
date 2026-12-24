@@ -43,9 +43,13 @@ public record WorkspaceSnapshotResponse(
     List<SnapshotMemoryCandidateResponse> memoryCandidates,
     List<SnapshotMemoryResponse> memories,
     List<SnapshotTaskContextResponse> taskContexts,
+    @Schema(description = "메모리가 연결된 프로젝트의 컨텍스트 목록. 연결이 없는 프로젝트는 생략합니다.")
+        List<SnapshotProjectContextResponse> projectContexts,
+    @Schema(description = "관련 프로젝트나 근거가 연결된 마일스톤의 컨텍스트 목록. 연결이 없는 마일스톤은 생략합니다.")
+        List<SnapshotMilestoneContextResponse> milestoneContexts,
     @Schema(
             description =
-                "memory_candidates, memories, task_contexts가 참조하는 모든 소스 목록. 생성 시각 내림차순이며, 삭제된 소스는 제외합니다.")
+                "memory_candidates, memories, task_contexts, milestone_contexts가 참조하는 모든 소스 목록. 생성 시각 내림차순이며, 삭제된 소스는 제외합니다.")
         List<SnapshotSourceRefResponse> sourceRefs) {
 
   public static WorkspaceSnapshotResponse from(
@@ -59,6 +63,8 @@ public record WorkspaceSnapshotResponse(
       List<MemoryCandidateDetail> candidates,
       List<ConfirmedMemoryDetail> memories,
       List<SnapshotTaskContextResponse> taskContexts,
+      List<SnapshotProjectContextResponse> projectContexts,
+      List<SnapshotMilestoneContextResponse> milestoneContexts,
       List<LegacySourceRefDetail> sourceRefs) {
     return new WorkspaceSnapshotResponse(
         WorkspaceResponse.from(workspace),
@@ -73,6 +79,8 @@ public record WorkspaceSnapshotResponse(
         candidates.stream().map(SnapshotMemoryCandidateResponse::from).toList(),
         memories.stream().map(SnapshotMemoryResponse::from).toList(),
         taskContexts,
+        projectContexts,
+        milestoneContexts,
         sourceRefs.stream().map(SnapshotSourceRefResponse::from).toList());
   }
 
@@ -375,4 +383,26 @@ public record WorkspaceSnapshotResponse(
       UUID taskId,
       List<SnapshotMemoryResponse> memories,
       List<SnapshotSourceRefResponse> sourceRefs) {}
+
+  public record SnapshotProjectContextResponse(
+      UUID projectId,
+      @ArraySchema(arraySchema = @Schema(description = "연결된 메모리. 연결한 시각 내림차순이며 삭제된 메모리는 제외합니다."))
+          List<SnapshotMemoryResponse> memories) {}
+
+  public record SnapshotMilestoneContextResponse(
+      UUID milestoneId,
+      @ArraySchema(
+              arraySchema =
+                  @Schema(
+                      description =
+                          "관련 프로젝트 식별자. 연결한 시각 내림차순이며 삭제된 프로젝트는 제외합니다. 마일스톤이 속한 프로젝트와는 별개입니다."),
+              schema = @Schema(format = "uuid"))
+          List<UUID> relatedProjectIds,
+      @ArraySchema(
+              arraySchema = @Schema(description = "근거로 연결된 메모리. 연결한 시각 내림차순이며 삭제된 메모리는 제외합니다."))
+          List<SnapshotMemoryResponse> memories,
+      @ArraySchema(
+              arraySchema =
+                  @Schema(description = "근거로 연결된 source-ref. 연결한 시각 내림차순이며 삭제된 source-ref는 제외합니다."))
+          List<SnapshotSourceRefResponse> sourceRefs) {}
 }

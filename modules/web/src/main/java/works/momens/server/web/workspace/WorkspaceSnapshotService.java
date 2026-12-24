@@ -2,6 +2,7 @@ package works.momens.server.web.workspace;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.context.ContextLinks;
 import works.momens.server.context.EntityRelationReader;
 import works.momens.server.context.TaskContextLinks;
 import works.momens.server.memory.ConfirmedMemoryDetail;
@@ -91,6 +93,17 @@ class WorkspaceSnapshotService {
           memoryIds.addAll(links.memoryIds());
           sourceRefIds.addAll(links.sourceRefIds());
         });
+    Map<UUID, ContextLinks> projectAndMilestoneLinks =
+        entityRelationReader.findProjectAndMilestoneContextLinks(
+            workspaceId,
+            projects.stream().map(ProjectDetail::id).toList(),
+            milestones.stream().map(MilestoneDetail::id).toList());
+    projectAndMilestoneLinks
+        .values()
+        .forEach(links -> {
+          memoryIds.addAll(links.memoryIds());
+          sourceRefIds.addAll(links.sourceRefIds());
+        });
     candidates.forEach(candidate -> sourceRefIds.addAll(candidate.sourceRefIds()));
     memories.forEach(memory -> sourceRefIds.addAll(memory.sourceRefIds()));
     List<ConfirmedMemoryDetail> linkedMemories =
@@ -152,6 +165,79 @@ class WorkspaceSnapshotService {
                   task.id(), memoriesByTaskId.get(task.id()), sourceRefsByTaskId.get(task.id()));
             })
             .toList(),
+        projectContexts(projects, projectAndMilestoneLinks, linkedMemories),
+        milestoneContexts(
+            projects, milestones, projectAndMilestoneLinks, linkedMemories, sourceRefs),
         sourceRefs);
+  }
+
+  /** 연결 순서를 유지하고, 조회되지 않은 메모리(삭제 등)는 제외합니다. 연결이 남지 않은 프로젝트도 생략합니다. */
+  private static List<WorkspaceSnapshotResponse.SnapshotProjectContextResponse> projectContexts(
+      List<ProjectDetail> projects,
+      Map<UUID, ContextLinks> links,
+      List<ConfirmedMemoryDetail> linkedMemories) {
+    Map<UUID, WorkspaceSnapshotResponse.SnapshotMemoryResponse> memoriesById =
+        memoriesById(linkedMemories);
+    List<WorkspaceSnapshotResponse.SnapshotProjectContextResponse> contexts = new ArrayList<>();
+    for (ProjectDetail project : projects) {
+      ContextLinks link = links.get(project.id());
+      if (link == null) {
+        continue;
+      }
+      List<WorkspaceSnapshotResponse.SnapshotMemoryResponse> memories =
+          pick(link.memoryIds(), memoriesById);
+      if (!memories.isEmpty()) {
+        contexts.add(
+            new WorkspaceSnapshotResponse.SnapshotProjectContextResponse(project.id(), memories));
+      }
+    }
+    return contexts;
+  }
+
+  /** 관련 프로젝트는 snapshot에 있는(삭제되지 않은) 프로젝트만 남깁니다. 세 목록이 모두 비면 마일스톤을 생략합니다. */
+  private static List<WorkspaceSnapshotResponse.SnapshotMilestoneContextResponse> milestoneContexts(
+      List<ProjectDetail> projects,
+      List<MilestoneDetail> milestones,
+      Map<UUID, ContextLinks> links,
+      List<ConfirmedMemoryDetail> linkedMemories,
+      List<LegacySourceRefDetail> sourceRefs) {
+    Set<UUID> projectIds = new HashSet<>(projects.stream().map(ProjectDetail::id).toList());
+    Map<UUID, WorkspaceSnapshotResponse.SnapshotMemoryResponse> memoriesById =
+        memoriesById(linkedMemories);
+    Map<UUID, WorkspaceSnapshotResponse.SnapshotSourceRefResponse> sourceRefsById = new HashMap<>();
+    sourceRefs.forEach(sourceRef ->
+        sourceRefsById.put(
+            sourceRef.id(), WorkspaceSnapshotResponse.SnapshotSourceRefResponse.from(sourceRef)));
+    List<WorkspaceSnapshotResponse.SnapshotMilestoneContextResponse> contexts = new ArrayList<>();
+    for (MilestoneDetail milestone : milestones) {
+      ContextLinks link = links.get(milestone.id());
+      if (link == null) {
+        continue;
+      }
+      List<UUID> relatedProjectIds =
+          link.projectIds().stream().filter(projectIds::contains).toList();
+      List<WorkspaceSnapshotResponse.SnapshotMemoryResponse> memories =
+          pick(link.memoryIds(), memoriesById);
+      List<WorkspaceSnapshotResponse.SnapshotSourceRefResponse> linkedSourceRefs =
+          pick(link.sourceRefIds(), sourceRefsById);
+      if (!relatedProjectIds.isEmpty() || !memories.isEmpty() || !linkedSourceRefs.isEmpty()) {
+        contexts.add(
+            new WorkspaceSnapshotResponse.SnapshotMilestoneContextResponse(
+                milestone.id(), relatedProjectIds, memories, linkedSourceRefs));
+      }
+    }
+    return contexts;
+  }
+
+  private static Map<UUID, WorkspaceSnapshotResponse.SnapshotMemoryResponse> memoriesById(
+      List<ConfirmedMemoryDetail> memories) {
+    Map<UUID, WorkspaceSnapshotResponse.SnapshotMemoryResponse> byId = new HashMap<>();
+    memories.forEach(memory ->
+        byId.put(memory.id(), WorkspaceSnapshotResponse.SnapshotMemoryResponse.from(memory)));
+    return byId;
+  }
+
+  private static <T> List<T> pick(List<UUID> ids, Map<UUID, T> byId) {
+    return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
   }
 }

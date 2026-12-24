@@ -1,10 +1,12 @@
 package works.momens.server.project.milestone.internal;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
@@ -137,5 +139,11 @@ class MilestoneWriterImpl implements MilestoneWriter {
 
   private static String emptyToNull(String value) {
     return value == null || value.isEmpty() ? null : value;
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void markContextChanged(UUID milestoneId) {
+    milestoneRepository.touchUpdatedAt(milestoneId, Instant.now());
   }
 }
