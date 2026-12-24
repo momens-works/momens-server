@@ -573,7 +573,7 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
     mvc.perform(refreshRequest(refresh).param("scope", "mcp:tasks:write"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error").value("invalid_scope"));
-    when(memberships.roleOf(workspaceId, userId)).thenReturn(Optional.empty());
+    when(memberships.joinedAt(workspaceId, userId)).thenReturn(Optional.empty());
     mvc.perform(refreshRequest(refresh))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error").value("invalid_grant"));
@@ -702,6 +702,7 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
         otherWorkspace,
         otherWorkspace.toString());
     when(memberships.roleOf(otherWorkspace, userId)).thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(memberships.joinedAt(otherWorkspace, userId)).thenReturn(Optional.of(Instant.EPOCH));
     String firstId = begin();
     String secondId = begin();
     try (var executor = Executors.newFixedThreadPool(2);
