@@ -39,7 +39,7 @@ public record WebTaskResponse(
             arraySchema =
                 @Schema(
                     description =
-                        "협업자 사용자 식별자 목록입니다. 식별자 문자열 순으로 정렬되며, 협업자가 없으면 빈 배열을 반환합니다. 워크스페이스를 떠난 사용자도 담당자와 같이 남을 수 있습니다."),
+                        "협업자 사용자 식별자 목록입니다. 식별자 문자열 순으로 정렬되며, 협업자가 없으면 빈 배열을 반환합니다. 워크스페이스를 떠난 사용자도 남을 수 있습니다."),
             schema = @Schema(format = "uuid"))
         List<UUID> collaboratorIds,
     @Schema(description = "만든 사람 식별자. 만든 사람이 저장되지 않은 작업에는 없습니다.", nullable = true) UUID creatorId,

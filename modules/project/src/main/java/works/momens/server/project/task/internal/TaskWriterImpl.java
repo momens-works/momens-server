@@ -118,7 +118,11 @@ class TaskWriterImpl implements TaskWriter {
             ? extractMentions(task, command.description(), "description")
             : null;
     if (command.collaboratorsSet()) {
-      validateNewCollaborators(task, command.collaboratorIds());
+      // 이미 저장된 협업자는 워크스페이스를 떠났더라도 남으므로, 목록 교체에서 새로 추가되는 사용자만 검증한다.
+      mentionedMemberValidator.requireMembers(
+          task.getWorkspaceId(),
+          task.newCollaborators(command.collaboratorIds()),
+          "collaborator_ids");
     }
     task.patch(
         command.title(),
@@ -240,15 +244,6 @@ class TaskWriterImpl implements TaskWriter {
     }
   }
 
-  /** 새로 추가되는 협업자만 멤버십을 검증합니다. 이미 저장된 협업자는 워크스페이스를 떠났더라도 담당자처럼 그대로 남으므로, 목록을 다시 보내도 거부하지 않습니다. */
-  private void validateNewCollaborators(Task task, Set<UUID> collaboratorIds) {
-    for (UUID userId : task.newCollaborators(collaboratorIds)) {
-      if (workspaceMembershipReader.roleOf(task.getWorkspaceId(), userId).isEmpty()) {
-        throw FieldValidationException.forField("collaborator_ids");
-      }
-    }
-  }
-
   /**
    * 본문의 멘션을 추출하고 새로 추가되는 사용자만 멤버십을 검증합니다. 이미 관계가 저장된 사용자는 그 뒤 워크스페이스를 떠났더라도 본문에 남아 있을 수 있으므로 다시
    * 검증하지 않습니다.
@@ -327,7 +322,6 @@ class TaskWriterImpl implements TaskWriter {
       Set<TaskRole> roles,
       UUID milestoneId,
       UUID assigneeId,
-      Set<UUID> collaboratorIds,
       LocalDate dueDate) {
     static TaskRowFields from(Task task) {
       return new TaskRowFields(
@@ -338,7 +332,6 @@ class TaskWriterImpl implements TaskWriter {
           Set.copyOf(task.getRoles()),
           task.getMilestoneId(),
           task.getAssigneeId(),
-          Set.copyOf(task.getCollaboratorIds()),
           task.getDueDate());
     }
   }

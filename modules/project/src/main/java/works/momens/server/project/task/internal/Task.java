@@ -102,7 +102,10 @@ class Task extends BaseEntity {
   @Column(name = "mentioned_user_id", nullable = false, columnDefinition = "uuid")
   private Set<UUID> mentionedUserIds = new HashSet<>();
 
-  /** 협업자 목록입니다. role 목록처럼 여러 태스크의 목록을 한 번의 쿼리로 조회합니다. */
+  /**
+   * 협업자 목록입니다. 여러 태스크의 목록을 100개 단위로 묶어 조회합니다. role 목록과 함께 join fetch하면 행 수가 곱으로 늘어나므로 entity graph에
+   * 넣지 않습니다.
+   */
   @ElementCollection
   @CollectionTable(name = "task_collaborators", joinColumns = @JoinColumn(name = "task_id"))
   @Column(name = "user_id", nullable = false, columnDefinition = "uuid")
@@ -219,8 +222,7 @@ class Task extends BaseEntity {
       this.assigneeId = assigneeId;
     }
     if (collaboratorsSet) {
-      this.collaboratorIds.retainAll(collaboratorIds);
-      this.collaboratorIds.addAll(collaboratorIds);
+      replaceCollaborators(collaboratorIds);
     }
     if (dueDateSet) {
       this.dueDate = dueDate;
@@ -307,6 +309,12 @@ class Task extends BaseEntity {
   private void replaceRoles(Set<TaskRole> roles) {
     this.roles.retainAll(roles);
     this.roles.addAll(roles);
+  }
+
+  /** 협업자 목록을 전달받은 목록으로 교체합니다. {@link #replaceRoles}와 같이 바뀐 행만 추가·삭제합니다. */
+  private void replaceCollaborators(Set<UUID> userIds) {
+    this.collaboratorIds.retainAll(userIds);
+    this.collaboratorIds.addAll(userIds);
   }
 
   /** 전달받은 멘션 중 아직 관계가 저장되지 않은 사용자를 반환합니다. */
