@@ -21,11 +21,14 @@ import works.momens.server.source.connection.SourceConnection;
 import works.momens.server.source.connection.SourceConnectionRepository;
 import works.momens.server.source.connection.SourceCredential;
 import works.momens.server.source.connection.SourceCredentialRepository;
+import works.momens.server.workspace.membership.WorkspaceMembershipReader;
+import works.momens.server.workspace.membership.WorkspaceRole;
 
 /**
  * 외부 source 연결 승인 흐름의 시작과 완료 단계를 구현합니다.
  *
- * <p>승인 코드나 state가 없으면 400, state 검증에 실패해도 400, provider와 토큰 또는 사용자 정보를 주고받는 데 실패하면 502로 처리합니다.
+ * <p>승인 코드나 state가 없으면 400, state 검증에 실패하거나 state의 사용자가 지금 그 워크스페이스의 관리자 이상이 아니어도 400, provider와 토큰
+ * 또는 사용자 정보를 주고받는 데 실패하면 502로 처리합니다.
  *
  * <p>Figma 연결만 대기 상태로 저장합니다. 수집을 시작하기 전에 별도 설정을 완료해야 하기 때문입니다.
  */
@@ -41,6 +44,7 @@ class SourceInstallerImpl implements SourceInstaller {
   private final SourceCredentialRepository sourceCredentialRepository;
   private final SourceOAuthProperties properties;
   private final TransactionTemplate transactionTemplate;
+  private final WorkspaceMembershipReader workspaceMembershipReader;
 
   @Override
   public String beginInstall(BeginInstallCommand command) {
@@ -58,6 +62,13 @@ class SourceInstallerImpl implements SourceInstaller {
     }
     OAuthState state = stateSigner.verify(command.state());
     if (state == null) {
+      throw new BusinessException(SourceErrorCode.SOURCE_OAUTH_INVALID_STATE, Map.of());
+    }
+    // state는 승인을 시작할 때의 권한만 증명합니다. 그 뒤 워크스페이스에서 나갔거나 관리자에서 내려왔으면 연결을 저장하지 않습니다.
+    if (!workspaceMembershipReader
+        .roleOf(state.workspaceId(), state.userId())
+        .map(role -> role.isAtLeast(WorkspaceRole.ADMIN))
+        .orElse(false)) {
       throw new BusinessException(SourceErrorCode.SOURCE_OAUTH_INVALID_STATE, Map.of());
     }
     OAuthProvider provider = configuredProvider(state.provider());
