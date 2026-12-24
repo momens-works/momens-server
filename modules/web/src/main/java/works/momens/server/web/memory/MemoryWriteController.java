@@ -4,6 +4,7 @@ import java.security.Principal;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -78,5 +79,11 @@ class MemoryWriteController implements MemoryWriteControllerDocs {
     }
     memoryWriteService.resolve(memoryId, request.resolvingMemoryId(), CurrentUser.id(principal));
     return new WebMessageResponse("resolved");
+  }
+
+  @DeleteMapping(path = "/memories/{memoryId}", version = "1")
+  public WebMessageResponse delete(@PathVariable UUID memoryId, Principal principal) {
+    memoryWriteService.delete(memoryId, CurrentUser.id(principal));
+    return new WebMessageResponse("deleted");
   }
 }

@@ -37,4 +37,8 @@ class MemoryWriteService {
   void resolve(UUID resolvedMemoryId, UUID resolvingMemoryId, UUID userId) {
     memoryWriter.resolve(resolvedMemoryId, resolvingMemoryId, userId);
   }
+
+  void delete(UUID memoryId, UUID userId) {
+    memoryWriter.deleteSeeded(memoryId, userId);
+  }
 }
