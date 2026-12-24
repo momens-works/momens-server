@@ -22,6 +22,7 @@ import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.ChangeMembershipRoleCommand;
 import works.momens.server.workspace.membership.MembershipErrorCode;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
+import works.momens.server.workspace.membership.TransferOwnershipCommand;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
@@ -34,6 +35,8 @@ import works.momens.server.workspace.membership.WorkspaceRole;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({JpaAuditingConfig.class, WorkspaceMembershipWriterImpl.class, StubUserServiceConfig.class})
 class WorkspaceMembershipWriterIntegrationTest extends AbstractPostgresIntegrationTest {
+
+  private static final Instant BACKDATED = Instant.parse("2026-01-01T00:00:00Z");
 
   @Autowired private WorkspaceMembershipWriter workspaceMembershipWriter;
   @Autowired private WorkspaceMemberRepository workspaceMemberRepository;
@@ -57,19 +60,48 @@ class WorkspaceMembershipWriterIntegrationTest extends AbstractPostgresIntegrati
   }
 
   @Test
+  @DisplayName("역할이 바뀌면 updated_at을 갱신한다")
+  void changeRoleRefreshesUpdatedAt() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-role-touched");
+    UUID member = WorkspaceSeedSql.insertUser(entityManager, "role-touched@momens.works");
+    addMember(workspaceId, member, "member");
+    backdateUpdatedAt(workspaceId);
+
+    workspaceMembershipWriter.changeRole(
+        new ChangeMembershipRoleCommand(workspaceId, member, AssignableWorkspaceRole.ADMIN));
+
+    assertThat(readUpdatedAt(workspaceId, member)).isAfter(BACKDATED);
+  }
+
+  @Test
+  @DisplayName("소유권을 이전하면 역할이 바뀐 두 멤버의 updated_at을 갱신한다")
+  void transferOwnershipRefreshesUpdatedAtOfBothMembers() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-transfer-touched");
+    UUID owner = WorkspaceSeedSql.insertUser(entityManager, "transfer-owner@momens.works");
+    UUID admin = WorkspaceSeedSql.insertUser(entityManager, "transfer-admin@momens.works");
+    addMember(workspaceId, owner, "owner");
+    addMember(workspaceId, admin, "admin");
+    backdateUpdatedAt(workspaceId);
+
+    workspaceMembershipWriter.transferOwnership(
+        new TransferOwnershipCommand(workspaceId, owner, admin));
+
+    assertThat(readUpdatedAt(workspaceId, owner)).isAfter(BACKDATED);
+    assertThat(readUpdatedAt(workspaceId, admin)).isAfter(BACKDATED);
+  }
+
+  @Test
   @DisplayName("같은 역할로 변경하면 updated_at을 유지한다")
   void changeRoleToSameRoleKeepsUpdatedAt() {
     UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-same-role");
     UUID member = WorkspaceSeedSql.insertUser(entityManager, "same-role@momens.works");
     addMember(workspaceId, member, "admin");
-    entityManager.flush();
-    entityManager.clear();
-    Instant before = readUpdatedAt(workspaceId, member);
+    backdateUpdatedAt(workspaceId);
 
     workspaceMembershipWriter.changeRole(
         new ChangeMembershipRoleCommand(workspaceId, member, AssignableWorkspaceRole.ADMIN));
 
-    assertThat(readUpdatedAt(workspaceId, member)).isEqualTo(before);
+    assertThat(readUpdatedAt(workspaceId, member)).isEqualTo(BACKDATED);
   }
 
   @Test
@@ -195,6 +227,18 @@ class WorkspaceMembershipWriterIntegrationTest extends AbstractPostgresIntegrati
   private void addMember(UUID workspaceId, UUID userId, String role) {
     workspaceMemberRepository.save(
         WorkspaceMember.builder().workspaceId(workspaceId).userId(userId).role(role).build());
+  }
+
+  /** 저장한 멤버십의 수정 시각을 과거로 옮겨, 변경할 때 갱신됐는지 시계 정밀도와 관계없이 확인할 수 있게 합니다. */
+  private void backdateUpdatedAt(UUID workspaceId) {
+    entityManager.flush();
+    entityManager
+        .getEntityManager()
+        .createNativeQuery("UPDATE workspace_members SET updated_at = ?1 WHERE workspace_id = ?2")
+        .setParameter(1, BACKDATED)
+        .setParameter(2, workspaceId)
+        .executeUpdate();
+    entityManager.clear();
   }
 
   private Instant readUpdatedAt(UUID workspaceId, UUID userId) {
