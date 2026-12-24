@@ -120,7 +120,13 @@ public final class McpTokenService {
     }
     UUID grantId = families.grantId(id);
     McpGrantDetail grant = grantId == null ? null : grants.findActive(grantId).orElse(null);
-    if (grant == null || memberships.roleOf(grant.workspaceId(), grant.userId()).isEmpty()) {
+    // 토큰 검증(McpReferenceTokenVerifier)과 같은 기준입니다. 지금 멤버십보다 먼저 만든 연결은 갱신하지 않아야 클라이언트가 invalid_grant를
+    // 받고 재동의로 갑니다.
+    if (grant == null
+        || memberships
+            .joinedAt(grant.workspaceId(), grant.userId())
+            .filter(joinedAt -> !grant.createdAt().isBefore(joinedAt))
+            .isEmpty()) {
       families.revoke(id, Instant.now());
       if (refresh && grantId == null) {
         log.info(
