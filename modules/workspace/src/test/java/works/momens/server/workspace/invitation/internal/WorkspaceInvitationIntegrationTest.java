@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -26,6 +27,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.invocation.InvocationOnMock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -345,7 +347,7 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
-  @DisplayName("이미 폐기된 초대를 다시 폐기하면 처음 폐기한 사용자와 시각을 그대로 반환한다")
+  @DisplayName("이미 폐기된 초대를 다시 폐기하면 처음 폐기한 사용자와 시각, 수정 시각을 그대로 반환한다")
   void revokeAgainKeepsFirstRevoker() {
     UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-revoke-again");
     UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
@@ -363,6 +365,7 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
     assertThat(second.status()).isEqualTo(InvitationStatus.REVOKED);
     assertThat(second.revokedByUserId()).isEqualTo(inviterId);
     assertThat(second.revokedAt()).isEqualTo(first.revokedAt());
+    assertThat(second.updatedAt()).isEqualTo(first.updatedAt());
   }
 
   /**
@@ -388,11 +391,7 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
       AtomicReference<Future<WorkspaceInvitationDetail>> resend = new AtomicReference<>();
       doAnswer(
               invocation -> {
-                Object updated =
-                    mockingDetails(invocation.getMock())
-                        .getMockCreationSettings()
-                        .getDefaultAnswer()
-                        .answer(invocation);
+                Object updated = callRealRepository(invocation);
                 int revokerPid =
                     jdbcTemplate.queryForObject("SELECT pg_backend_pid()", Integer.class);
                 resend.set(
@@ -420,18 +419,60 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
-  @DisplayName("수락된 초대는 폐기 UPDATE의 대상이 아니다")
-  void revokeDoesNotUpdateAcceptedInvitation() {
+  @DisplayName("폐기를 처리하는 사이 초대가 수락되면 INVITATION_ALREADY_ACCEPTED를 던진다")
+  void revokeRejectsInvitationAcceptedDuringRevoke() {
     UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-revoke-accepted");
     UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
     stubWorkspace(workspaceId);
     stubProfile(inviterId, "admin@momens.works");
     UUID invitationId = create(workspaceId, inviterId).id();
-    jdbcTemplate.update(
-        "UPDATE workspace_invitations SET status = 'accepted', accepted_at = NOW() WHERE id = ?",
-        invitationId);
+    doAnswer(
+            invocation -> {
+              jdbcTemplate.update(
+                  "UPDATE workspace_invitations SET status = 'accepted', accepted_at = NOW() WHERE id = ?",
+                  invitationId);
+              return callRealRepository(invocation);
+            })
+        .when(invitationRepository)
+        .revoke(any(), any(), any());
 
-    assertThat(invitationRepository.revoke(invitationId, inviterId, Instant.now())).isZero();
+    assertThatThrownBy(() ->
+            invitationWriter.revoke(
+                new RevokeInvitationCommand(workspaceId, invitationId, inviterId)))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(InvitationErrorCode.INVITATION_ALREADY_ACCEPTED);
+  }
+
+  @Test
+  @DisplayName(
+      "폐기된 초대와 같은 이메일의 새 초대가 대기 중이면, 폐기된 초대의 Resend는 INVITATION_ALREADY_PENDING을 던지고 메일을 보내지 않는다")
+  void resendRejectsRevokedInvitationWhenAnotherIsPending() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-resend-revoked");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+    stubWorkspace(workspaceId);
+    stubProfile(inviterId, "admin@momens.works");
+    UUID revokedId = create(workspaceId, inviterId).id();
+    invitationWriter.revoke(new RevokeInvitationCommand(workspaceId, revokedId, inviterId));
+    create(workspaceId, inviterId);
+
+    assertThatThrownBy(() ->
+            invitationWriter.resend(new ResendInvitationCommand(workspaceId, revokedId, inviterId)))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(InvitationErrorCode.INVITATION_ALREADY_PENDING);
+    verify(emailSender, times(2)).send(any());
+  }
+
+  /**
+   * Spring Data repository는 프록시여서 spy에서 callRealMethod()를 쓸 수 없으므로, 실제 repository로 위임하는 기본 응답을
+   * 호출합니다.
+   */
+  private static Object callRealRepository(InvocationOnMock invocation) throws Throwable {
+    return mockingDetails(invocation.getMock())
+        .getMockCreationSettings()
+        .getDefaultAnswer()
+        .answer(invocation);
   }
 
   /** pg_stat_activity는 트랜잭션 안에서 처음 읽은 값을 유지하므로, 매번 새 트랜잭션에서 조회합니다. */
