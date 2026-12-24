@@ -70,6 +70,8 @@ class McpGrantIntegrationTest extends AbstractPostgresIntegrationTest {
         .executeUpdate();
     when(workspaceMembershipReader.roleOf(workspaceId, userId))
         .thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(workspaceMembershipReader.joinedAt(workspaceId, userId))
+        .thenReturn(Optional.of(Instant.EPOCH));
   }
 
   @Test
@@ -137,6 +139,16 @@ class McpGrantIntegrationTest extends AbstractPostgresIntegrationTest {
         .containsExactly(grant.id());
     assertThat(mcpGrantReader.findActiveConnections(workspaceId, UUID.randomUUID())).isEmpty();
     assertThat(mcpGrantReader.findActiveConnections(UUID.randomUUID(), userId)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("지금 멤버십보다 먼저 만든 연결은 활성 연결 목록에서 뺀다")
+  void connectionListExcludesGrantsFromEndedMembership() {
+    McpGrantDetail grant = createGrant();
+    when(workspaceMembershipReader.joinedAt(workspaceId, userId))
+        .thenReturn(Optional.of(grant.createdAt().plusMillis(1)));
+
+    assertThat(mcpGrantReader.findActiveConnections(workspaceId, userId)).isEmpty();
   }
 
   @Test

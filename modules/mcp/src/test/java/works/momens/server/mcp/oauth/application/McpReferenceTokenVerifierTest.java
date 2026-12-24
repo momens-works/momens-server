@@ -43,7 +43,6 @@ import works.momens.server.mcp.grant.McpGrantWriter;
 import works.momens.server.mcp.grant.McpScope;
 import works.momens.server.mcp.transport.McpAuthenticationContext;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
-import works.momens.server.workspace.membership.WorkspaceRole;
 
 @ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class McpReferenceTokenVerifierTest {
@@ -92,7 +91,7 @@ class McpReferenceTokenVerifierTest {
     stubToken(authorization(NOW.minusSeconds(1), NOW.plusSeconds(60)).build());
     stubGrant(userId, "public-client", List.of(READ, McpScope.TASKS_WRITE.value()));
     when(clients.findById(client.getId())).thenReturn(client);
-    when(memberships.roleOf(workspaceId, userId)).thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(memberships.joinedAt(workspaceId, userId)).thenReturn(Optional.of(NOW));
     when(grantWriter.recordUsage(grantId, NOW)).thenReturn(true);
     McpAuthenticationContext context = verifier.verify(RAW).orElseThrow();
     assertThat(context.grantId()).isEqualTo(grantId);
@@ -216,6 +215,16 @@ class McpReferenceTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("grant가 지금 멤버십보다 먼저 만들어졌으면 grant_predates_membership으로 거부한다")
+  void rejectsGrantFromEndedMembership() {
+    stubToken(authorization(NOW.minusSeconds(1), NOW.plusSeconds(60)).build());
+    stubGrant(userId, "public-client", List.of(READ));
+    when(clients.findById(client.getId())).thenReturn(client);
+    when(memberships.joinedAt(workspaceId, userId)).thenReturn(Optional.of(NOW.plusNanos(1000)));
+    assertRejection(RAW, "grant_predates_membership");
+  }
+
+  @Test
   @DisplayName("token scope가 비어 있으면 token_scopes_empty로 거부한다")
   void rejectsEmptyScopes() {
     stubToken(
@@ -250,7 +259,7 @@ class McpReferenceTokenVerifierTest {
     stubToken(authorization(NOW.minusSeconds(1), NOW.plusSeconds(60)).build());
     stubGrant(userId, "public-client", List.of(READ));
     when(clients.findById(client.getId())).thenReturn(client);
-    when(memberships.roleOf(workspaceId, userId)).thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(memberships.joinedAt(workspaceId, userId)).thenReturn(Optional.of(NOW));
     assertThat(verifier.verify(RAW)).isEmpty();
     verify(grantWriter).recordUsage(grantId, NOW);
     rejectionCount++;
