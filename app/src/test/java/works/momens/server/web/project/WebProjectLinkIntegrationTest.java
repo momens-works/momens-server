@@ -55,6 +55,13 @@ class WebProjectLinkIntegrationTest extends AbstractPostgresIntegrationTest {
           .andExpect(jsonPath("$.message").value("linked"));
     }
     assertThat(updatedAt("projects", projectId)).isAfter(updatedAtBefore);
+    // 동시 요청으로 같은 연결이 두 행 생긴 상황. entity_relations에는 UNIQUE 제약이 없다.
+    jdbcTemplate.update(
+        "INSERT INTO entity_relations (id, workspace_id, from_entity_type, from_entity_id, relation_type, to_entity_type, to_entity_id) VALUES (?, ?, 'PROJECT', ?, 'LINKED_TO', 'MEMORY', ?)",
+        UUID.randomUUID(),
+        workspaceId,
+        projectId,
+        memoryId);
     mockMvc
         .perform(snapshot(workspaceId, caller.id()))
         .andExpect(status().isOk())
@@ -238,7 +245,7 @@ class WebProjectLinkIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("삭제된 관련 프로젝트와 메모리는 snapshot의 컨텍스트에서 제외하고, 남은 연결이 없으면 컨텍스트를 생략한다")
+  @DisplayName("삭제된 관련 프로젝트와 메모리는 snapshot의 컨텍스트에서 제외하고, task_contexts처럼 연결이 남아 있으면 빈 목록으로 항목을 남긴다")
   void excludesDeletedTargetsFromSnapshot() throws Exception {
     UserProfile caller =
         userService.findOrCreate("web-project-link-deleted@momens.works", "홍길동", null);
@@ -270,8 +277,77 @@ class WebProjectLinkIntegrationTest extends AbstractPostgresIntegrationTest {
     mockMvc
         .perform(snapshot(workspaceId, caller.id()))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.project_contexts").isEmpty())
-        .andExpect(jsonPath("$.milestone_contexts").isEmpty());
+        .andExpect(jsonPath("$.project_contexts[0].project_id").value(projectId.toString()))
+        .andExpect(jsonPath("$.project_contexts[0].memories").isEmpty())
+        .andExpect(jsonPath("$.milestone_contexts[0].milestone_id").value(milestoneId.toString()))
+        .andExpect(jsonPath("$.milestone_contexts[0].related_project_ids").isEmpty());
+  }
+
+  @Test
+  @DisplayName("여러 메모리를 연결하면 snapshot에 처음 연결한 시각 내림차순으로 나오고, 마일스톤의 version은 바뀌지 않는다")
+  void ordersLinksByFirstLinkedAtAndKeepsMilestoneVersion() throws Exception {
+    UserProfile caller =
+        userService.findOrCreate("web-milestone-link-order@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace();
+    addMember(workspaceId, caller.id());
+    UUID projectId = insertProject(workspaceId, caller.id());
+    UUID milestoneId = insertMilestone(projectId);
+    UUID first = insertMemory(workspaceId);
+    UUID second = insertMemory(workspaceId);
+    Long versionBefore = milestoneVersion(milestoneId);
+
+    for (UUID memoryId : new UUID[] {first, second}) {
+      mockMvc
+          .perform(
+              authorized(
+                  post("/api/milestones/{milestoneId}/memories/{memoryId}", milestoneId, memoryId),
+                  caller.id()))
+          .andExpect(status().isCreated());
+    }
+
+    mockMvc
+        .perform(snapshot(workspaceId, caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath(
+                "$.milestone_contexts[0].memories[*].id",
+                contains(second.toString(), first.toString())));
+    assertThat(milestoneVersion(milestoneId)).isEqualTo(versionBefore);
+  }
+
+  @Test
+  @DisplayName("소속 프로젝트가 삭제된 마일스톤은 COMMON_NOT_FOUND로, 마일스톤 워크스페이스의 멤버가 아니면 AUTH_FORBIDDEN으로 거부한다")
+  void rejectsMilestoneOfDeletedProjectAndNonMember() throws Exception {
+    UserProfile caller =
+        userService.findOrCreate("web-milestone-link-scope@momens.works", "홍길동", null);
+    UserProfile outsider =
+        userService.findOrCreate("web-milestone-link-scope-outsider@momens.works", "김철수", null);
+    UUID workspaceId = insertWorkspace();
+    addMember(workspaceId, caller.id());
+    UUID projectId = insertProject(workspaceId, caller.id());
+    UUID milestoneId = insertMilestone(projectId);
+    UUID memoryId = insertMemory(workspaceId);
+
+    mockMvc
+        .perform(
+            authorized(
+                post("/api/milestones/{milestoneId}/memories/{memoryId}", milestoneId, memoryId),
+                outsider.id()))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.error.code").value("AUTH_FORBIDDEN"));
+    jdbcTemplate.update("UPDATE projects SET deleted_at = NOW() WHERE id = ?", projectId);
+    mockMvc
+        .perform(
+            authorized(
+                post("/api/milestones/{milestoneId}/memories/{memoryId}", milestoneId, memoryId),
+                caller.id()))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.error.code").value("COMMON_NOT_FOUND"));
+  }
+
+  private Long milestoneVersion(UUID milestoneId) {
+    return jdbcTemplate.queryForObject(
+        "SELECT version FROM milestones WHERE id = ?", Long.class, milestoneId);
   }
 
   private MockHttpServletRequestBuilder snapshot(UUID workspaceId, UUID userId) {

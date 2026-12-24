@@ -43,9 +43,11 @@ public record WorkspaceSnapshotResponse(
     List<SnapshotMemoryCandidateResponse> memoryCandidates,
     List<SnapshotMemoryResponse> memories,
     List<SnapshotTaskContextResponse> taskContexts,
-    @Schema(description = "메모리가 연결된 프로젝트의 컨텍스트 목록. 연결이 없는 프로젝트는 생략합니다.")
+    @Schema(description = "메모리가 연결된 프로젝트의 컨텍스트 목록. 연결이 없는 프로젝트는 생략하며, 연결한 대상이 모두 삭제됐으면 빈 배열로 남깁니다.")
         List<SnapshotProjectContextResponse> projectContexts,
-    @Schema(description = "관련 프로젝트나 근거가 연결된 마일스톤의 컨텍스트 목록. 연결이 없는 마일스톤은 생략합니다.")
+    @Schema(
+            description =
+                "관련 프로젝트나 근거가 연결된 마일스톤의 컨텍스트 목록. 연결이 없는 마일스톤은 생략하며, 연결한 대상이 모두 삭제됐으면 빈 배열로 남깁니다.")
         List<SnapshotMilestoneContextResponse> milestoneContexts,
     @Schema(
             description =
@@ -386,7 +388,7 @@ public record WorkspaceSnapshotResponse(
 
   public record SnapshotProjectContextResponse(
       UUID projectId,
-      @ArraySchema(arraySchema = @Schema(description = "연결된 메모리. 연결한 시각 내림차순이며 삭제된 메모리는 제외합니다."))
+      @ArraySchema(arraySchema = @Schema(description = "연결된 메모리. 처음 연결한 시각 내림차순이며 삭제된 메모리는 제외합니다."))
           List<SnapshotMemoryResponse> memories) {}
 
   public record SnapshotMilestoneContextResponse(
@@ -395,14 +397,15 @@ public record WorkspaceSnapshotResponse(
               arraySchema =
                   @Schema(
                       description =
-                          "관련 프로젝트 식별자. 연결한 시각 내림차순이며 삭제된 프로젝트는 제외합니다. 마일스톤이 속한 프로젝트와는 별개입니다."),
+                          "관련 프로젝트 식별자. 처음 연결한 시각 내림차순이며 삭제된 프로젝트는 제외합니다. 마일스톤이 속한 프로젝트와는 별개입니다."),
               schema = @Schema(format = "uuid"))
           List<UUID> relatedProjectIds,
       @ArraySchema(
-              arraySchema = @Schema(description = "근거로 연결된 메모리. 연결한 시각 내림차순이며 삭제된 메모리는 제외합니다."))
+              arraySchema = @Schema(description = "근거로 연결된 메모리. 처음 연결한 시각 내림차순이며 삭제된 메모리는 제외합니다."))
           List<SnapshotMemoryResponse> memories,
       @ArraySchema(
               arraySchema =
-                  @Schema(description = "근거로 연결된 source-ref. 연결한 시각 내림차순이며 삭제된 source-ref는 제외합니다."))
+                  @Schema(
+                      description = "근거로 연결된 source-ref. 처음 연결한 시각 내림차순이며 삭제된 source-ref는 제외합니다."))
           List<SnapshotSourceRefResponse> sourceRefs) {}
 }

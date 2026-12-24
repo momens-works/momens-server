@@ -2640,7 +2640,7 @@
       "SnapshotMilestoneContextResponse" : {
         "properties" : {
           "memories" : {
-            "description" : "근거로 연결된 메모리. 연결한 시각 내림차순이며 삭제된 메모리는 제외합니다.",
+            "description" : "근거로 연결된 메모리. 처음 연결한 시각 내림차순이며 삭제된 메모리는 제외합니다.",
             "items" : {
               "$ref" : "#/components/schemas/SnapshotMemoryResponse"
             },
@@ -2651,7 +2651,7 @@
             "type" : "string"
           },
           "related_project_ids" : {
-            "description" : "관련 프로젝트 식별자. 연결한 시각 내림차순이며 삭제된 프로젝트는 제외합니다. 마일스톤이 속한 프로젝트와는 별개입니다.",
+            "description" : "관련 프로젝트 식별자. 처음 연결한 시각 내림차순이며 삭제된 프로젝트는 제외합니다. 마일스톤이 속한 프로젝트와는 별개입니다.",
             "items" : {
               "format" : "uuid",
               "type" : "string"
@@ -2659,7 +2659,7 @@
             "type" : "array"
           },
           "source_refs" : {
-            "description" : "근거로 연결된 source-ref. 연결한 시각 내림차순이며 삭제된 source-ref는 제외합니다.",
+            "description" : "근거로 연결된 source-ref. 처음 연결한 시각 내림차순이며 삭제된 source-ref는 제외합니다.",
             "items" : {
               "$ref" : "#/components/schemas/SnapshotSourceRefResponse"
             },
@@ -2760,7 +2760,7 @@
       "SnapshotProjectContextResponse" : {
         "properties" : {
           "memories" : {
-            "description" : "연결된 메모리. 연결한 시각 내림차순이며 삭제된 메모리는 제외합니다.",
+            "description" : "연결된 메모리. 처음 연결한 시각 내림차순이며 삭제된 메모리는 제외합니다.",
             "items" : {
               "$ref" : "#/components/schemas/SnapshotMemoryResponse"
             },
@@ -4996,7 +4996,7 @@
             "type" : "array"
           },
           "milestone_contexts" : {
-            "description" : "관련 프로젝트나 근거가 연결된 마일스톤의 컨텍스트 목록. 연결이 없는 마일스톤은 생략합니다.",
+            "description" : "관련 프로젝트나 근거가 연결된 마일스톤의 컨텍스트 목록. 연결이 없는 마일스톤은 생략하며, 연결한 대상이 모두 삭제됐으면 빈 배열로 남깁니다.",
             "items" : {
               "$ref" : "#/components/schemas/SnapshotMilestoneContextResponse"
             },
@@ -5009,7 +5009,7 @@
             "type" : "array"
           },
           "project_contexts" : {
-            "description" : "메모리가 연결된 프로젝트의 컨텍스트 목록. 연결이 없는 프로젝트는 생략합니다.",
+            "description" : "메모리가 연결된 프로젝트의 컨텍스트 목록. 연결이 없는 프로젝트는 생략하며, 연결한 대상이 모두 삭제됐으면 빈 배열로 남깁니다.",
             "items" : {
               "$ref" : "#/components/schemas/SnapshotProjectContextResponse"
             },
@@ -10666,7 +10666,7 @@
     },
     "/api/milestones/{milestoneId}/memories/{memoryId}" : {
       "delete" : {
-        "description" : "워크스페이스 멤버가 마일스톤과 메모리의 연결을 해제하고 마일스톤의 수정 시각을 갱신합니다. 해제할 연결이 없으면 404로 응답합니다.",
+        "description" : "워크스페이스 멤버가 마일스톤과 메모리의 연결을 해제하고 마일스톤의 수정 시각을 갱신합니다. 해제할 연결이 없으면 404로 응답합니다. 마일스톤이나 소속 프로젝트가 없으면 COMMON_NOT_FOUND로 응답합니다.",
         "operationId" : "unlinkMilestoneMemory",
         "parameters" : [
           {
@@ -10930,7 +10930,7 @@
         ]
       },
       "post" : {
-        "description" : "워크스페이스 멤버가 마일스톤에 확정 메모리를 근거로 연결하고 마일스톤의 수정 시각을 갱신합니다. 마일스톤이나 소속 프로젝트가 없으면 COMMON_NOT_FOUND로 응답합니다. 이미 연결되어 있으면 연결은 그대로 두고 같은 응답을 반환합니다.",
+        "description" : "워크스페이스 멤버가 마일스톤에 확정 메모리를 근거로 연결하고 마일스톤의 수정 시각을 갱신합니다. 이미 연결되어 있으면 연결은 그대로 두고 같은 응답을 반환합니다. 마일스톤이나 소속 프로젝트가 없으면 COMMON_NOT_FOUND로 응답합니다.",
         "operationId" : "linkMilestoneMemory",
         "parameters" : [
           {
@@ -11206,7 +11206,7 @@
     },
     "/api/milestones/{milestoneId}/projects/{projectId}" : {
       "delete" : {
-        "description" : "워크스페이스 멤버가 마일스톤과 관련 프로젝트의 연결을 해제하고 마일스톤의 수정 시각을 갱신합니다. 해제할 연결이 없으면 404로 응답합니다.",
+        "description" : "워크스페이스 멤버가 마일스톤과 관련 프로젝트의 연결을 해제하고 마일스톤의 수정 시각을 갱신합니다. 해제할 연결이 없으면 404로 응답합니다. 마일스톤이나 소속 프로젝트가 없으면 COMMON_NOT_FOUND로 응답합니다.",
         "operationId" : "unlinkMilestoneProject",
         "parameters" : [
           {
@@ -11470,7 +11470,7 @@
         ]
       },
       "post" : {
-        "description" : "워크스페이스 멤버가 마일스톤에 같은 워크스페이스의 프로젝트를 관련 프로젝트로 연결하고 마일스톤의 수정 시각을 갱신합니다. 마일스톤이 속한 프로젝트와는 별개로 저장합니다. 이미 연결되어 있으면 연결은 그대로 두고 같은 응답을 반환합니다.",
+        "description" : "워크스페이스 멤버가 마일스톤에 같은 워크스페이스의 프로젝트를 관련 프로젝트로 연결하고 마일스톤의 수정 시각을 갱신합니다. 마일스톤이 속한 프로젝트와는 별개로 저장합니다. 이미 연결되어 있으면 연결은 그대로 두고 같은 응답을 반환합니다. 마일스톤이나 소속 프로젝트가 없으면 COMMON_NOT_FOUND로 응답합니다.",
         "operationId" : "linkMilestoneProject",
         "parameters" : [
           {
@@ -11746,7 +11746,7 @@
     },
     "/api/milestones/{milestoneId}/source-refs" : {
       "post" : {
-        "description" : "워크스페이스 멤버가 입력한 주소로 source-ref를 생성해 마일스톤에 근거로 연결하고 마일스톤의 수정 시각을 갱신합니다. 같은 주소를 두 번 첨부하면 source-ref가 두 건 생성됩니다.",
+        "description" : "워크스페이스 멤버가 입력한 주소로 source-ref를 생성해 마일스톤에 근거로 연결하고 마일스톤의 수정 시각을 갱신합니다. 같은 주소를 두 번 첨부하면 source-ref가 두 건 생성됩니다. 마일스톤이나 소속 프로젝트가 없으면 COMMON_NOT_FOUND로 응답합니다.",
         "operationId" : "createMilestoneSourceRef",
         "parameters" : [
           {
@@ -12002,7 +12002,7 @@
     },
     "/api/milestones/{milestoneId}/source-refs/{sourceRefId}" : {
       "delete" : {
-        "description" : "워크스페이스 멤버가 마일스톤과 source-ref의 연결을 해제하고 마일스톤의 수정 시각을 갱신합니다. source-ref 행은 삭제하지 않습니다.",
+        "description" : "워크스페이스 멤버가 마일스톤과 source-ref의 연결을 해제하고 마일스톤의 수정 시각을 갱신합니다. source-ref 행은 삭제하지 않습니다. 마일스톤이나 소속 프로젝트가 없으면 COMMON_NOT_FOUND로 응답합니다.",
         "operationId" : "unlinkMilestoneSourceRef",
         "parameters" : [
           {

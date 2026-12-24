@@ -171,7 +171,7 @@ class WorkspaceSnapshotService {
         sourceRefs);
   }
 
-  /** 연결 순서를 유지하고, 조회되지 않은 메모리(삭제 등)는 제외합니다. 연결이 남지 않은 프로젝트도 생략합니다. */
+  /** 연결 순서를 유지하고, 조회되지 않은 메모리(삭제 등)는 제외합니다. {@code task_contexts}처럼 연결이 있으면 목록이 비어도 항목을 남깁니다. */
   private static List<WorkspaceSnapshotResponse.SnapshotProjectContextResponse> projectContexts(
       List<ProjectDetail> projects,
       Map<UUID, ContextLinks> links,
@@ -184,17 +184,14 @@ class WorkspaceSnapshotService {
       if (link == null) {
         continue;
       }
-      List<WorkspaceSnapshotResponse.SnapshotMemoryResponse> memories =
-          pick(link.memoryIds(), memoriesById);
-      if (!memories.isEmpty()) {
-        contexts.add(
-            new WorkspaceSnapshotResponse.SnapshotProjectContextResponse(project.id(), memories));
-      }
+      contexts.add(
+          new WorkspaceSnapshotResponse.SnapshotProjectContextResponse(
+              project.id(), pick(link.memoryIds(), memoriesById)));
     }
     return contexts;
   }
 
-  /** 관련 프로젝트는 snapshot에 있는(삭제되지 않은) 프로젝트만 남깁니다. 세 목록이 모두 비면 마일스톤을 생략합니다. */
+  /** 관련 프로젝트는 snapshot에 있는(삭제되지 않은) 프로젝트만 남깁니다. */
   private static List<WorkspaceSnapshotResponse.SnapshotMilestoneContextResponse> milestoneContexts(
       List<ProjectDetail> projects,
       List<MilestoneDetail> milestones,
@@ -214,17 +211,12 @@ class WorkspaceSnapshotService {
       if (link == null) {
         continue;
       }
-      List<UUID> relatedProjectIds =
-          link.projectIds().stream().filter(projectIds::contains).toList();
-      List<WorkspaceSnapshotResponse.SnapshotMemoryResponse> memories =
-          pick(link.memoryIds(), memoriesById);
-      List<WorkspaceSnapshotResponse.SnapshotSourceRefResponse> linkedSourceRefs =
-          pick(link.sourceRefIds(), sourceRefsById);
-      if (!relatedProjectIds.isEmpty() || !memories.isEmpty() || !linkedSourceRefs.isEmpty()) {
-        contexts.add(
-            new WorkspaceSnapshotResponse.SnapshotMilestoneContextResponse(
-                milestone.id(), relatedProjectIds, memories, linkedSourceRefs));
-      }
+      contexts.add(
+          new WorkspaceSnapshotResponse.SnapshotMilestoneContextResponse(
+              milestone.id(),
+              link.projectIds().stream().distinct().filter(projectIds::contains).toList(),
+              pick(link.memoryIds(), memoriesById),
+              pick(link.sourceRefIds(), sourceRefsById)));
     }
     return contexts;
   }
@@ -237,7 +229,8 @@ class WorkspaceSnapshotService {
     return byId;
   }
 
+  /** {@code entity_relations}에는 UNIQUE 제약이 없어 같은 연결이 중복될 수 있으므로 식별자를 한 번씩만 담습니다. */
   private static <T> List<T> pick(List<UUID> ids, Map<UUID, T> byId) {
-    return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
+    return ids.stream().distinct().map(byId::get).filter(Objects::nonNull).toList();
   }
 }
