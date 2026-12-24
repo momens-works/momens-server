@@ -103,14 +103,41 @@ class WorkspaceOwnershipConcurrencyIntegrationTest extends AbstractPostgresInteg
     assertOnlyTargetIsOwner();
   }
 
+  @Test
+  @DisplayName("나가는 중인 멤버에게 소유권을 이전하면 나가기가 커밋된 뒤 거부되고 기존 owner가 남는다")
+  void transferToLeavingMemberIsRejected() {
+    ErrorCode rejected =
+        rejectionWhile(
+            () -> workspaceMembershipWriter.leave(new LeaveWorkspaceCommand(workspaceId, target)),
+            () ->
+                workspaceMembershipWriter.transferOwnership(
+                    new TransferOwnershipCommand(workspaceId, owner, target)));
+
+    assertThat(rejected).isEqualTo(MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND);
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT user_id FROM workspace_members WHERE workspace_id = ? AND role = 'owner'",
+                UUID.class,
+                workspaceId))
+        .containsExactly(owner);
+  }
+
   /** owner에서 target으로의 이전을 커밋하기 전에 concurrent를 실행하고, 잠금을 기다리게 한 뒤 커밋합니다. */
   private ErrorCode rejectionWhileTransferring(Runnable concurrent) {
+    return rejectionWhile(
+        () ->
+            workspaceMembershipWriter.transferOwnership(
+                new TransferOwnershipCommand(workspaceId, owner, target)),
+        concurrent);
+  }
+
+  /** first를 커밋하기 전에 concurrent를 실행하고, 잠금을 기다리게 한 뒤 커밋해 concurrent가 거부된 코드를 반환합니다. */
+  private ErrorCode rejectionWhile(Runnable first, Runnable concurrent) {
     try (var executor = Executors.newSingleThreadExecutor()) {
       Future<?> waiting =
           new TransactionTemplate(transactionManager)
               .execute(status -> {
-                workspaceMembershipWriter.transferOwnership(
-                    new TransferOwnershipCommand(workspaceId, owner, target));
+                first.run();
                 Future<?> submitted = executor.submit(concurrent);
                 awaitLockWaiter();
                 return submitted;
