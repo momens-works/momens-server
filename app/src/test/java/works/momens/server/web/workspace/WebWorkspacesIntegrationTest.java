@@ -235,7 +235,7 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("snapshot은 최악 조건에서 쿼리 예산 15회를 정확히 사용한다")
+  @DisplayName("snapshot은 작업이 100개 이하인 최악 조건에서 쿼리 예산 15회를 정확히 사용한다")
   void snapshotUsesExactQueryBudget() {
     UserProfile caller =
         userService.findOrCreate("web-it-snapshot-query-budget@momens.works", "홍길동", null);
