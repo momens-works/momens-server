@@ -103,6 +103,7 @@ interface MemoryWriteControllerDocs {
               + " 있습니다. 예시가 아닌 메모리는 409이고, 이미 삭제한 메모리는 404입니다.")
   @ApiResponse(
       responseCode = "200",
+      description = "삭제 성공",
       content = @Content(schema = @Schema(implementation = WebMessageResponse.class)))
   @ApiException(
       value = MemoryErrorCode.class,

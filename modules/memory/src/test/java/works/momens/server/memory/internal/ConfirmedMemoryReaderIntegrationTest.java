@@ -152,8 +152,7 @@ class ConfirmedMemoryReaderIntegrationTest extends AbstractPostgresIntegrationTe
     UUID statusOnly =
         fixture.insertMemory("상태만 DELETED", "DELETED", Instant.parse("2026-07-01T09:00:00Z"));
 
-    // 조회 기준은 상태값이 아니라 deleted_at 컬럼이다. 레거시 삭제가 둘을 함께 바꾸므로 실제로는 갈리지 않지만,
-    // 어느 쪽이 필터인지는 계약이다.
+    // 조회 기준은 상태값이 아니라 deleted_at 컬럼이다. 예시 메모리 삭제는 상태를 바꾸지 않고 deleted_at만 남긴다.
     assertThat(fixture.details()).extracting(ConfirmedMemoryDetail::id).containsExactly(statusOnly);
   }
 
