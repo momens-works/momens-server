@@ -58,4 +58,11 @@ class WorkspaceMemberController implements WorkspaceMemberControllerDocs {
     workspaceMemberService.remove(workspaceId, CurrentUser.id(principal), userId);
     return new WebMessageResponse("removed");
   }
+
+  @Override
+  @DeleteMapping(path = "/me", version = "1")
+  public WebMessageResponse leave(@PathVariable UUID workspaceId, Principal principal) {
+    workspaceMemberService.leave(workspaceId, CurrentUser.id(principal));
+    return new WebMessageResponse("left");
+  }
 }

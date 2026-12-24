@@ -100,4 +100,22 @@ interface WorkspaceMemberControllerDocs {
       @Parameter(description = "워크스페이스 식별자") UUID workspaceId,
       @Parameter(description = "대상 사용자 식별자") UUID userId,
       Principal principal);
+
+  @Operation(
+      operationId = "leaveWorkspace",
+      summary = "워크스페이스 나가기",
+      description = "요청자가 워크스페이스에서 나갑니다. owner는 소유권을 이전한 뒤에 나갈 수 있습니다.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "나가기 성공",
+      content = @Content(schema = @Schema(implementation = WebMessageResponse.class)))
+  @ApiException(
+      value = WorkspaceErrorCode.class,
+      codes = {"WORKSPACE_NOT_FOUND"})
+  @ApiException(
+      value = MembershipErrorCode.class,
+      codes = {"WORKSPACE_MEMBER_NOT_FOUND", "WORKSPACE_OWNER_CANNOT_LEAVE"})
+  @ApiException(CommonErrorCode.class)
+  WebMessageResponse leave(
+      @Parameter(description = "워크스페이스 식별자") UUID workspaceId, Principal principal);
 }

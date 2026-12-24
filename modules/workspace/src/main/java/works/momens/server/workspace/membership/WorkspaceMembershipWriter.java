@@ -54,4 +54,13 @@ public interface WorkspaceMembershipWriter {
    * <p>대상의 이메일로 보낸 대기 중인 초대도 같은 트랜잭션에서 폐기합니다.
    */
   void remove(RemoveMembershipCommand command);
+
+  /**
+   * 요청자가 워크스페이스에서 나갑니다.
+   *
+   * <p>요청자가 owner이면 {@code WORKSPACE_OWNER_CANNOT_LEAVE}, 멤버가 아니면 {@code
+   * WORKSPACE_MEMBER_NOT_FOUND}를 던집니다. owner 여부를 삭제할 때 확인하므로, 요청자에게 소유권을 이전하는 요청과 겹쳐도 owner가 없는
+   * 워크스페이스가 생기지 않습니다.
+   */
+  void leave(LeaveWorkspaceCommand command);
 }
