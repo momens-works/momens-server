@@ -8,5 +8,7 @@ package works.momens.server.context;
 public enum EntityType {
   TASK,
   MEMORY,
-  SOURCE_OBJECT
+  SOURCE_OBJECT,
+  PROJECT,
+  MILESTONE
 }

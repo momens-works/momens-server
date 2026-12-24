@@ -9,12 +9,18 @@ import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 interface ProjectRepository extends JpaRepository<Project, UUID> {
 
   Optional<Project> findByIdAndDeletedAtIsNull(UUID id);
+
+  /** 소프트 삭제되지 않은 프로젝트의 {@code updated_at}만 갱신합니다. JPQL bulk update라 다른 컬럼은 바뀌지 않습니다. */
+  @Modifying(flushAutomatically = true)
+  @Query("update Project p set p.updatedAt = :now where p.id = :id and p.deletedAt is null")
+  void touchUpdatedAt(UUID id, Instant now);
 
   @Lock(LockModeType.PESSIMISTIC_READ)
   @Query("select p from Project p where p.id = :id and p.deletedAt is null")

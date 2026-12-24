@@ -3,6 +3,7 @@ package works.momens.server.project.milestone;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -19,6 +20,9 @@ public interface MilestoneReader {
   /** 생성 시각·id 내림차순으로 cursor 이후 최대 limit개를 DB에서 조회합니다. */
   List<MilestoneDetail> listPage(
       Collection<UUID> projectIds, Instant before, UUID beforeId, int limit);
+
+  /** 삭제되지 않은 마일스톤이 속한 프로젝트의 식별자를 조회합니다. 소속 프로젝트의 삭제 여부는 호출자가 확인합니다. */
+  Optional<UUID> findProjectId(UUID milestoneId);
 
   /** 요청한 id 중 projectIds에 속한 마일스톤만 조회합니다. */
   List<MilestoneDetail> listByIds(Collection<UUID> projectIds, Collection<UUID> ids);

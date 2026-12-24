@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,12 @@ class MilestoneReaderImpl implements MilestoneReader {
 
   private final MilestoneRepository milestoneRepository;
   private final MilestoneOwnerRepository milestoneOwnerRepository;
+
+  @Override
+  @Transactional(readOnly = true)
+  public Optional<UUID> findProjectId(UUID milestoneId) {
+    return milestoneRepository.findByIdAndDeletedAtIsNull(milestoneId).map(Milestone::getProjectId);
+  }
 
   @Override
   @Transactional(readOnly = true)

@@ -26,6 +26,13 @@ public interface EntityRelationReader {
 
   TaskContextLinks findTaskContextLinks(UUID workspaceId, UUID taskId);
 
+  /**
+   * 여러 프로젝트와 마일스톤의 연결을 한 번에 조회합니다. 식별자는 전역에서 유일하므로 결과 map은 프로젝트와 마일스톤의 식별자를 함께 키로 쓰며, 연결이 없는 대상은
+   * 결과에 포함하지 않습니다.
+   */
+  Map<UUID, ContextLinks> findProjectAndMilestoneContextLinks(
+      UUID workspaceId, Collection<UUID> projectIds, Collection<UUID> milestoneIds);
+
   /** 같은 (workspace, from, relation, to) 연결이 삭제되지 않은 상태로 있는지 확인합니다. */
   boolean isLinked(EntityRelationCommand relation);
 }
