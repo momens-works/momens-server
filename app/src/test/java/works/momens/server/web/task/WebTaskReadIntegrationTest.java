@@ -161,7 +161,7 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
     mockMvc
         .perform(authorized(get("/api/tasks/{taskId}", legacyTaskId), caller.id()))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.creator_id").doesNotExist());
+        .andExpect(jsonPath("$.creator_id").doesNotHaveJsonPath());
     mockMvc
         .perform(authorized(get("/api/projects/{projectId}/tasks", projectId), caller.id()))
         .andExpect(status().isOk())
