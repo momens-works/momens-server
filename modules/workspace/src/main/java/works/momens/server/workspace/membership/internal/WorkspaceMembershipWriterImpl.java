@@ -81,7 +81,10 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
         workspaceMemberRepository.changeRoleUnlessOwner(
             command.workspaceId(), command.targetUserId(), command.role().value(), clock.instant());
     if (changed == 0) {
-      throw ownerProtectedOrNotFound(command.workspaceId(), command.targetUserId());
+      throw rejection(
+          command.workspaceId(),
+          command.targetUserId(),
+          MembershipErrorCode.WORKSPACE_OWNER_PROTECTED);
     }
   }
 
@@ -89,6 +92,12 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
   @Transactional
   public void transferOwnership(TransferOwnershipCommand command) {
     UUID workspaceId = command.workspaceId();
+    if (command.ownerUserId().equals(command.targetUserId())) {
+      throw rejection(
+          workspaceId,
+          command.targetUserId(),
+          MembershipErrorCode.WORKSPACE_OWNERSHIP_TARGET_NOT_ADMIN);
+    }
     Instant now = clock.instant();
     int demoted =
         workspaceMemberRepository.replaceRole(
@@ -106,10 +115,6 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
               "required_role",
               WorkspaceRole.OWNER.value()));
     }
-    // 위에서 owner를 admin으로 바꿨으므로, 대상이 자기 자신이면 아래 조건을 통과해 다시 owner가 됩니다.
-    if (command.ownerUserId().equals(command.targetUserId())) {
-      throw targetNotAdmin(command.targetUserId());
-    }
     int promoted =
         workspaceMemberRepository.replaceRole(
             workspaceId,
@@ -118,8 +123,10 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
             WorkspaceRole.OWNER.value(),
             now);
     if (promoted == 0) {
-      requireMember(workspaceId, command.targetUserId());
-      throw targetNotAdmin(command.targetUserId());
+      throw rejection(
+          workspaceId,
+          command.targetUserId(),
+          MembershipErrorCode.WORKSPACE_OWNERSHIP_TARGET_NOT_ADMIN);
     }
   }
 
@@ -134,29 +141,21 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
     int deleted =
         workspaceMemberRepository.deleteUnlessOwner(command.workspaceId(), command.targetUserId());
     if (deleted == 0) {
-      throw ownerProtectedOrNotFound(command.workspaceId(), command.targetUserId());
+      throw rejection(
+          command.workspaceId(),
+          command.targetUserId(),
+          MembershipErrorCode.WORKSPACE_OWNER_PROTECTED);
     }
   }
 
-  private WorkspaceMember requireMember(UUID workspaceId, UUID userId) {
-    return workspaceMemberRepository
-        .findByWorkspaceIdAndUserId(workspaceId, userId)
-        .orElseThrow(() ->
-            new BusinessException(
-                MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND,
-                Map.of("workspace_id", workspaceId.toString(), "user_id", userId.toString())));
-  }
-
-  /** owner를 제외한 변경이 0행일 때의 원인을 구분합니다. 멤버가 있으면 owner이고, 없으면 멤버가 아닙니다. */
-  private BusinessException ownerProtectedOrNotFound(UUID workspaceId, UUID userId) {
-    requireMember(workspaceId, userId);
-    return new BusinessException(
-        MembershipErrorCode.WORKSPACE_OWNER_PROTECTED, Map.of("user_id", userId.toString()));
-  }
-
-  private static BusinessException targetNotAdmin(UUID userId) {
-    return new BusinessException(
-        MembershipErrorCode.WORKSPACE_OWNERSHIP_TARGET_NOT_ADMIN,
-        Map.of("user_id", userId.toString()));
+  /** 대상에 대한 변경을 거부하는 예외를 만듭니다. 대상이 멤버이면 {@code codeForMember}를, 아니면 멤버가 없다는 코드를 사용합니다. */
+  private BusinessException rejection(
+      UUID workspaceId, UUID targetUserId, MembershipErrorCode codeForMember) {
+    if (workspaceMemberRepository.findByWorkspaceIdAndUserId(workspaceId, targetUserId).isEmpty()) {
+      return new BusinessException(
+          MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND,
+          Map.of("workspace_id", workspaceId.toString(), "user_id", targetUserId.toString()));
+    }
+    return new BusinessException(codeForMember, Map.of("user_id", targetUserId.toString()));
   }
 }

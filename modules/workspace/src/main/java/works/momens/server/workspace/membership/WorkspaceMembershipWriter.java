@@ -37,16 +37,19 @@ public interface WorkspaceMembershipWriter {
    * 소유권을 admin 멤버에게 이전하고 기존 owner의 역할을 admin으로 변경합니다.
    *
    * <p>{@code ownerUserId}가 owner가 아니면 {@code AUTH_FORBIDDEN}, 대상이 멤버가 아니면 {@code
-   * WORKSPACE_MEMBER_NOT_FOUND}, 대상이 admin이 아니면 {@code WORKSPACE_OWNERSHIP_TARGET_NOT_ADMIN}을 던집니다.
-   * 같은 owner의 이전 요청이 동시에 들어오면 하나만 성공합니다.
+   * WORKSPACE_MEMBER_NOT_FOUND}, 대상이 admin이 아니거나 {@code ownerUserId} 자신이면 {@code
+   * WORKSPACE_OWNERSHIP_TARGET_NOT_ADMIN}을 던집니다.
+   *
+   * <p>호출하는 쪽에서 owner인지 확인한 뒤에도 다른 이전이 먼저 커밋될 수 있어 변경할 때 다시 확인합니다. 같은 owner의 이전 요청이 동시에 들어오면 하나만
+   * 성공합니다.
    */
   void transferOwnership(TransferOwnershipCommand command);
 
   /**
    * 멤버를 워크스페이스에서 제거합니다.
    *
-   * <p>요청자와 대상이 같으면 {@code WORKSPACE_SELF_REMOVAL_NOT_ALLOWED}를 던집니다. 자기 자신인지 먼저 확인한 뒤 대상 멤버를
-   * 조회하므로, 존재하지 않는 사용자 ID에 요청자 자신의 ID를 전달해도 자기 제거 요청으로 판정합니다.
+   * <p>요청자와 대상이 같으면 {@code WORKSPACE_SELF_REMOVAL_NOT_ALLOWED}를 던집니다. 대상이 멤버인지 확인하기 전에 판정하므로, 존재하지
+   * 않는 사용자 ID에 요청자 자신의 ID를 전달해도 자기 제거 요청으로 판정합니다.
    */
   void remove(RemoveMembershipCommand command);
 }
