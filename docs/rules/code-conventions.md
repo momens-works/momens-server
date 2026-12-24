@@ -95,7 +95,7 @@
   - 인증 정보 없음 → `AUTH_UNAUTHORIZED` (401)
   - 토큰 무효·만료·형식 오류 → `AUTH_INVALID_TOKEN` (401)
   - 인가 거부 → `AUTH_FORBIDDEN` (403)
-- 인가는 `web`·`mobile` 조합 서비스에서 확인하고, 도메인 쓰기 API에는 확인된 `workspaceId`를 전달하는 것을 기본 원칙으로 합니다. 현재 모든 경로가 이 구조는 아닙니다. 기존 memory 쓰기와 Signal action은 도메인 서비스에서 멤버십을 검사합니다. 호출자는 이 검사를 중복하거나 생략한다고 가정하지 말고 해당 API의 계약을 따라야 합니다. 인가 위치를 옮기는 작업은 별도 구현 변경입니다.
+- 인가는 `web`·`mobile` 조합 서비스에서 확인하고, 도메인 쓰기 API에는 확인된 `workspaceId`를 전달하는 것을 기본 원칙으로 합니다. 현재 모든 경로가 이 구조는 아닙니다. 기존 memory 쓰기와 Signal action은 도메인 서비스에서 멤버십을 검사합니다. 로그인 정보 없이 호출되는 source 연결 OAuth 콜백도 source 모듈에서 state 사용자의 역할을 검사합니다. 호출자는 이 검사를 중복하거나 생략한다고 가정하지 말고 해당 API의 계약을 따라야 합니다. 인가 위치를 옮기는 작업은 별도 구현 변경입니다.
 - 권한 거부의 `details` 적용 범위와 기존 경로의 차이는 [서버 명세 > 권한 details](../spec/api-response-error-codes.md#권한-details)에서 관리합니다. `WebForbiddenResponseBoundaryTests`는 `web` 패키지에서 `WorkspaceAccessChecker` 외의 `AUTH_FORBIDDEN` 상수 접근만 검사하며, 위임받은 도메인의 응답까지 검증하지는 않습니다.
 
 ### 테스트 인증 주입
