@@ -15,6 +15,7 @@ import works.momens.server.user.UserService;
 import works.momens.server.workspace.membership.AddMembershipByEmailCommand;
 import works.momens.server.workspace.membership.AddMembershipCommand;
 import works.momens.server.workspace.membership.ChangeMembershipRoleCommand;
+import works.momens.server.workspace.membership.LeaveWorkspaceCommand;
 import works.momens.server.workspace.membership.MembershipErrorCode;
 import works.momens.server.workspace.membership.PendingInvitationRevoker;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
@@ -146,6 +147,19 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
           command.workspaceId(),
           command.targetUserId(),
           MembershipErrorCode.WORKSPACE_OWNER_PROTECTED);
+    }
+  }
+
+  @Override
+  @Transactional
+  public void leave(LeaveWorkspaceCommand command) {
+    int deleted =
+        workspaceMemberRepository.deleteUnlessOwner(command.workspaceId(), command.userId());
+    if (deleted == 0) {
+      throw rejection(
+          command.workspaceId(),
+          command.userId(),
+          MembershipErrorCode.WORKSPACE_OWNER_CANNOT_LEAVE);
     }
   }
 

@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.web.WorkspaceAccessChecker;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.ChangeMembershipRoleCommand;
+import works.momens.server.workspace.membership.LeaveWorkspaceCommand;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
 import works.momens.server.workspace.membership.TransferOwnershipCommand;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
@@ -58,5 +59,12 @@ class WorkspaceMemberService {
     workspaceAccessChecker.requireRoleAtLeast(workspaceId, userId, WorkspaceRole.ADMIN);
     workspaceMembershipWriter.remove(
         new RemoveMembershipCommand(workspaceId, userId, targetUserId));
+  }
+
+  @Transactional
+  public void leave(UUID workspaceId, UUID userId) {
+    workspaceAccessChecker.requireWorkspaceExists(workspaceId);
+    workspaceAccessChecker.requireRoleAtLeast(workspaceId, userId, WorkspaceRole.MEMBER);
+    workspaceMembershipWriter.leave(new LeaveWorkspaceCommand(workspaceId, userId));
   }
 }
