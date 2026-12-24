@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserErrorCode;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
@@ -113,9 +114,10 @@ class UserServiceImpl implements UserService {
 
   @Override
   @Transactional
-  public UserProfile updateProfile(UUID userId, String name, String jobRole) {
+  public UserProfile updateProfile(
+      UUID userId, String name, String jobRole, AvatarPreference avatarPreference) {
     User user = userRepository.findById(userId).orElseThrow(() -> notFound(userId));
-    user.updateProfile(name, jobRole);
+    user.updateProfile(name, jobRole, avatarPreference);
     return toProfile(user);
   }
 
@@ -146,6 +148,7 @@ class UserServiceImpl implements UserService {
         user.getName(),
         user.getJobRole(),
         user.getAvatarUrl(),
+        user.getAvatarPreference(),
         user.getCreatedAt(),
         user.getUpdatedAt());
   }

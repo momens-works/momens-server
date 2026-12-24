@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import works.momens.server.memory.ConfirmedMemoryDetail;
 import works.momens.server.memory.ConfirmedMemoryStatus;
 import works.momens.server.memory.MemoryCandidateDetail;
@@ -21,10 +22,13 @@ import works.momens.server.project.core.ProjectStatus;
 import works.momens.server.project.milestone.MilestoneDetail;
 import works.momens.server.project.milestone.MilestoneHealthStatus;
 import works.momens.server.project.milestone.MilestoneStatus;
+import works.momens.server.project.task.TaskOrigin;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.task.TaskStatus;
+import works.momens.server.signal.SignalReader;
+import works.momens.server.signal.SignalType;
 import works.momens.server.source.LegacySourceRefDetail;
 import works.momens.server.web.workspace.WorkspaceMemberView;
 import works.momens.server.workspace.core.WorkspaceDetail;
@@ -38,7 +42,17 @@ public record WorkspaceSnapshotResponse(
     List<SnapshotBlockerResponse> blockers,
     List<SnapshotMemoryCandidateResponse> memoryCandidates,
     List<SnapshotMemoryResponse> memories,
-    List<SnapshotTaskContextResponse> taskContexts) {
+    List<SnapshotTaskContextResponse> taskContexts,
+    @Schema(description = "메모리가 연결된 프로젝트의 컨텍스트 목록. 연결이 없는 프로젝트는 생략하며, 연결한 대상이 모두 삭제됐으면 빈 배열로 남깁니다.")
+        List<SnapshotProjectContextResponse> projectContexts,
+    @Schema(
+            description =
+                "관련 프로젝트나 근거가 연결된 마일스톤의 컨텍스트 목록. 연결이 없는 마일스톤은 생략하며, 연결한 대상이 모두 삭제됐으면 빈 배열로 남깁니다.")
+        List<SnapshotMilestoneContextResponse> milestoneContexts,
+    @Schema(
+            description =
+                "memory_candidates, memories, task_contexts, milestone_contexts가 참조하는 모든 소스 목록. 생성 시각 내림차순이며, 삭제된 소스는 제외합니다.")
+        List<SnapshotSourceRefResponse> sourceRefs) {
 
   public static WorkspaceSnapshotResponse from(
       WorkspaceDetail workspace,
@@ -46,20 +60,30 @@ public record WorkspaceSnapshotResponse(
       List<ProjectDetail> projects,
       List<MilestoneDetail> milestones,
       List<TaskSnapshot> tasks,
+      Map<UUID, SignalReader.Snapshot> originSignalsById,
       List<BlockerDetail> blockers,
       List<MemoryCandidateDetail> candidates,
       List<ConfirmedMemoryDetail> memories,
-      List<SnapshotTaskContextResponse> taskContexts) {
+      List<SnapshotTaskContextResponse> taskContexts,
+      List<SnapshotProjectContextResponse> projectContexts,
+      List<SnapshotMilestoneContextResponse> milestoneContexts,
+      List<LegacySourceRefDetail> sourceRefs) {
     return new WorkspaceSnapshotResponse(
         WorkspaceResponse.from(workspace),
         members.stream().map(WorkspaceMemberResponse::from).toList(),
         projects.stream().map(SnapshotProjectResponse::from).toList(),
         milestones.stream().map(SnapshotMilestoneResponse::from).toList(),
-        tasks.stream().map(SnapshotTaskResponse::from).toList(),
+        tasks.stream()
+            .map(task ->
+                SnapshotTaskResponse.from(task, originSignalsById.get(task.originSignalId())))
+            .toList(),
         blockers.stream().map(SnapshotBlockerResponse::from).toList(),
         candidates.stream().map(SnapshotMemoryCandidateResponse::from).toList(),
         memories.stream().map(SnapshotMemoryResponse::from).toList(),
-        taskContexts);
+        taskContexts,
+        projectContexts,
+        milestoneContexts,
+        sourceRefs.stream().map(SnapshotSourceRefResponse::from).toList());
   }
 
   @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -150,11 +174,22 @@ public record WorkspaceSnapshotResponse(
       @Schema(implementation = TaskPriority.class) String priority,
       @ArraySchema(schema = @Schema(implementation = TaskRole.class)) List<String> roles,
       @Schema(nullable = true) UUID assigneeId,
+      @ArraySchema(
+              arraySchema =
+                  @Schema(
+                      description =
+                          "협업자 사용자 식별자 목록입니다. 식별자 문자열 순으로 정렬되며, 협업자가 없으면 빈 배열을 반환합니다. 워크스페이스를 떠난 사용자도 남을 수 있습니다."),
+              schema = @Schema(format = "uuid"))
+          List<UUID> collaboratorIds,
+      @Schema(nullable = true) UUID creatorId,
       @Schema(nullable = true) LocalDate dueDate,
       Instant createdAt,
       Instant updatedAt,
-      long version) {
-    static SnapshotTaskResponse from(TaskSnapshot task) {
+      long version,
+      @Schema(implementation = TaskOrigin.class) String originType,
+      @Schema(nullable = true) @Nullable SnapshotTaskOriginSignalResponse originSignal) {
+    static SnapshotTaskResponse from(
+        TaskSnapshot task, SignalReader.@Nullable Snapshot originSignal) {
       return new SnapshotTaskResponse(
           task.id(),
           task.projectId(),
@@ -166,10 +201,21 @@ public record WorkspaceSnapshotResponse(
           task.priority(),
           task.roles(),
           task.assigneeId(),
+          task.collaboratorIds(),
+          task.creatorId(),
           task.dueDate(),
           task.createdAt(),
           task.updatedAt(),
-          task.version());
+          task.version(),
+          task.originType(),
+          originSignal == null ? null : SnapshotTaskOriginSignalResponse.from(originSignal));
+    }
+  }
+
+  public record SnapshotTaskOriginSignalResponse(
+      UUID id, @Schema(implementation = SignalType.class) String type, String title) {
+    static SnapshotTaskOriginSignalResponse from(SignalReader.Snapshot signal) {
+      return new SnapshotTaskOriginSignalResponse(signal.id(), signal.type(), signal.title());
     }
   }
 
@@ -339,4 +385,27 @@ public record WorkspaceSnapshotResponse(
       UUID taskId,
       List<SnapshotMemoryResponse> memories,
       List<SnapshotSourceRefResponse> sourceRefs) {}
+
+  public record SnapshotProjectContextResponse(
+      UUID projectId,
+      @ArraySchema(arraySchema = @Schema(description = "연결된 메모리. 처음 연결한 시각 내림차순이며 삭제된 메모리는 제외합니다."))
+          List<SnapshotMemoryResponse> memories) {}
+
+  public record SnapshotMilestoneContextResponse(
+      UUID milestoneId,
+      @ArraySchema(
+              arraySchema =
+                  @Schema(
+                      description =
+                          "관련 프로젝트 식별자. 처음 연결한 시각 내림차순이며 삭제된 프로젝트는 제외합니다. 마일스톤이 속한 프로젝트와는 별개입니다."),
+              schema = @Schema(format = "uuid"))
+          List<UUID> relatedProjectIds,
+      @ArraySchema(
+              arraySchema = @Schema(description = "근거로 연결된 메모리. 처음 연결한 시각 내림차순이며 삭제된 메모리는 제외합니다."))
+          List<SnapshotMemoryResponse> memories,
+      @ArraySchema(
+              arraySchema =
+                  @Schema(
+                      description = "근거로 연결된 source-ref. 처음 연결한 시각 내림차순이며 삭제된 source-ref는 제외합니다."))
+          List<SnapshotSourceRefResponse> sourceRefs) {}
 }

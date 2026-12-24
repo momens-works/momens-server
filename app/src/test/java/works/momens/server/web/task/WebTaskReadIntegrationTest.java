@@ -2,6 +2,7 @@ package works.momens.server.web.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -12,6 +13,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -130,6 +132,53 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("웹에서 만든 태스크는 생성·상세·목록·snapshot 응답에 만든 사람을 담고, 만든 사람 기록이 없는 태스크는 creator_id를 생략한다")
+  void exposesCreatorAndOmitsItWhenNotRecorded() throws Exception {
+    UserProfile caller = userService.findOrCreate("web-task-creator@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace();
+    UUID projectId = insertProject(workspaceId, caller.id());
+    UUID legacyTaskId = insertTask(workspaceId, projectId, "MOM-104");
+    addMember(workspaceId, caller.id());
+    String creatorId = caller.id().toString();
+
+    String created =
+        mockMvc
+            .perform(
+                authorized(post("/api/projects/{projectId}/tasks", projectId), caller.id())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\":\"만든 사람\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.creator_id").value(creatorId))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String taskId = JsonPath.read(created, "$.id");
+
+    mockMvc
+        .perform(authorized(get("/api/tasks/{taskId}", taskId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.creator_id").value(creatorId));
+    mockMvc
+        .perform(authorized(get("/api/tasks/{taskId}", legacyTaskId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.creator_id").doesNotHaveJsonPath());
+    mockMvc
+        .perform(authorized(get("/api/projects/{projectId}/tasks", projectId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tasks[?(@.id == '%s')].creator_id", taskId).value(creatorId));
+    mockMvc
+        .perform(
+            authorized(get("/api/workspaces/{workspaceId}/snapshot", workspaceId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tasks[?(@.id == '%s')].creator_id", taskId).value(creatorId))
+        .andExpect(
+            jsonPath("$.tasks[?(@.id == '%s')].id", legacyTaskId.toString())
+                .value(legacyTaskId.toString()))
+        .andExpect(
+            jsonPath("$.tasks[?(@.id == '%s')].creator_id", legacyTaskId.toString()).isEmpty());
+  }
+
+  @Test
   @DisplayName("웹에서 role만 수정해도 version과 updated_at이 갱신되며, 변경된 role 목록이 모바일 상세 조회에 반영된다")
   void patchingOnlyRolesIncrementsVersionAndIsReadableFromMobile() throws Exception {
     UserProfile caller =
@@ -159,6 +208,143 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
         .perform(authorized(get("/api/mobile/tasks/{taskId}", taskId), caller.id()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.roles", contains("pm", "design")));
+  }
+
+  @Test
+  @DisplayName("웹에서 협업자 목록을 보내면 그 목록으로 교체되어 상세와 snapshot에 나오고, 빈 배열을 보내면 모두 제거된다")
+  void replacesCollaboratorsAndServesThemOnDetailAndSnapshot() throws Exception {
+    UserProfile caller =
+        userService.findOrCreate("web-task-collaborator@momens.works", "홍길동", null);
+    UserProfile teammate =
+        userService.findOrCreate("web-task-collaborator-mate@momens.works", "김철수", null);
+    UUID workspaceId = insertWorkspace();
+    UUID projectId = insertProject(workspaceId, caller.id());
+    UUID taskId = insertTask(workspaceId, projectId);
+    addMember(workspaceId, caller.id());
+    addMember(workspaceId, teammate.id());
+    jdbcTemplate.update("UPDATE tasks SET assignee_id = ? WHERE id = ?", caller.id(), taskId);
+    Timestamp updatedAtBefore =
+        jdbcTemplate.queryForObject(
+            "SELECT updated_at FROM tasks WHERE id = ?", Timestamp.class, taskId);
+    String[] both =
+        Stream.of(caller.id(), teammate.id()).map(UUID::toString).sorted().toArray(String[]::new);
+
+    mockMvc
+        .perform(
+            authorized(patch("/api/tasks/{taskId}", taskId), caller.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"collaborator_ids\":[\"%s\",\"%s\"],\"version\":0}"
+                        .formatted(teammate.id(), caller.id())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.collaborator_ids", contains(both)))
+        .andExpect(jsonPath("$.assignee_id").value(caller.id().toString()))
+        .andExpect(jsonPath("$.version").value(1));
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT updated_at FROM tasks WHERE id = ?", Timestamp.class, taskId))
+        .isAfter(updatedAtBefore);
+    mockMvc
+        .perform(authorized(get("/api/tasks/{taskId}", taskId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.collaborator_ids", contains(both)));
+    mockMvc
+        .perform(
+            authorized(get("/api/workspaces/{workspaceId}/snapshot", workspaceId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tasks[0].collaborator_ids", contains(both)));
+
+    mockMvc
+        .perform(
+            authorized(patch("/api/tasks/{taskId}", taskId), caller.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"collaborator_ids\":[\"%s\"]}".formatted(teammate.id())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.collaborator_ids", contains(teammate.id().toString())));
+    mockMvc
+        .perform(
+            authorized(patch("/api/tasks/{taskId}", taskId), caller.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"collaborator_ids\":[]}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.collaborator_ids").isEmpty());
+    mockMvc
+        .perform(authorized(get("/api/tasks/{taskId}", taskId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.collaborator_ids").isEmpty());
+  }
+
+  @Test
+  @DisplayName(
+      "다른 워크스페이스 사용자를 협업자로 추가하거나 협업자 목록에 null, null 원소, 중복된 사용자를 보내면 COMMON_VALIDATION_FAILED로 거부한다")
+  void rejectsOutsiderAndNullCollaborators() throws Exception {
+    UserProfile caller =
+        userService.findOrCreate("web-task-collaborator-reject@momens.works", "홍길동", null);
+    UserProfile outsider =
+        userService.findOrCreate("web-task-collaborator-outsider@momens.works", "김철수", null);
+    UUID workspaceId = insertWorkspace();
+    UUID projectId = insertProject(workspaceId, caller.id());
+    UUID taskId = insertTask(workspaceId, projectId);
+    addMember(workspaceId, caller.id());
+    addMember(insertWorkspace(), outsider.id());
+
+    mockMvc
+        .perform(
+            authorized(patch("/api/tasks/{taskId}", taskId), caller.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"collaborator_ids\":[\"%s\"]}".formatted(outsider.id())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("COMMON_VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.error.details.fields[0].field").value("collaborator_ids"));
+    for (String collaborators :
+        new String[] {"null", "[null]", "[\"%s\",\"%s\"]".formatted(caller.id(), caller.id())}) {
+      mockMvc
+          .perform(
+              authorized(patch("/api/tasks/{taskId}", taskId), caller.id())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"collaborator_ids\":" + collaborators + "}"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.error.code").value("COMMON_VALIDATION_FAILED"))
+          .andExpect(jsonPath("$.error.details.fields[0].field", startsWith("collaborator_ids")));
+    }
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM task_collaborators WHERE task_id = ?", Long.class, taskId))
+        .isZero();
+  }
+
+  @Test
+  @DisplayName("워크스페이스를 떠난 협업자는 남아 있고, 같은 목록을 다시 보내도 거부하지 않는다")
+  void keepsCollaboratorWhoLeftWorkspace() throws Exception {
+    UserProfile caller =
+        userService.findOrCreate("web-task-collaborator-left@momens.works", "홍길동", null);
+    UserProfile leaver =
+        userService.findOrCreate("web-task-collaborator-leaver@momens.works", "김철수", null);
+    UUID workspaceId = insertWorkspace();
+    UUID projectId = insertProject(workspaceId, caller.id());
+    UUID taskId = insertTask(workspaceId, projectId);
+    addMember(workspaceId, caller.id());
+    addMember(workspaceId, leaver.id());
+    mockMvc
+        .perform(
+            authorized(patch("/api/tasks/{taskId}", taskId), caller.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"collaborator_ids\":[\"%s\"]}".formatted(leaver.id())))
+        .andExpect(status().isOk());
+    jdbcTemplate.update(
+        "DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?",
+        workspaceId,
+        leaver.id());
+
+    mockMvc
+        .perform(
+            authorized(patch("/api/tasks/{taskId}", taskId), caller.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"title\":\"제목 변경\",\"collaborator_ids\":[\"%s\"]}".formatted(leaver.id())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.title").value("제목 변경"))
+        .andExpect(jsonPath("$.collaborator_ids", contains(leaver.id().toString())));
   }
 
   @Test
@@ -208,6 +394,89 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
         .andExpect(jsonPath("$.task_id").value(taskId.toString()))
         .andExpect(jsonPath("$.memories[0].id").value(memoryId.toString()))
         .andExpect(jsonPath("$.source_refs[0].id").value(sourceRefId.toString()));
+  }
+
+  @Test
+  @DisplayName("Signal로 만든 태스크는 상세·목록·수정·snapshot 응답에 만든 방식과 그 Signal의 종류·제목을 담는다")
+  void exposesOriginSignalOnEveryTaskResponse() throws Exception {
+    UserProfile caller = userService.findOrCreate("web-task-origin@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace();
+    UUID projectId = insertProject(workspaceId, caller.id());
+    addMember(workspaceId, caller.id());
+    String signalId = insertSignal(workspaceId, projectId, "앱 심사 제출 담당 논의").toString();
+    String taskId =
+        insertSignalTask(workspaceId, projectId, "MOM-106", UUID.fromString(signalId)).toString();
+
+    mockMvc
+        .perform(authorized(get("/api/tasks/{taskId}", taskId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.origin_type").value("signal"))
+        .andExpect(jsonPath("$.origin_signal.id").value(signalId))
+        .andExpect(jsonPath("$.origin_signal.type").value("decision"))
+        .andExpect(jsonPath("$.origin_signal.title").value("앱 심사 제출 담당 논의"));
+    mockMvc
+        .perform(authorized(get("/api/projects/{projectId}/tasks", projectId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tasks[0].origin_type").value("signal"))
+        .andExpect(jsonPath("$.tasks[0].origin_signal.id").value(signalId))
+        .andExpect(jsonPath("$.tasks[0].origin_signal.type").value("decision"))
+        .andExpect(jsonPath("$.tasks[0].origin_signal.title").value("앱 심사 제출 담당 논의"));
+    mockMvc
+        .perform(
+            authorized(get("/api/workspaces/{workspaceId}/snapshot", workspaceId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tasks[0].origin_type").value("signal"))
+        .andExpect(jsonPath("$.tasks[0].origin_signal.id").value(signalId))
+        .andExpect(jsonPath("$.tasks[0].origin_signal.type").value("decision"))
+        .andExpect(jsonPath("$.tasks[0].origin_signal.title").value("앱 심사 제출 담당 논의"));
+    mockMvc
+        .perform(
+            authorized(patch("/api/tasks/{taskId}", taskId), caller.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"제목 수정\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.origin_type").value("signal"))
+        .andExpect(jsonPath("$.origin_signal.id").value(signalId));
+  }
+
+  @Test
+  @DisplayName("웹에서 만든 태스크는 manual로 응답하고, 직접 만든 태스크와 Signal이 삭제된 태스크는 origin_signal을 생략한다")
+  void omitsOriginSignalForManualTaskAndDeletedSignal() throws Exception {
+    UserProfile caller = userService.findOrCreate("web-task-origin-omit@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace();
+    UUID projectId = insertProject(workspaceId, caller.id());
+    addMember(workspaceId, caller.id());
+    UUID deletedSignalId = insertSignal(workspaceId, projectId, "삭제된 Signal");
+    jdbcTemplate.update(
+        "UPDATE signals SET deleted_at = ? WHERE id = ?",
+        Timestamp.from(Instant.now()),
+        deletedSignalId);
+    UUID deletedSignalTaskId = insertSignalTask(workspaceId, projectId, "MOM-107", deletedSignalId);
+
+    String created =
+        mockMvc
+            .perform(
+                authorized(post("/api/projects/{projectId}/tasks", projectId), caller.id())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\":\"직접 만든 작업\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.origin_type").value("manual"))
+            .andExpect(jsonPath("$.origin_signal").doesNotExist())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    mockMvc
+        .perform(
+            authorized(
+                get("/api/tasks/{taskId}", (String) JsonPath.read(created, "$.id")), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.origin_type").value("manual"))
+        .andExpect(jsonPath("$.origin_signal").doesNotExist());
+    mockMvc
+        .perform(authorized(get("/api/tasks/{taskId}", deletedSignalTaskId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.origin_type").value("signal"))
+        .andExpect(jsonPath("$.origin_signal").doesNotExist());
   }
 
   @Test
@@ -428,6 +697,29 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
         workspaceId,
         projectId,
         label);
+    return id;
+  }
+
+  private UUID insertSignalTask(UUID workspaceId, UUID projectId, String label, UUID signalId) {
+    UUID id = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO tasks (id, workspace_id, project_id, label, title, status, priority, origin_type, origin_signal_id) VALUES (?, ?, ?, ?, '태스크', 'todo', 'medium', 'signal', ?)",
+        id,
+        workspaceId,
+        projectId,
+        label,
+        signalId);
+    return id;
+  }
+
+  private UUID insertSignal(UUID workspaceId, UUID projectId, String title) {
+    UUID id = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO signals (id, workspace_id, project_id, type, title, description) VALUES (?, ?, ?, 'decision', ?, '설명')",
+        id,
+        workspaceId,
+        projectId,
+        title);
     return id;
   }
 

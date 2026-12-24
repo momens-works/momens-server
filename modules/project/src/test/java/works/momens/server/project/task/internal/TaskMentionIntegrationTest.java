@@ -29,6 +29,7 @@ import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.outbox.OutboxAppender;
 import works.momens.server.project.ProjectSeedSql;
+import works.momens.server.project.blocker.BlockerWriter;
 import works.momens.server.project.mention.MentionedMemberValidator;
 import works.momens.server.project.milestone.MilestoneDirectory;
 import works.momens.server.project.task.CreateTaskCommand;
@@ -58,6 +59,7 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
   @MockitoBean private WorkspaceMembershipReader workspaceMembershipReader;
   @MockitoBean private LabelAllocator labelAllocator;
   @MockitoBean private OutboxAppender outboxAppender;
+  @MockitoBean private BlockerWriter blockerWriter;
 
   @Autowired private TaskWriter taskWriter;
   @Autowired private TaskRepository taskRepository;
@@ -114,7 +116,7 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
     taskWriter.patch(
         new PatchTaskCommand(
             taskId, "제목만 수정", true, null, false, null, false, null, false, null, false, null, false,
-            null, false, null, false, null));
+            null, false, null, false, null, false, null));
     entityManager.flush();
 
     assertThat(mentionedUsers(taskId)).containsOnlyKeys(alice);
@@ -302,6 +304,8 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
         false,
         description,
         true,
+        null,
+        false,
         null,
         false,
         null,

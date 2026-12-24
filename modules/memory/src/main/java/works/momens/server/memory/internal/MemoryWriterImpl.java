@@ -228,6 +228,30 @@ class MemoryWriterImpl implements MemoryWriter {
         Map.of("resolving_memory_id", resolvingMemoryId.toString()));
   }
 
+  @Override
+  @Transactional
+  public void deleteSeeded(UUID memoryId, UUID userId) {
+    UUID workspaceId = findMemoryWorkspace(memoryId);
+    requireMembership(workspaceId, userId);
+    lockSeededMemory(memoryId);
+
+    entityManager
+        .createNativeQuery(
+            "UPDATE confirmed_memories SET deleted_at = :now, updated_at = :now WHERE id = :id")
+        .setParameter("now", Instant.now())
+        .setParameter("id", memoryId)
+        .executeUpdate();
+    // worker는 memory.updated를 받으면 행을 다시 읽어 deleted_at이 있는 메모리를 검색에서 제거합니다.
+    // 이미 해결된 메모리는 memory.updated를 한 번 발행했으므로 변경 건마다 다른 멱등키를 씁니다.
+    outboxAppender.appendWithIdempotencyKey(
+        workspaceId,
+        AGGREGATE_MEMORY,
+        memoryId.toString(),
+        EVENT_UPDATED,
+        Map.of(),
+        EVENT_UPDATED + ":" + memoryId + ":" + UUID.randomUUID());
+  }
+
   private UUID requireCandidateMembership(UUID candidateId, UUID userId) {
     UUID workspaceId = findCandidateWorkspace(candidateId);
     requireMembership(workspaceId, userId);
@@ -283,6 +307,24 @@ class MemoryWriterImpl implements MemoryWriter {
             .getResultList();
     if (rows.isEmpty()) {
       throw new BusinessException(MemoryErrorCode.MEMORY_NOT_FOUND);
+    }
+  }
+
+  private void lockSeededMemory(UUID memoryId) {
+    List<?> rows =
+        entityManager
+            .createNativeQuery(
+                """
+                SELECT metadata ->> 'seeded' FROM confirmed_memories
+                WHERE id = :id AND deleted_at IS NULL FOR UPDATE
+                """)
+            .setParameter("id", memoryId)
+            .getResultList();
+    if (rows.isEmpty()) {
+      throw new BusinessException(MemoryErrorCode.MEMORY_NOT_FOUND);
+    }
+    if (!"true".equals(rows.getFirst())) {
+      throw new BusinessException(MemoryErrorCode.MEMORY_INVALID_STATE);
     }
   }
 

@@ -86,6 +86,21 @@ class MeApiContractTest {
   }
 
   @Test
+  @DisplayName("허용하지 않는 avatar_preference 요청은 COMMON_VALIDATION_FAILED로 매핑된다")
+  void unknownAvatarPreferenceFailsValidation() throws Exception {
+    mockMvc
+        .perform(
+            patch("/api/me")
+                .principal(principal)
+                .header("API-Version", "1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"avatar_preference\":\"emoji\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("COMMON_VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.error.details.fields[0].field").value("avatar_preference"));
+  }
+
+  @Test
   @DisplayName("Principal이 없으면 AUTH_UNAUTHORIZED로 매핑된다")
   void missingPrincipalFailsAsUnauthorized() throws Exception {
     mockMvc

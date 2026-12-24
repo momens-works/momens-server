@@ -1,5 +1,7 @@
 package works.momens.server.workspace.core;
 
+import com.fasterxml.jackson.annotation.JsonValue;
+
 /**
  * slug 사용 가능 여부의 판정 결과.
  *
@@ -20,6 +22,7 @@ public record WorkspaceSlugAvailability(
       this.value = value;
     }
 
+    @JsonValue
     public String value() {
       return value;
     }

@@ -24,6 +24,7 @@ import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.taskupdate.TaskUpdateKind;
 import works.momens.server.signal.SignalType;
 import works.momens.server.source.SourceConnectionStatus;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.workspace.invitation.InvitationStatus;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.WorkspaceRole;
@@ -211,6 +212,11 @@ public final class CheckConstraintEnumLinks {
               "mcp_grants",
               "scopes",
               storedValues(McpScope.values(), McpScope::value),
+              IntendedDifference.NONE),
+          new EnumLink(
+              "users",
+              "avatar_preference",
+              storedValues(AvatarPreference.values(), AvatarPreference::value),
               IntendedDifference.NONE));
 
   /**

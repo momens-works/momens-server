@@ -13,7 +13,8 @@ public record ProjectMembersResponse(
   public record MemberResponse(
       @Schema(description = "사용자 식별자", example = "5d2f7f3a-5db1-4f2c-8b9e-13607dd1f5e8") UUID id,
       @Schema(description = "이름", example = "김민지") String name,
-      @Schema(description = "아바타 URL. 미설정이면 null로 포함됩니다.", nullable = true) String avatarUrl) {}
+      @Schema(description = "아바타 URL. 사진이 없거나 이니셜로 표시하기를 고른 사용자이면 null로 포함됩니다.", nullable = true)
+          String avatarUrl) {}
 
   public static ProjectMembersResponse from(List<ProjectMember> members) {
     return new ProjectMembersResponse(

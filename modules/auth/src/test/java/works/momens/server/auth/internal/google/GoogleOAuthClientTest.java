@@ -121,7 +121,7 @@ class GoogleOAuthClientTest {
     try (GoogleServer server = GoogleServer.start(TOKEN_BODY, VERIFIED_USERINFO)) {
       GoogleOAuthClient client = client(server);
 
-      String url = client.authorizationUrl("state-123", "challenge-abc");
+      String url = client.authorizationUrl("state-123", "challenge-abc", false);
 
       assertThat(url).startsWith("https://accounts.google.com/o/oauth2/v2/auth");
       assertThat(url).contains("client_id=web-client-id");
@@ -129,6 +129,19 @@ class GoogleOAuthClientTest {
       assertThat(url).contains("state=state-123");
       assertThat(url).contains("code_challenge=challenge-abc");
       assertThat(url).contains("code_challenge_method=S256");
+      assertThat(url).doesNotContain("prompt=");
+    }
+  }
+
+  @Test
+  @DisplayName("계정 선택을 요청하면 인가 URL에 prompt=select_account를 담는다")
+  void authorizationUrlRequestsAccountSelection() throws Exception {
+    try (GoogleServer server = GoogleServer.start(TOKEN_BODY, VERIFIED_USERINFO)) {
+      GoogleOAuthClient client = client(server);
+
+      String url = client.authorizationUrl("state-123", "challenge-abc", true);
+
+      assertThat(url).contains("prompt=select_account");
     }
   }
 

@@ -25,6 +25,8 @@ public record PatchTaskCommand(
     boolean milestoneSet,
     UUID assigneeId,
     boolean assigneeSet,
+    Set<UUID> collaboratorIds,
+    boolean collaboratorsSet,
     LocalDate dueDate,
     boolean dueDateSet,
     Long version) {
@@ -44,6 +46,12 @@ public record PatchTaskCommand(
     }
     if (rolesSet) {
       roles = Set.copyOf(roles);
+    }
+    if (collaboratorsSet && collaboratorIds == null) {
+      throw new IllegalArgumentException("collaboratorsSet이 true이면 collaboratorIds가 필요합니다.");
+    }
+    if (collaboratorsSet) {
+      collaboratorIds = Set.copyOf(collaboratorIds);
     }
     if (titleSet) {
       TaskPolicy.requireTitleWithinLimit(title);

@@ -9,6 +9,7 @@ import works.momens.server.web.WorkspaceAccessChecker;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.ChangeMembershipRoleCommand;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
+import works.momens.server.workspace.membership.TransferOwnershipCommand;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
@@ -41,6 +42,14 @@ class WorkspaceMemberService {
     workspaceAccessChecker.requireRoleAtLeast(workspaceId, userId, WorkspaceRole.ADMIN);
     workspaceMembershipWriter.changeRole(
         new ChangeMembershipRoleCommand(workspaceId, targetUserId, role));
+  }
+
+  @Transactional
+  public void transferOwnership(UUID workspaceId, UUID userId, UUID targetUserId) {
+    workspaceAccessChecker.requireWorkspaceExists(workspaceId);
+    workspaceAccessChecker.requireRoleAtLeast(workspaceId, userId, WorkspaceRole.OWNER);
+    workspaceMembershipWriter.transferOwnership(
+        new TransferOwnershipCommand(workspaceId, userId, targetUserId));
   }
 
   @Transactional

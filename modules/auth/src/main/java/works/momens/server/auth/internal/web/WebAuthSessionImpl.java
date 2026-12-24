@@ -30,14 +30,17 @@ import works.momens.server.common.api.ErrorCode;
 @RequiredArgsConstructor
 class WebAuthSessionImpl implements WebAuthSession {
 
+  private static final String SELECT_ACCOUNT_PROMPT = "select_account";
+
   private final WebAuthService webAuthService;
   private final WebAuthCookies cookies;
   private final AuthProperties properties;
 
   @Override
-  public WebAuthRedirect startLogin() {
+  public WebAuthRedirect startLogin(String prompt) {
     try {
-      WebAuthService.LoginRedirect redirect = webAuthService.startLogin();
+      WebAuthService.LoginRedirect redirect =
+          webAuthService.startLogin(SELECT_ACCOUNT_PROMPT.equals(prompt));
       return new WebAuthRedirect(
           List.of(
               cookies.state(redirect.state()).toString(),

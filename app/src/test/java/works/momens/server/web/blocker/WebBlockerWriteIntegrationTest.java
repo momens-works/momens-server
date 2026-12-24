@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -35,6 +36,12 @@ import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.project.blocker.BlockerDetail;
 import works.momens.server.project.blocker.BlockerReader;
 import works.momens.server.project.blocker.BlockerWriter;
+import works.momens.server.project.task.TaskDetail;
+import works.momens.server.project.task.TaskPriority;
+import works.momens.server.project.task.TaskRole;
+import works.momens.server.project.task.TaskStatus;
+import works.momens.server.project.task.TaskWriter;
+import works.momens.server.project.task.UpdateTaskCommand;
 import works.momens.server.user.UserService;
 
 @SpringBootTest
@@ -47,6 +54,7 @@ class WebBlockerWriteIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private DataSource dataSource;
   @Autowired private BlockerWriter writer;
   @Autowired private BlockerReader reader;
+  @Autowired private TaskWriter taskWriter;
 
   @Test
   @DisplayName("생성·반복 해결·물리 삭제가 snapshot과 outbox에 반영된다")
@@ -315,12 +323,7 @@ class WebBlockerWriteIntegrationTest extends AbstractPostgresIntegrationTest {
             : writer.createForTask(f.workspaceId(), f.taskId(), "차단").id();
     Map<String, Object> before = id == null ? null : row(id);
     int count = events(f).size();
-    jdbc.execute(
-        "CREATE OR REPLACE FUNCTION fail_blocker_outbox() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'blocker outbox failure'; END; $$");
-    jdbc.execute(
-        "CREATE TRIGGER fail_blocker_outbox BEFORE INSERT ON outbox_events FOR EACH ROW WHEN (NEW.event_type = '"
-            + eventType
-            + "') EXECUTE FUNCTION fail_blocker_outbox()");
+    failOutboxInsert(eventType);
     try {
       switch (eventType) {
         case "blocker.created" -> create(f).andExpect(status().isInternalServerError());
@@ -332,8 +335,7 @@ class WebBlockerWriteIntegrationTest extends AbstractPostgresIntegrationTest {
         default -> throw new AssertionError(eventType);
       }
     } finally {
-      jdbc.execute("DROP TRIGGER fail_blocker_outbox ON outbox_events");
-      jdbc.execute("DROP FUNCTION fail_blocker_outbox()");
+      restoreOutboxInsert();
     }
     if (id == null) assertThat(reader.listDetailsByWorkspaceId(f.workspaceId())).isEmpty();
     else assertThat(row(id)).isEqualTo(before);
@@ -394,6 +396,159 @@ class WebBlockerWriteIntegrationTest extends AbstractPostgresIntegrationTest {
     assertThat(events(f).stream().filter(e -> e.get("event_type").equals("blocker.deleted")))
         .hasSize(1);
     assertThat(events(f).getLast().get("event_type")).isEqualTo("blocker.deleted");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"done", "cancelled"})
+  @DisplayName("태스크를 완료하거나 취소하면 그 태스크의 active blocker만 모두 해결한다")
+  void closingTaskResolvesOnlyItsActiveBlockers(String closedStatus) throws Exception {
+    Fixture f = fixture("member");
+    UUID first = writer.createForTask(f.workspaceId(), f.taskId(), "차단 1").id();
+    UUID second = writer.createForTask(f.workspaceId(), f.taskId(), "차단 2").id();
+    UUID alreadyResolved = writer.createForTask(f.workspaceId(), f.taskId(), "해결됨").id();
+    writer.resolve(f.workspaceId(), alreadyResolved);
+    UUID otherTask = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO tasks(id,workspace_id,project_id,title) VALUES (?,?,?,'다른 태스크')",
+        otherTask,
+        f.workspaceId(),
+        f.projectId());
+    UUID otherBlocker = writer.createForTask(f.workspaceId(), otherTask, "다른 차단").id();
+    Map<String, Object> resolvedBefore = row(alreadyResolved);
+    Map<String, Object> otherBefore = row(otherBlocker);
+
+    patchTask(f, "{\"status\":\"" + closedStatus + "\"}").andExpect(status().isOk());
+
+    for (UUID id : List.of(first, second)) {
+      Map<String, Object> resolved = row(id);
+      assertThat(resolved.get("status")).isEqualTo("resolved");
+      assertThat(resolved.get("resolved_at")).isNotNull();
+      assertThat(resolved.get("updated_at")).isEqualTo(resolved.get("resolved_at"));
+      assertThat(resolvedEventCount(id)).isEqualTo(1);
+    }
+    assertThat(row(alreadyResolved)).isEqualTo(resolvedBefore);
+    assertThat(resolvedEventCount(alreadyResolved)).isEqualTo(1);
+    assertThat(row(otherBlocker)).isEqualTo(otherBefore);
+    assertThat(resolvedEventCount(otherBlocker)).isZero();
+  }
+
+  @Test
+  @DisplayName("모바일이 쓰는 전체 수정으로 완료해도 blocker를 해결하고 저장된 version을 반환한다")
+  void closingTaskByFullUpdateResolvesBlockers() {
+    Fixture f = fixture("member");
+    UUID id = writer.createForTask(f.workspaceId(), f.taskId(), "차단").id();
+
+    TaskDetail updated =
+        taskWriter.update(
+            new UpdateTaskCommand(
+                f.taskId(),
+                "제목",
+                Set.of(TaskRole.PM),
+                null,
+                TaskPriority.HIGH,
+                null,
+                TaskStatus.DONE,
+                null,
+                List.of(new UpdateTaskCommand.ChecklistItemEdit(null, "완료기준", true)),
+                null));
+
+    assertThat(row(id).get("status")).isEqualTo("resolved");
+    assertThat(updated.status()).isEqualTo("done");
+    assertThat(updated.version())
+        .isEqualTo(
+            jdbc.queryForObject("SELECT version FROM tasks WHERE id = ?", Long.class, f.taskId()));
+  }
+
+  @Test
+  @DisplayName("완료나 취소로 바뀌지 않는 수정은 blocker를 해결하지 않는다")
+  void updatesWithoutClosingKeepBlockersActive() throws Exception {
+    Fixture f = fixture("member");
+    UUID whileOpen = writer.createForTask(f.workspaceId(), f.taskId(), "차단").id();
+    patchTask(f, "{\"status\":\"in_progress\"}").andExpect(status().isOk());
+    assertThat(row(whileOpen).get("status")).isEqualTo("active");
+
+    patchTask(f, "{\"status\":\"done\"}").andExpect(status().isOk());
+    UUID afterClosed = writer.createForTask(f.workspaceId(), f.taskId(), "완료 후 차단").id();
+    patchTask(f, "{\"title\":\"제목만 수정\"}").andExpect(status().isOk());
+    assertThat(row(afterClosed).get("status")).isEqualTo("active");
+  }
+
+  @Test
+  @DisplayName("완료한 태스크를 취소로 바꾸면 완료 후에 생긴 blocker도 해결한다")
+  void switchingBetweenClosedStatusesResolvesBlockers() throws Exception {
+    Fixture f = fixture("member");
+    patchTask(f, "{\"status\":\"done\"}").andExpect(status().isOk());
+    UUID id = writer.createForTask(f.workspaceId(), f.taskId(), "완료 후 차단").id();
+
+    patchTask(f, "{\"status\":\"cancelled\"}").andExpect(status().isOk());
+
+    assertThat(row(id).get("status")).isEqualTo("resolved");
+    assertThat(resolvedEventCount(id)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("완료한 태스크를 다시 열어도 해결된 blocker를 되돌리지 않는다")
+  void reopeningTaskKeepsBlockersResolved() throws Exception {
+    Fixture f = fixture("member");
+    UUID id = writer.createForTask(f.workspaceId(), f.taskId(), "차단").id();
+    patchTask(f, "{\"status\":\"done\"}").andExpect(status().isOk());
+    Map<String, Object> resolved = row(id);
+    assertThat(resolved.get("status")).isEqualTo("resolved");
+
+    patchTask(f, "{\"status\":\"in_progress\"}").andExpect(status().isOk());
+
+    assertThat(row(id)).isEqualTo(resolved);
+  }
+
+  @Test
+  @DisplayName("blocker.resolved INSERT가 실패하면 태스크 상태와 blocker를 모두 롤백한다")
+  void resolvedEventFailureRollsBackTaskAndBlocker() throws Exception {
+    Fixture f = fixture("member");
+    UUID id = writer.createForTask(f.workspaceId(), f.taskId(), "차단").id();
+    Map<String, Object> blockerBefore = row(id);
+    Map<String, Object> taskBefore = taskRow(f);
+    int count = events(f).size();
+    failOutboxInsert("blocker.resolved");
+    try {
+      patchTask(f, "{\"status\":\"done\"}").andExpect(status().isInternalServerError());
+    } finally {
+      restoreOutboxInsert();
+    }
+    assertThat(taskRow(f)).isEqualTo(taskBefore);
+    assertThat(row(id)).isEqualTo(blockerBefore);
+    assertThat(events(f)).hasSize(count);
+  }
+
+  private Map<String, Object> taskRow(Fixture f) {
+    return jdbc.queryForMap("SELECT * FROM tasks WHERE id = ?", f.taskId());
+  }
+
+  private void failOutboxInsert(String eventType) {
+    jdbc.execute(
+        "CREATE OR REPLACE FUNCTION fail_blocker_outbox() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'blocker outbox failure'; END; $$");
+    jdbc.execute(
+        "CREATE TRIGGER fail_blocker_outbox BEFORE INSERT ON outbox_events FOR EACH ROW WHEN (NEW.event_type = '"
+            + eventType
+            + "') EXECUTE FUNCTION fail_blocker_outbox()");
+  }
+
+  private void restoreOutboxInsert() {
+    jdbc.execute("DROP TRIGGER fail_blocker_outbox ON outbox_events");
+    jdbc.execute("DROP FUNCTION fail_blocker_outbox()");
+  }
+
+  private ResultActions patchTask(Fixture f, String body) throws Exception {
+    return mockMvc.perform(
+        auth(patch("/api/tasks/{id}", f.taskId()), f.userId())
+            .contentType("application/json")
+            .content(body));
+  }
+
+  private int resolvedEventCount(UUID blockerId) {
+    return jdbc.queryForObject(
+        "SELECT count(*) FROM outbox_events WHERE event_type = 'blocker.resolved' AND aggregate_id = ?",
+        Integer.class,
+        blockerId.toString());
   }
 
   private String runCompetingCommand(Fixture f, UUID id, String action) {

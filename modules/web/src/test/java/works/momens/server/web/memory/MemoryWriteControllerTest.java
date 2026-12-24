@@ -3,6 +3,7 @@ package works.momens.server.web.memory;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -163,6 +164,20 @@ class MemoryWriteControllerTest {
         .andExpect(jsonPath("$.message").value("resolved"));
 
     verify(memoryWriteService).resolve(MEMORY_ID, TARGET_ID, USER_ID);
+  }
+
+  @Test
+  @DisplayName("예시 메모리 삭제는 deleted 메시지로 응답한다")
+  void deleteReturnsMessage() throws Exception {
+    mockMvc
+        .perform(
+            delete("/api/memories/{memoryId}", MEMORY_ID)
+                .principal(principal)
+                .header("API-Version", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.message").value("deleted"));
+
+    verify(memoryWriteService).delete(MEMORY_ID, USER_ID);
   }
 
   private ConfirmedMemoryResponse fullMemory() {

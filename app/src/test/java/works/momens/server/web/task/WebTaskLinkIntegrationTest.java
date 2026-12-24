@@ -2,10 +2,13 @@ package works.momens.server.web.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
+import java.sql.Timestamp;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +34,8 @@ import works.momens.server.user.UserService;
 @SpringBootTest
 @AutoConfigureMockMvc
 class WebTaskLinkIntegrationTest extends AbstractPostgresIntegrationTest {
+
+  private static final Timestamp PAST = Timestamp.valueOf("2026-01-01 00:00:00");
 
   @Autowired private MockMvc mockMvc;
   @Autowired private AccessTokenTestFactory accessTokens;
@@ -100,6 +105,60 @@ class WebTaskLinkIntegrationTest extends AbstractPostgresIntegrationTest {
             authorized(delete("/api/tasks/{t}/source-refs/{s}", taskId, sourceRefId), caller.id()))
         .andExpect(status().isOk());
     assertThat(relationCount(workspaceId, taskId, "SOURCE_OBJECT", sourceRefId, true)).isZero();
+  }
+
+  @Test
+  @DisplayName("메모리와 링크를 연결하거나 해제하면 version은 그대로 두고 updated_at을 갱신해 이어지는 수정이 충돌하지 않는다")
+  void linkingAndUnlinkingTouchesUpdatedAtWithoutBumpingVersion() throws Exception {
+    UserProfile caller = userService.findOrCreate("task-link-touch@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace();
+    UUID taskId = insertTask(workspaceId, insertProject(workspaceId, caller.id()));
+    UUID memoryId = insertMemory(workspaceId);
+    addMember(workspaceId, caller.id());
+
+    resetUpdatedAt(taskId);
+    mockMvc
+        .perform(authorized(post("/api/tasks/{t}/memories/{m}", taskId, memoryId), caller.id()))
+        .andExpect(status().isCreated());
+    assertTouchedWithoutVersionBump(taskId);
+
+    resetUpdatedAt(taskId);
+    mockMvc
+        .perform(authorized(delete("/api/tasks/{t}/memories/{m}", taskId, memoryId), caller.id()))
+        .andExpect(status().isOk());
+    assertTouchedWithoutVersionBump(taskId);
+
+    resetUpdatedAt(taskId);
+    String body =
+        mockMvc
+            .perform(
+                authorized(post("/api/tasks/{t}/source-refs", taskId), caller.id())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        """
+                        {"source_url":"https://www.notion.so/momens/scrum","source_type":"notion","title":"스크럼 노트"}
+                        """))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    UUID sourceRefId = UUID.fromString(JsonPath.read(body, "$.id"));
+    assertTouchedWithoutVersionBump(taskId);
+
+    resetUpdatedAt(taskId);
+    mockMvc
+        .perform(
+            authorized(delete("/api/tasks/{t}/source-refs/{s}", taskId, sourceRefId), caller.id()))
+        .andExpect(status().isOk());
+    assertTouchedWithoutVersionBump(taskId);
+
+    mockMvc
+        .perform(
+            authorized(patch("/api/tasks/{t}", taskId), caller.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"태스크 상세 조회 API\",\"version\":0}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.version").value(1));
   }
 
   @Test
@@ -183,6 +242,17 @@ class WebTaskLinkIntegrationTest extends AbstractPostgresIntegrationTest {
         "INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, 'member')",
         workspaceId,
         userId);
+  }
+
+  private void resetUpdatedAt(UUID taskId) {
+    jdbcTemplate.update("UPDATE tasks SET updated_at = ? WHERE id = ?", PAST, taskId);
+  }
+
+  private void assertTouchedWithoutVersionBump(UUID taskId) {
+    Map<String, Object> row =
+        jdbcTemplate.queryForMap("SELECT updated_at, version FROM tasks WHERE id = ?", taskId);
+    assertThat((Timestamp) row.get("updated_at")).isAfter(PAST);
+    assertThat(((Number) row.get("version")).longValue()).isZero();
   }
 
   private int relationCount(

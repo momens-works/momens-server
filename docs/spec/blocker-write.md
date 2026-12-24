@@ -9,6 +9,11 @@ Blocker 쓰기와 worker 검색 반영의 계약이다. HTTP 입력·응답 형�
 - milestone blocker도 해결·삭제할 수 있다.
 - snapshot은 active·resolved를 모두 반환한다.
 
+## 작업 완료·취소에 따른 해결
+
+작업 상태가 `done`이나 `cancelled`로 바뀌면 웹·모바일·MCP 어디에서 바꾸든 그 작업의 active
+blocker를 모두 해결한다. 작업을 다시 열어도 해결된 blocker는 되돌리지 않는다.
+
 ## 생산자 이벤트
 
 도메인 변경과 outbox INSERT는 같은 트랜잭션이다. 해결·삭제는 blocker 행 잠금으로
@@ -21,7 +26,7 @@ Blocker 쓰기와 worker 검색 반영의 계약이다. HTTP 입력·응답 형�
 | event_type | idempotency_key | 발행 시점 |
 | --- | --- | --- |
 | `blocker.created` | `blocker.created:{blockerId}` | 생성 |
-| `blocker.resolved` | `blocker.resolved:{blockerId}:{changeUUID}` | 반복 호출을 포함한 매 해결 |
+| `blocker.resolved` | `blocker.resolved:{blockerId}:{changeUUID}` | 매 해결(반복 호출, 작업 완료·취소 포함) |
 | `blocker.deleted` | `blocker.deleted:{blockerId}` | 물리 삭제 |
 
 같은 outbox INSERT 재시도는 같은 키를 사용한다. 해결 HTTP 요청 자체의 중복 제거는

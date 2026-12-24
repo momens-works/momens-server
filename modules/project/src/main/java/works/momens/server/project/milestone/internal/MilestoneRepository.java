@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,6 +20,11 @@ interface MilestoneRepository extends JpaRepository<Milestone, UUID> {
   Optional<Milestone> findForMutation(UUID id);
 
   Optional<Milestone> findByIdAndDeletedAtIsNull(UUID id);
+
+  /** 소프트 삭제되지 않은 마일스톤의 {@code updated_at}만 갱신합니다. JPQL bulk update라 {@code version}은 오르지 않습니다. */
+  @Modifying(flushAutomatically = true)
+  @Query("update Milestone m set m.updatedAt = :now where m.id = :id and m.deletedAt is null")
+  void touchUpdatedAt(UUID id, Instant now);
 
   boolean existsByIdAndProjectIdAndDeletedAtIsNull(UUID id, UUID projectId);
 

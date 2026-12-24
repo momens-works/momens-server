@@ -68,7 +68,7 @@ interface WorkspaceInvitationControllerDocs {
       summary = "워크스페이스 초대 재발송",
       description =
           "초대 토큰과 만료 시각을 새로 발급한 뒤 초대 링크를 다시 발송합니다. 만료되었거나 폐기된 초대도 재발송할 수 있지만, 이미 수락된 초대는 재발송할 수"
-              + " 없습니다.")
+              + " 없습니다. 폐기된 초대와 같은 이메일로 보낸 다른 초대가 대기 중이면 폐기된 초대는 재발송할 수 없습니다.")
   @ApiResponse(
       responseCode = "200",
       description = "초대 재발송 성공",
@@ -78,7 +78,8 @@ interface WorkspaceInvitationControllerDocs {
       codes = {
         "INVITATION_NOT_FOUND",
         "INVITATION_EMAIL_SEND_FAILED",
-        "INVITATION_ALREADY_ACCEPTED"
+        "INVITATION_ALREADY_ACCEPTED",
+        "INVITATION_ALREADY_PENDING"
       })
   @ApiException(
       value = WorkspaceErrorCode.class,
@@ -95,7 +96,8 @@ interface WorkspaceInvitationControllerDocs {
   @Operation(
       operationId = "revokeWorkspaceInvitation",
       summary = "워크스페이스 초대 폐기",
-      description = "초대를 폐기하여 기존 초대 링크를 사용할 수 없게 합니다. 이미 수락된 초대는 폐기할 수 없습니다.")
+      description =
+          "초대를 폐기하여 기존 초대 링크를 사용할 수 없게 합니다. 이미 수락된 초대는 폐기할 수 없습니다. 이미 폐기된 초대를 다시 폐기하면 처음 폐기한 사용자와 시각을 바꾸지 않고 현재 초대를 반환합니다.")
   @ApiResponse(
       responseCode = "200",
       description = "초대 폐기 성공",

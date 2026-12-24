@@ -1,5 +1,6 @@
 package works.momens.server.project.task.internal;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -11,12 +12,14 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.ExpectedVersion;
 import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.outbox.OutboxAppender;
+import works.momens.server.project.blocker.BlockerWriter;
 import works.momens.server.project.mention.MentionParser;
 import works.momens.server.project.mention.MentionedMemberValidator;
 import works.momens.server.project.milestone.MilestoneDirectory;
@@ -27,6 +30,7 @@ import works.momens.server.project.task.TaskErrorCode;
 import works.momens.server.project.task.TaskPolicy;
 import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskSnapshot;
+import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.task.TaskWriter;
 import works.momens.server.project.task.UpdateTaskCommand;
 import works.momens.server.workspace.label.LabelAllocator;
@@ -47,6 +51,7 @@ class TaskWriterImpl implements TaskWriter {
   private final LabelAllocator labelAllocator;
   private final OutboxAppender outboxAppender;
   private final MentionedMemberValidator mentionedMemberValidator;
+  private final BlockerWriter blockerWriter;
 
   @Override
   @Transactional
@@ -90,6 +95,7 @@ class TaskWriterImpl implements TaskWriter {
     validateChecklistItemIds(task, command.checklistItems());
     task.replaceChecklist(command.checklistItems());
     appendUpdatedEventIfChanged(task, before);
+    resolveBlockersIfClosed(task, before);
     taskRepository.flush();
     return TaskDetailMapper.toDetail(task);
   }
@@ -111,6 +117,13 @@ class TaskWriterImpl implements TaskWriter {
         command.descriptionSet()
             ? extractMentions(task, command.description(), "description")
             : null;
+    if (command.collaboratorsSet()) {
+      // 이미 저장된 협업자는 워크스페이스를 떠났더라도 남으므로, 목록 교체에서 새로 추가되는 사용자만 검증한다.
+      mentionedMemberValidator.requireMembers(
+          task.getWorkspaceId(),
+          task.newCollaborators(command.collaboratorIds()),
+          "collaborator_ids");
+    }
     task.patch(
         command.title(),
         command.titleSet(),
@@ -127,9 +140,12 @@ class TaskWriterImpl implements TaskWriter {
         command.milestoneSet(),
         command.assigneeId(),
         command.assigneeSet(),
+        command.collaboratorIds(),
+        command.collaboratorsSet(),
         command.dueDate(),
         command.dueDateSet());
     appendUpdatedEventIfChanged(task, before);
+    resolveBlockersIfClosed(task, before);
     taskRepository.flush();
     return TaskSnapshotMapper.toSnapshot(task);
   }
@@ -153,6 +169,12 @@ class TaskWriterImpl implements TaskWriter {
     }
     taskRepository.flush();
     return TaskDetailMapper.toDetail(task);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void markContextChanged(UUID taskId) {
+    taskRepository.touchUpdatedAt(taskId, Instant.now());
   }
 
   @Override
@@ -283,6 +305,13 @@ class TaskWriterImpl implements TaskWriter {
         EVENT_TASK_UPDATED,
         Map.of(),
         EVENT_TASK_UPDATED + ":" + taskId + ":" + UUID.randomUUID());
+  }
+
+  private void resolveBlockersIfClosed(Task task, TaskRowFields before) {
+    boolean closed = TaskStatus.from(task.getStatus()).filter(TaskStatus::isClosed).isPresent();
+    if (closed && !task.getStatus().equals(before.status())) {
+      blockerWriter.resolveActiveForTask(task.getWorkspaceId(), task.getId());
+    }
   }
 
   private record TaskRowFields(

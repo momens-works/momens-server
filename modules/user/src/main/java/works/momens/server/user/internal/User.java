@@ -1,6 +1,7 @@
 package works.momens.server.user.internal;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.time.Instant;
@@ -9,6 +10,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import works.momens.server.common.persistence.BaseEntity;
+import works.momens.server.user.AvatarPreference;
 
 @Getter
 @Entity
@@ -24,6 +26,10 @@ class User extends BaseEntity {
 
   @Column(name = "avatar_url")
   private String avatarUrl;
+
+  @Convert(converter = AvatarPreferenceAttributeConverter.class)
+  @Column(name = "avatar_preference", nullable = false)
+  private AvatarPreference avatarPreference = AvatarPreference.PHOTO;
 
   @Column(name = "job_role")
   private String jobRole;
@@ -45,12 +51,15 @@ class User extends BaseEntity {
   }
 
   /** 프로필 부분 수정. {@code null} 필드는 변경하지 않습니다(job_role 비우기는 미지원). */
-  void updateProfile(String name, String jobRole) {
+  void updateProfile(String name, String jobRole, AvatarPreference avatarPreference) {
     if (name != null) {
       this.name = name;
     }
     if (jobRole != null) {
       this.jobRole = jobRole;
+    }
+    if (avatarPreference != null) {
+      this.avatarPreference = avatarPreference;
     }
   }
 

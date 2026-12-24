@@ -21,7 +21,9 @@ import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.task.TaskWriter;
+import works.momens.server.signal.SignalReader;
 import works.momens.server.web.WorkspaceAccessChecker;
+import works.momens.server.web.task.dto.response.WebTaskResponse;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
 @Service
@@ -31,9 +33,10 @@ class TaskWriteService {
   private final TaskReader taskReader;
   private final ProjectReader projectReader;
   private final WorkspaceAccessChecker workspaceAccessChecker;
+  private final SignalReader signalReader;
 
   @Transactional
-  TaskSnapshot create(
+  WebTaskResponse create(
       UUID projectId,
       UUID userId,
       String title,
@@ -49,25 +52,28 @@ class TaskWriteService {
     if (title == null || title.isBlank()) {
       throw FieldValidationException.forField("title");
     }
-    return taskWriter.create(
-        new CreateTaskCommand(
-            projectId,
-            workspaceId,
-            title,
-            description == null || description.isEmpty() ? null : description,
-            status == null ? TaskStatus.BACKLOG : status,
-            roles == null ? null : Set.copyOf(roles),
-            priority,
-            milestoneId,
-            assigneeId,
-            dueDate,
-            TaskOrigin.MANUAL,
-            null,
-            userId));
+    TaskSnapshot task =
+        taskWriter.create(
+            new CreateTaskCommand(
+                projectId,
+                workspaceId,
+                title,
+                description == null || description.isEmpty() ? null : description,
+                status == null ? TaskStatus.BACKLOG : status,
+                roles == null ? null : Set.copyOf(roles),
+                priority,
+                milestoneId,
+                assigneeId,
+                dueDate,
+                TaskOrigin.MANUAL,
+                null,
+                userId));
+    // 웹에서 만든 작업은 항상 직접 만든 작업이라 Signal이 없습니다.
+    return WebTaskResponse.from(task, null);
   }
 
   @Transactional
-  TaskSnapshot update(
+  WebTaskResponse update(
       UUID taskId,
       UUID userId,
       String title,
@@ -84,6 +90,8 @@ class TaskWriteService {
       boolean milestoneSet,
       UUID assigneeId,
       boolean assigneeSet,
+      List<UUID> collaboratorIds,
+      boolean collaboratorsSet,
       LocalDate dueDate,
       boolean dueDateSet,
       Long version) {
@@ -100,27 +108,38 @@ class TaskWriteService {
     if (rolesSet && roles == null) {
       throw FieldValidationException.forField("roles");
     }
+    if (collaboratorsSet && collaboratorIds == null) {
+      throw FieldValidationException.forField("collaborator_ids");
+    }
     boolean effectiveTitleSet = titleSet && !title.isEmpty();
-    return taskWriter.patch(
-        new PatchTaskCommand(
-            taskId,
-            title,
-            effectiveTitleSet,
-            description,
-            descriptionSet,
-            status,
-            statusSet,
-            priority,
-            prioritySet,
-            rolesSet ? Set.copyOf(roles) : null,
-            rolesSet,
-            milestoneId,
-            milestoneSet,
-            assigneeId,
-            assigneeSet,
-            dueDate,
-            dueDateSet,
-            version));
+    TaskSnapshot task =
+        taskWriter.patch(
+            new PatchTaskCommand(
+                taskId,
+                title,
+                effectiveTitleSet,
+                description,
+                descriptionSet,
+                status,
+                statusSet,
+                priority,
+                prioritySet,
+                rolesSet ? Set.copyOf(roles) : null,
+                rolesSet,
+                milestoneId,
+                milestoneSet,
+                assigneeId,
+                assigneeSet,
+                collaboratorsSet ? Set.copyOf(collaboratorIds) : null,
+                collaboratorsSet,
+                dueDate,
+                dueDateSet,
+                version));
+    return WebTaskResponse.from(
+        task,
+        task.originSignalId() == null
+            ? null
+            : signalReader.findLive(task.originSignalId()).orElse(null));
   }
 
   @Transactional

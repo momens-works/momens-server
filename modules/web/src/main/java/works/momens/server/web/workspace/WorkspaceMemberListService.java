@@ -64,6 +64,7 @@ class WorkspaceMemberListService {
               profile.id(),
               profile.email(),
               profile.name(),
+              profile.visibleAvatarUrl(),
               membership.role(),
               membership.createdAt(),
               membership.updatedAt());

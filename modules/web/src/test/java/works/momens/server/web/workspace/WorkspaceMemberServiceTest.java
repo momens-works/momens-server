@@ -104,6 +104,20 @@ class WorkspaceMemberServiceTest {
   }
 
   @Test
+  @DisplayName("요청자의 역할이 admin이면 소유권을 이전하지 않는다")
+  void transferOwnershipRejectsAdminRole() {
+    workspaceExists();
+    callerHasRole(WorkspaceRole.ADMIN);
+
+    assertThatThrownBy(
+            () -> workspaceMemberService.transferOwnership(WORKSPACE_ID, CALLER_ID, TARGET_ID))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(CommonErrorCode.AUTH_FORBIDDEN);
+    verifyNoInteractions(workspaceMembershipWriter);
+  }
+
+  @Test
   @DisplayName("요청자 ID를 workspace 모듈에 그대로 전달한다")
   void removePassesCallerAsRequester() {
     workspaceExists();

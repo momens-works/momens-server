@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -16,6 +17,7 @@ import org.springframework.test.context.transaction.TestTransaction;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserErrorCode;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
@@ -27,6 +29,7 @@ class UserServiceIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private UserService userService;
   @Autowired private UserRepository userRepository;
+  @Autowired private EntityManager entityManager;
 
   @Test
   @DisplayName("없는 이메일이면 새 사용자를 만들어 프로필을 반환한다")
@@ -36,7 +39,7 @@ class UserServiceIntegrationTest extends AbstractPostgresIntegrationTest {
     assertThat(created.id()).isNotNull();
     assertThat(created.email()).isEqualTo("new@momens.works");
     assertThat(created.name()).isEqualTo("홍길동");
-    assertThat(created.avatarUrl()).isEqualTo("https://a/x.png");
+    assertThat(created.storedAvatarUrl()).isEqualTo("https://a/x.png");
     assertThat(created.jobRole()).isNull();
   }
 
@@ -56,7 +59,7 @@ class UserServiceIntegrationTest extends AbstractPostgresIntegrationTest {
 
     assertThat(second.id()).isEqualTo(first.id());
     assertThat(second.name()).isEqualTo("이전");
-    assertThat(second.avatarUrl()).isEqualTo("https://a/y.png");
+    assertThat(second.storedAvatarUrl()).isEqualTo("https://a/y.png");
 
     userRepository.deleteById(second.id());
     TestTransaction.flagForCommit();
@@ -69,13 +72,33 @@ class UserServiceIntegrationTest extends AbstractPostgresIntegrationTest {
   void updateProfileChangesProvidedFieldsOnly() {
     UUID id = userService.findOrCreate("edit@momens.works", "원래", null).id();
 
-    UserProfile updated = userService.updateProfile(id, "새이름", "Engineer");
+    UserProfile updated = userService.updateProfile(id, "새이름", "Engineer", null);
     assertThat(updated.name()).isEqualTo("새이름");
     assertThat(updated.jobRole()).isEqualTo("Engineer");
 
-    UserProfile nameKept = userService.updateProfile(id, null, "Designer");
+    UserProfile nameKept = userService.updateProfile(id, null, "Designer", null);
     assertThat(nameKept.name()).isEqualTo("새이름");
     assertThat(nameKept.jobRole()).isEqualTo("Designer");
+  }
+
+  @Test
+  @DisplayName("이니셜을 고른 값은 다른 필드를 수정하거나 다시 로그인해도 유지된다")
+  void avatarPreferenceIsKeptAcrossUpdatesAndLogin() {
+    UserProfile created =
+        userService.findOrCreate("avatar@momens.works", "홍길동", "https://a/old.png");
+    assertThat(created.avatarPreference()).isEqualTo(AvatarPreference.PHOTO);
+    assertThat(created.visibleAvatarUrl()).isEqualTo("https://a/old.png");
+
+    userService.updateProfile(created.id(), null, null, AvatarPreference.INITIALS);
+    userService.updateProfile(created.id(), "김철수", null, null);
+    userService.findOrCreate("avatar@momens.works", "홍길동", "https://a/new.png");
+    entityManager.flush();
+    entityManager.clear();
+
+    UserProfile reloaded = userService.getProfile(created.id());
+    assertThat(reloaded.avatarPreference()).isEqualTo(AvatarPreference.INITIALS);
+    assertThat(reloaded.storedAvatarUrl()).isEqualTo("https://a/new.png");
+    assertThat(reloaded.visibleAvatarUrl()).isNull();
   }
 
   @Test

@@ -15,6 +15,7 @@ import works.momens.server.memory.ConfirmedMemoryReader;
 import works.momens.server.memory.MemoryErrorCode;
 import works.momens.server.project.task.TaskErrorCode;
 import works.momens.server.project.task.TaskReader;
+import works.momens.server.project.task.TaskWriter;
 import works.momens.server.source.SourceRefWriter;
 import works.momens.server.web.WorkspaceAccessChecker;
 import works.momens.server.workspace.membership.WorkspaceRole;
@@ -33,6 +34,7 @@ import works.momens.server.workspace.membership.WorkspaceRole;
 class TaskLinkService {
 
   private final TaskReader taskReader;
+  private final TaskWriter taskWriter;
   private final ConfirmedMemoryReader confirmedMemoryReader;
   private final SourceRefWriter sourceRefWriter;
   private final EntityRelationWriter entityRelationWriter;
@@ -50,6 +52,7 @@ class TaskLinkService {
     requireSameWorkspace(workspaceId, memoryWorkspaceId);
     requireMember(workspaceId, userId);
     entityRelationWriter.link(command(workspaceId, taskId, EntityType.MEMORY, memoryId));
+    taskWriter.markContextChanged(taskId);
   }
 
   @Transactional
@@ -58,6 +61,7 @@ class TaskLinkService {
     requireMember(workspaceId, userId);
     requireUnlinked(
         entityRelationWriter.unlink(command(workspaceId, taskId, EntityType.MEMORY, memoryId)));
+    taskWriter.markContextChanged(taskId);
   }
 
   @Transactional
@@ -69,6 +73,7 @@ class TaskLinkService {
         sourceRefWriter.createManualLink(
             new SourceRefWriter.NewManualLink(workspaceId, sourceType, sourceUrl, title));
     entityRelationWriter.link(command(workspaceId, taskId, EntityType.SOURCE_OBJECT, sourceRefId));
+    taskWriter.markContextChanged(taskId);
     return sourceRefId;
   }
 
@@ -79,6 +84,7 @@ class TaskLinkService {
     requireUnlinked(
         entityRelationWriter.unlink(
             command(workspaceId, taskId, EntityType.SOURCE_OBJECT, sourceRefId)));
+    taskWriter.markContextChanged(taskId);
   }
 
   private UUID requireTaskWorkspace(UUID taskId) {

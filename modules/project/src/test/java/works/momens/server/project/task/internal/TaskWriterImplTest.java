@@ -2,6 +2,7 @@ package works.momens.server.project.task.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
@@ -27,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.outbox.OutboxAppender;
+import works.momens.server.project.blocker.BlockerWriter;
 import works.momens.server.project.mention.MentionedMemberValidator;
 import works.momens.server.project.milestone.MilestoneDirectory;
 import works.momens.server.project.task.CreateTaskCommand;
@@ -50,6 +52,7 @@ class TaskWriterImplTest {
   @Mock private LabelAllocator labelAllocator;
   @Mock private OutboxAppender outboxAppender;
   @Mock private MentionedMemberValidator mentionedMemberValidator;
+  @Mock private BlockerWriter blockerWriter;
   @InjectMocks private TaskWriterImpl taskWriter;
 
   @Test
@@ -198,6 +201,8 @@ class TaskWriterImplTest {
             false,
             null,
             false,
+            null,
+            false,
             null));
 
     assertThat(task.getTitle()).isEqualTo("기존");
@@ -297,6 +302,8 @@ class TaskWriterImplTest {
             false,
             null,
             false,
+            null,
+            false,
             null));
     verify(outboxAppender, never())
         .appendWithIdempotencyKey(
@@ -326,10 +333,14 @@ class TaskWriterImplTest {
             false,
             null,
             false,
+            null,
+            false,
             null));
     taskWriter.patch(
         new PatchTaskCommand(
             task.getId(),
+            null,
+            false,
             null,
             false,
             null,
@@ -387,6 +398,26 @@ class TaskWriterImplTest {
   }
 
   @Test
+  @DisplayName("협업자만 바뀌면 협업자를 저장하고 수정 이벤트는 발행하지 않으며, 새로 추가되는 사용자만 멤버십을 검증한다")
+  void patchStoresCollaboratorsWithoutEmittingAndValidatesOnlyNewOnes() {
+    Task task = newTask();
+    UUID kept = UUID.randomUUID();
+    UUID added = UUID.randomUUID();
+    when(taskRepository.findForMutation(task.getId())).thenReturn(Optional.of(task));
+    taskWriter.patch(collaboratorsPatch(task, Set.of(kept)));
+
+    TaskSnapshot snapshot = taskWriter.patch(collaboratorsPatch(task, Set.of(kept, added)));
+
+    assertThat(snapshot.collaboratorIds()).containsExactlyInAnyOrder(kept, added);
+    verify(mentionedMemberValidator)
+        .requireMembers(task.getWorkspaceId(), Set.of(kept), "collaborator_ids");
+    verify(mentionedMemberValidator)
+        .requireMembers(task.getWorkspaceId(), Set.of(added), "collaborator_ids");
+    verify(outboxAppender, never())
+        .appendWithIdempotencyKey(any(), any(), any(), eq("task.updated"), any(), anyString());
+  }
+
+  @Test
   @DisplayName("삭제 이벤트를 한 번 발행하고 재삭제는 발행하지 않는다")
   void deleteEmitsOnceAndRetryCannotEmit() {
     Task task = newTask();
@@ -405,6 +436,30 @@ class TaskWriterImplTest {
             eq("task.deleted"),
             eq(Map.of()),
             startsWith("task.deleted:" + task.getId() + ":"));
+  }
+
+  private static PatchTaskCommand collaboratorsPatch(Task task, Set<UUID> collaboratorIds) {
+    return new PatchTaskCommand(
+        task.getId(),
+        null,
+        false,
+        null,
+        false,
+        null,
+        false,
+        null,
+        false,
+        null,
+        false,
+        null,
+        false,
+        null,
+        false,
+        collaboratorIds,
+        true,
+        null,
+        false,
+        null);
   }
 
   private Task newTask() {

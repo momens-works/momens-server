@@ -3,6 +3,7 @@ package works.momens.server.auth.internal.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -14,6 +15,8 @@ import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.WebAuthCookieUpdate;
@@ -38,14 +41,14 @@ class WebAuthSessionImplTest {
   @Test
   @DisplayName("로그인 시작은 consent URL과 state·PKCE 핸드셰이크 쿠키를 돌려준다")
   void startLoginReturnsConsentUrlWithHandshakeCookies() {
-    when(webAuthService.startLogin())
+    when(webAuthService.startLogin(false))
         .thenReturn(
             new WebAuthService.LoginRedirect(
                 "https://accounts.google.com/o/oauth2/v2/auth?state=state-xyz",
                 "state-xyz",
                 "verifier-xyz"));
 
-    WebAuthRedirect result = session.startLogin();
+    WebAuthRedirect result = session.startLogin(null);
 
     assertThat(result.redirectUri())
         .isEqualTo("https://accounts.google.com/o/oauth2/v2/auth?state=state-xyz");
@@ -56,12 +59,29 @@ class WebAuthSessionImplTest {
         .allMatch(c -> c.contains("HttpOnly"));
   }
 
+  @ParameterizedTest(name = "prompt={0} → selectAccount={1}")
+  @CsvSource(
+      value = {"select_account, true", "consent, false", "NULL, false"},
+      nullValues = "NULL")
+  @DisplayName("prompt가 select_account일 때만 계정 선택을 요청하고 그 밖의 값은 무시한다")
+  void startLoginRequestsAccountSelectionOnlyForSelectAccountPrompt(
+      String prompt, boolean selectAccount) {
+    when(webAuthService.startLogin(anyBoolean()))
+        .thenReturn(
+            new WebAuthService.LoginRedirect(
+                "https://accounts.google.com/o/oauth2/v2/auth", "state-xyz", "verifier-xyz"));
+
+    session.startLogin(prompt);
+
+    verify(webAuthService).startLogin(selectAccount);
+  }
+
   @Test
   @DisplayName("로그인 시작이 실패하면 쿠키 없이 failure-uri의 server_error로 보낸다")
   void startLoginRedirectsToServerErrorWhenStartFails() {
-    when(webAuthService.startLogin()).thenThrow(new IllegalStateException("boom"));
+    when(webAuthService.startLogin(false)).thenThrow(new IllegalStateException("boom"));
 
-    WebAuthRedirect result = session.startLogin();
+    WebAuthRedirect result = session.startLogin(null);
 
     assertThat(result.redirectUri()).isEqualTo(FAILURE_URI + "?error=server_error");
     assertThat(result.setCookieHeaders()).isEmpty();

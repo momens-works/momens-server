@@ -10,7 +10,8 @@ public record WorkspaceSlugAvailabilityResponse(
     @Schema(description = "slug를 사용할 수 있는지 여부") boolean available,
     @JsonInclude(JsonInclude.Include.NON_NULL)
         @Schema(
-            description = "사용할 수 없는 사유. invalid, reserved, taken 중 하나이며, 사용할 수 있으면 생략됩니다.",
+            description = "사용할 수 없는 사유. 사용할 수 있으면 생략됩니다.",
+            implementation = WorkspaceSlugAvailability.Reason.class,
             nullable = true)
         String reason,
     @JsonInclude(JsonInclude.Include.NON_NULL)

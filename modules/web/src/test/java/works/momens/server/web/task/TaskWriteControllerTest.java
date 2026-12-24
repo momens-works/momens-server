@@ -35,6 +35,7 @@ import works.momens.server.project.task.TaskPolicy;
 import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.taskupdate.TaskUpdateDetail;
 import works.momens.server.project.taskupdate.TaskUpdateKind;
+import works.momens.server.web.task.dto.response.WebTaskResponse;
 
 @WebMvcTest(TaskWriteController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -110,6 +111,24 @@ class TaskWriteControllerTest {
   }
 
   @Test
+  @DisplayName("웹 태스크 수정 요청에 중복된 협업자나 null 원소를 전달하면 요청을 거부한다")
+  void rejectsDuplicateOrNullCollaboratorsOnUpdate() throws Exception {
+    String userId = UUID.randomUUID().toString();
+    for (String collaborators :
+        new String[] {"[\"" + userId + "\",\"" + userId + "\"]", "[null]"}) {
+      mockMvc
+          .perform(
+              patch("/api/tasks/{taskId}", TASK_ID)
+                  .principal(principal)
+                  .header("API-Version", "1")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"collaborator_ids\":" + collaborators + "}"))
+          .andExpect(status().isBadRequest());
+    }
+    verifyNoInteractions(taskWriteService);
+  }
+
+  @Test
   @DisplayName("최대 길이와 같은 제목은 생성과 수정에서 모두 받아들인다")
   void acceptsTitleAtMaxLengthOnCreateAndUpdate() throws Exception {
     String atMaxLength = "가".repeat(TaskPolicy.TITLE_MAX_LENGTH);
@@ -119,6 +138,8 @@ class TaskWriteControllerTest {
     when(taskWriteService.update(
             any(),
             any(),
+            any(),
+            anyBoolean(),
             any(),
             anyBoolean(),
             any(),
@@ -203,6 +224,8 @@ class TaskWriteControllerTest {
             anyBoolean(),
             any(),
             anyBoolean(),
+            any(),
+            anyBoolean(),
             isNull()))
         .thenReturn(task());
 
@@ -233,6 +256,8 @@ class TaskWriteControllerTest {
             eq(false),
             isNull(),
             eq(true),
+            isNull(),
+            eq(false),
             isNull(),
             eq(false),
             isNull());
@@ -279,23 +304,29 @@ class TaskWriteControllerTest {
     verify(taskUpdateService).delete(TASK_ID, UPDATE_ID, USER_ID);
   }
 
-  private static TaskSnapshot task() {
-    return new TaskSnapshot(
-        TASK_ID,
-        UUID.randomUUID(),
-        PROJECT_ID,
-        null,
-        "MOM-867",
-        "웹 태스크",
-        null,
-        "backlog",
-        "medium",
-        List.of(),
-        null,
-        LocalDate.parse("2026-08-31"),
-        Instant.parse("2026-08-21T00:00:00Z"),
-        Instant.parse("2026-08-21T00:00:00Z"),
-        0L);
+  private static WebTaskResponse task() {
+    return WebTaskResponse.from(
+        new TaskSnapshot(
+            TASK_ID,
+            UUID.randomUUID(),
+            PROJECT_ID,
+            null,
+            "MOM-867",
+            "웹 태스크",
+            null,
+            "backlog",
+            "medium",
+            List.of(),
+            null,
+            List.of(),
+            null,
+            LocalDate.parse("2026-08-31"),
+            Instant.parse("2026-08-21T00:00:00Z"),
+            Instant.parse("2026-08-21T00:00:00Z"),
+            0L,
+            "manual",
+            null),
+        null);
   }
 
   private static TaskUpdateDetail update() {

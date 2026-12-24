@@ -1,6 +1,7 @@
 package works.momens.server.signal;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -9,6 +10,9 @@ import java.util.UUID;
 public interface SignalReader {
 
   Optional<Snapshot> findLive(UUID signalId);
+
+  /** 워크스페이스에 속한 삭제되지 않은 Signal 중 {@code signalIds}에 해당하는 것을 순서 없이 반환합니다. */
+  List<Snapshot> findLiveByIds(UUID workspaceId, Collection<UUID> signalIds);
 
   /** 프로젝트 내에서 생성 시각이 {@code [from, toExclusive)} 범위에 속하는 삭제되지 않은 Signal을 생성 시각 내림차순으로 반환합니다. */
   List<Snapshot> findLiveByCreatedRange(UUID projectId, Instant from, Instant toExclusive);
@@ -20,7 +24,7 @@ public interface SignalReader {
   List<DraftEvidence> findDraftEvidence(UUID signalId);
 
   /**
-   * action 처리에 필요한 Signal 스냅샷.
+   * action 처리와 작업 응답의 출처 표시에 쓰는 Signal 스냅샷.
    *
    * <p>{@code type}·{@code description}·{@code impact}는 task draft 생성 입력이다. evidence는 convert 신규
    * 처리에서만 필요하므로 여기 포함하지 않고 {@link #findDraftEvidence(UUID)}로 분리한다.

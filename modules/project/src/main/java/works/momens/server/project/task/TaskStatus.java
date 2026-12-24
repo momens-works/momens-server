@@ -26,6 +26,11 @@ public enum TaskStatus {
     return Optional.empty();
   }
 
+  /** 완료되거나 취소되어 더 진행하지 않는 상태인지 반환합니다. */
+  public boolean isClosed() {
+    return this == DONE || this == CANCELLED;
+  }
+
   @JsonValue
   public String value() {
     return value;

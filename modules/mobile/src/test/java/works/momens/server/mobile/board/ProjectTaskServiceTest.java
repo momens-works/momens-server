@@ -43,6 +43,7 @@ import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.task.TaskWriter;
 import works.momens.server.project.task.UpdateTaskCommand;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
@@ -202,6 +203,7 @@ class ProjectTaskServiceTest {
                     "홍길동",
                     null,
                     null,
+                    AvatarPreference.PHOTO,
                     CREATED_AT,
                     CREATED_AT)));
 
@@ -417,6 +419,33 @@ class ProjectTaskServiceTest {
         .extracting(TaskDetail.ChecklistItem::title)
         .containsExactly("완료기준");
     assertThat(result.canDelete()).isTrue();
+  }
+
+  @Test
+  @DisplayName("이니셜을 고른 담당자는 저장된 사진이 있어도 상세에 사진 없이 반환한다")
+  void getTaskDetailOmitsAvatarOfAssigneePreferringInitials() {
+    UUID assigneeId = UUID.randomUUID();
+    when(taskReader.findScope(TASK_ID))
+        .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
+    when(taskReader.findDetail(TASK_ID))
+        .thenReturn(Optional.of(detail(assigneeId, null, List.of())));
+    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID))
+        .thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(userService.getProfile(assigneeId))
+        .thenReturn(
+            new UserProfile(
+                assigneeId,
+                "gildong@momens.works",
+                "홍길동",
+                null,
+                "https://lh3.googleusercontent.com/a/gildong",
+                AvatarPreference.INITIALS,
+                null,
+                null));
+
+    MobileTaskDetail result = projectTaskService.getTaskDetail(TASK_ID, CALLER_ID).detail();
+
+    assertThat(result.assignee()).isEqualTo(new MobileTaskDetail.Assignee(assigneeId, "홍길동", null));
   }
 
   @Test
@@ -653,10 +682,14 @@ class ProjectTaskServiceTest {
         priority,
         List.of(),
         null,
+        List.of(),
+        null,
         null,
         CREATED_AT,
         CREATED_AT,
-        0L);
+        0L,
+        "manual",
+        null);
   }
 
   private static List<MobileTaskCard> cardsOf(
@@ -675,6 +708,7 @@ class ProjectTaskServiceTest {
         name,
         "backend",
         "https://lh3.googleusercontent.com/a/gildong",
+        AvatarPreference.PHOTO,
         null,
         null);
   }

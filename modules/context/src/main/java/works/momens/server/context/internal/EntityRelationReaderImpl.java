@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import works.momens.server.context.ContextLinks;
 import works.momens.server.context.EntityRelationCommand;
 import works.momens.server.context.EntityRelationReader;
 import works.momens.server.context.TaskContextLinks;
@@ -77,6 +78,33 @@ class EntityRelationReaderImpl implements EntityRelationReader {
           }
         });
     return new TaskContextLinks(memoryIds, sourceRefIds);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Map<UUID, ContextLinks> findProjectAndMilestoneContextLinks(
+      UUID workspaceId, Collection<UUID> projectIds, Collection<UUID> milestoneIds) {
+    if (projectIds.isEmpty() && milestoneIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<UUID, ContextLinks> links = new LinkedHashMap<>();
+    entityRelationRepository
+        .findProjectAndMilestoneContextLinks(workspaceId, projectIds, milestoneIds)
+        .forEach(row -> {
+          ContextLinks target =
+              links.computeIfAbsent(
+                  (UUID) row[0],
+                  ignored ->
+                      new ContextLinks(new ArrayList<>(), new ArrayList<>(), new ArrayList<>()));
+          UUID toId = (UUID) row[2];
+          switch ((String) row[1]) {
+            case "MEMORY" -> target.memoryIds().add(toId);
+            case "SOURCE_OBJECT" -> target.sourceRefIds().add(toId);
+            case "PROJECT" -> target.projectIds().add(toId);
+            default -> {}
+          }
+        });
+    return links;
   }
 
   @Override

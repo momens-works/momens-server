@@ -108,10 +108,14 @@ class ProjectTaskControllerTest {
                 "medium",
                 List.of(),
                 null,
+                List.of(),
+                null,
                 null,
                 Instant.EPOCH,
                 Instant.EPOCH,
-                0L));
+                0L,
+                "manual",
+                null));
 
     mockMvc
         .perform(
@@ -145,10 +149,14 @@ class ProjectTaskControllerTest {
                 "urgent",
                 List.of(),
                 null,
+                List.of(),
+                null,
                 null,
                 Instant.EPOCH,
                 Instant.EPOCH,
-                0L));
+                0L,
+                "manual",
+                null));
 
     mockMvc
         .perform(

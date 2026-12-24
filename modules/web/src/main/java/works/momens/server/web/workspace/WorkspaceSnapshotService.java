@@ -2,15 +2,20 @@ package works.momens.server.web.workspace;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.context.ContextLinks;
 import works.momens.server.context.EntityRelationReader;
 import works.momens.server.context.TaskContextLinks;
 import works.momens.server.memory.ConfirmedMemoryDetail;
@@ -25,6 +30,7 @@ import works.momens.server.project.milestone.MilestoneDetail;
 import works.momens.server.project.milestone.MilestoneReader;
 import works.momens.server.project.task.TaskReader;
 import works.momens.server.project.task.TaskSnapshot;
+import works.momens.server.signal.SignalReader;
 import works.momens.server.source.LegacySourceRefDetail;
 import works.momens.server.source.SourceRefReader;
 import works.momens.server.web.workspace.dto.response.WorkspaceSnapshotResponse;
@@ -46,6 +52,7 @@ class WorkspaceSnapshotService {
   private final ConfirmedMemoryReader confirmedMemoryReader;
   private final EntityRelationReader entityRelationReader;
   private final SourceRefReader sourceRefReader;
+  private final SignalReader signalReader;
 
   @Transactional(readOnly = true)
   public WorkspaceSnapshotResponse get(UUID workspaceId, UUID userId) {
@@ -67,6 +74,14 @@ class WorkspaceSnapshotService {
     List<ConfirmedMemoryDetail> memories =
         confirmedMemoryReader.listDetailsByWorkspaceId(workspaceId);
 
+    Map<UUID, SignalReader.Snapshot> originSignalsById =
+        signalReader
+            .findLiveByIds(
+                workspaceId,
+                tasks.stream().map(TaskSnapshot::originSignalId).filter(Objects::nonNull).toList())
+            .stream()
+            .collect(Collectors.toMap(SignalReader.Snapshot::id, Function.identity()));
+
     Map<UUID, TaskContextLinks> linksByTaskId =
         entityRelationReader.findTaskContextLinks(
             workspaceId, tasks.stream().map(TaskSnapshot::id).toList());
@@ -78,9 +93,22 @@ class WorkspaceSnapshotService {
           memoryIds.addAll(links.memoryIds());
           sourceRefIds.addAll(links.sourceRefIds());
         });
+    Map<UUID, ContextLinks> projectAndMilestoneLinks =
+        entityRelationReader.findProjectAndMilestoneContextLinks(
+            workspaceId,
+            projects.stream().map(ProjectDetail::id).toList(),
+            milestones.stream().map(MilestoneDetail::id).toList());
+    projectAndMilestoneLinks
+        .values()
+        .forEach(links -> {
+          memoryIds.addAll(links.memoryIds());
+          sourceRefIds.addAll(links.sourceRefIds());
+        });
+    candidates.forEach(candidate -> sourceRefIds.addAll(candidate.sourceRefIds()));
+    memories.forEach(memory -> sourceRefIds.addAll(memory.sourceRefIds()));
     List<ConfirmedMemoryDetail> linkedMemories =
         confirmedMemoryReader.findDetailsByIds(workspaceId, memoryIds);
-    List<LegacySourceRefDetail> linkedSourceRefs =
+    List<LegacySourceRefDetail> sourceRefs =
         sourceRefReader.findLegacyDetailsByIds(workspaceId, sourceRefIds);
 
     Map<UUID, List<WorkspaceSnapshotResponse.SnapshotMemoryResponse>> memoriesByTaskId =
@@ -112,7 +140,7 @@ class WorkspaceSnapshotService {
           .getOrDefault(memory.id(), Set.of())
           .forEach(taskId -> memoriesByTaskId.get(taskId).add(response));
     });
-    linkedSourceRefs.forEach(sourceRef -> {
+    sourceRefs.forEach(sourceRef -> {
       WorkspaceSnapshotResponse.SnapshotSourceRefResponse response =
           WorkspaceSnapshotResponse.SnapshotSourceRefResponse.from(sourceRef);
       taskIdsBySourceRefId
@@ -126,6 +154,7 @@ class WorkspaceSnapshotService {
         projects,
         milestones,
         tasks,
+        originSignalsById,
         blockers,
         candidates,
         memories,
@@ -135,6 +164,73 @@ class WorkspaceSnapshotService {
               return new WorkspaceSnapshotResponse.SnapshotTaskContextResponse(
                   task.id(), memoriesByTaskId.get(task.id()), sourceRefsByTaskId.get(task.id()));
             })
-            .toList());
+            .toList(),
+        projectContexts(projects, projectAndMilestoneLinks, linkedMemories),
+        milestoneContexts(
+            projects, milestones, projectAndMilestoneLinks, linkedMemories, sourceRefs),
+        sourceRefs);
+  }
+
+  /** 연결 순서를 유지하고, 조회되지 않은 메모리(삭제 등)는 제외합니다. {@code task_contexts}처럼 연결이 있으면 목록이 비어도 항목을 남깁니다. */
+  private static List<WorkspaceSnapshotResponse.SnapshotProjectContextResponse> projectContexts(
+      List<ProjectDetail> projects,
+      Map<UUID, ContextLinks> links,
+      List<ConfirmedMemoryDetail> linkedMemories) {
+    Map<UUID, WorkspaceSnapshotResponse.SnapshotMemoryResponse> memoriesById =
+        memoriesById(linkedMemories);
+    List<WorkspaceSnapshotResponse.SnapshotProjectContextResponse> contexts = new ArrayList<>();
+    for (ProjectDetail project : projects) {
+      ContextLinks link = links.get(project.id());
+      if (link == null) {
+        continue;
+      }
+      contexts.add(
+          new WorkspaceSnapshotResponse.SnapshotProjectContextResponse(
+              project.id(), pick(link.memoryIds(), memoriesById)));
+    }
+    return contexts;
+  }
+
+  /** 관련 프로젝트는 snapshot에 있는(삭제되지 않은) 프로젝트만 남깁니다. */
+  private static List<WorkspaceSnapshotResponse.SnapshotMilestoneContextResponse> milestoneContexts(
+      List<ProjectDetail> projects,
+      List<MilestoneDetail> milestones,
+      Map<UUID, ContextLinks> links,
+      List<ConfirmedMemoryDetail> linkedMemories,
+      List<LegacySourceRefDetail> sourceRefs) {
+    Set<UUID> projectIds = new HashSet<>(projects.stream().map(ProjectDetail::id).toList());
+    Map<UUID, WorkspaceSnapshotResponse.SnapshotMemoryResponse> memoriesById =
+        memoriesById(linkedMemories);
+    Map<UUID, WorkspaceSnapshotResponse.SnapshotSourceRefResponse> sourceRefsById = new HashMap<>();
+    sourceRefs.forEach(sourceRef ->
+        sourceRefsById.put(
+            sourceRef.id(), WorkspaceSnapshotResponse.SnapshotSourceRefResponse.from(sourceRef)));
+    List<WorkspaceSnapshotResponse.SnapshotMilestoneContextResponse> contexts = new ArrayList<>();
+    for (MilestoneDetail milestone : milestones) {
+      ContextLinks link = links.get(milestone.id());
+      if (link == null) {
+        continue;
+      }
+      contexts.add(
+          new WorkspaceSnapshotResponse.SnapshotMilestoneContextResponse(
+              milestone.id(),
+              link.projectIds().stream().distinct().filter(projectIds::contains).toList(),
+              pick(link.memoryIds(), memoriesById),
+              pick(link.sourceRefIds(), sourceRefsById)));
+    }
+    return contexts;
+  }
+
+  private static Map<UUID, WorkspaceSnapshotResponse.SnapshotMemoryResponse> memoriesById(
+      List<ConfirmedMemoryDetail> memories) {
+    Map<UUID, WorkspaceSnapshotResponse.SnapshotMemoryResponse> byId = new HashMap<>();
+    memories.forEach(memory ->
+        byId.put(memory.id(), WorkspaceSnapshotResponse.SnapshotMemoryResponse.from(memory)));
+    return byId;
+  }
+
+  /** {@code entity_relations}에는 UNIQUE 제약이 없어 같은 연결이 중복될 수 있으므로 식별자를 한 번씩만 담습니다. */
+  private static <T> List<T> pick(List<UUID> ids, Map<UUID, T> byId) {
+    return ids.stream().distinct().map(byId::get).filter(Objects::nonNull).toList();
   }
 }

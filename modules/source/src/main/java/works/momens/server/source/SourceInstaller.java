@@ -24,4 +24,7 @@ public interface SourceInstaller {
    * <p>같은 워크스페이스에서 같은 외부 계정을 다시 승인하면 새 연결을 생성하지 않고 기존 연결을 갱신합니다.
    */
   CompletedInstall completeInstall(CompleteInstallCommand command);
+
+  /** 승인 콜백이 성공과 실패 모두 돌아갈 URL을 반환합니다. 설정되지 않았으면 빈 값입니다. */
+  String callbackReturnUri();
 }

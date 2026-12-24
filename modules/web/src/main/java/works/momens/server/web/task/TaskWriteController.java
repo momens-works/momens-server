@@ -36,18 +36,17 @@ class TaskWriteController implements TaskWriteControllerDocs {
       @PathVariable UUID projectId,
       @Valid @RequestBody CreateWebTaskRequest request,
       Principal principal) {
-    return WebTaskResponse.from(
-        taskWriteService.create(
-            projectId,
-            CurrentUser.id(principal),
-            request.title(),
-            request.description(),
-            request.status(),
-            request.milestoneId(),
-            request.priority(),
-            request.roles(),
-            request.assigneeId(),
-            request.dueDate()));
+    return taskWriteService.create(
+        projectId,
+        CurrentUser.id(principal),
+        request.title(),
+        request.description(),
+        request.status(),
+        request.milestoneId(),
+        request.priority(),
+        request.roles(),
+        request.assigneeId(),
+        request.dueDate());
   }
 
   @PatchMapping(path = "/tasks/{taskId}", version = "1")
@@ -55,27 +54,28 @@ class TaskWriteController implements TaskWriteControllerDocs {
       @PathVariable UUID taskId,
       @Valid @RequestBody UpdateWebTaskRequest request,
       Principal principal) {
-    return WebTaskResponse.from(
-        taskWriteService.update(
-            taskId,
-            CurrentUser.id(principal),
-            request.title(),
-            request.titleSet(),
-            request.description(),
-            request.descriptionSet(),
-            request.status(),
-            request.statusSet(),
-            request.priority(),
-            request.prioritySet(),
-            request.roles(),
-            request.rolesSet(),
-            request.milestoneId(),
-            request.milestoneIdSet(),
-            request.assigneeId(),
-            request.assigneeIdSet(),
-            request.dueDate(),
-            request.dueDateSet(),
-            request.version()));
+    return taskWriteService.update(
+        taskId,
+        CurrentUser.id(principal),
+        request.title(),
+        request.titleSet(),
+        request.description(),
+        request.descriptionSet(),
+        request.status(),
+        request.statusSet(),
+        request.priority(),
+        request.prioritySet(),
+        request.roles(),
+        request.rolesSet(),
+        request.milestoneId(),
+        request.milestoneIdSet(),
+        request.assigneeId(),
+        request.assigneeIdSet(),
+        request.collaboratorIds(),
+        request.collaboratorIdsSet(),
+        request.dueDate(),
+        request.dueDateSet(),
+        request.version());
   }
 
   @DeleteMapping(path = "/tasks/{taskId}", version = "1")

@@ -173,6 +173,8 @@ Request/response DTO는 `record`를 기본으로 하고 `@Schema`로 문서화�
 
 구현은 `ResponseRequiredModelResolver`와 `ResponseRequiredCustomizer`를 참고합니다.
 
+`OpenApiActualResponseContractTest`는 nullable 컬럼을 비운 데이터로 일부 조회 응답을 스펙과 대조합니다. 새 `NON_NULL` 응답 DTO를 조회 엔드포인트로 내보내면 이 테스트에 엔드포인트를 추가하고, 대조하지 않는 DTO의 nullable 표시 누락은 리뷰에서 확인합니다.
+
 ### 값 집합이 정해진 필드
 
 요청 필드는 [값 집합](../rules/persistence.md#값-집합check-제약과-enum) 규칙에 따라 도메인 enum 타입으로 받습니다.
@@ -186,8 +188,8 @@ const 값은 그 필드를 저장하는 컬럼의 CHECK 제약과 연결된 저�
 
 - 요청·응답 본문의 enum 값은 CHECK 제약과 연결된 저장 값과 같아야 합니다. 저장 값을 `name()`이 아닌 접근자로 만드는
   enum은 `@JsonValue`가 없으면 상수 이름이 생성됩니다.
-- `null`을 허용하는 속성에는 enum을 선언하지 않습니다. OpenAPI 3.1에서는 enum에 `null`이 없으면 `null`이 스키마
-  위반이 됩니다.
+- 스키마 타입에 `null`이 포함되는 속성에는 enum을 선언하지 않습니다. OpenAPI 3.1에서는 enum에 `null`이 없으면 `null`이
+  스키마 위반이 됩니다. `@JsonInclude(NON_NULL)`로 생략되는 응답 property는 타입에서 `null`이 빠지므로 해당하지 않습니다.
 - enum을 선언한 속성의 설명에는 값 목록을 쓰지 않습니다. 값마다 의미가 달라 설명이 필요한 경우에만 값을 언급합니다.
 
 `OpenApiEnumSchemaTest`가 스냅샷에서 위 규칙을 검사하며, 저장 값이 아닌 enum과 값마다 의미를 설명하는 속성은 테스트의

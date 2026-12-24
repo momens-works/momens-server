@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 import works.momens.server.web.WorkspaceAccessChecker;
@@ -106,6 +107,6 @@ class WorkspaceMemberListServiceTest {
   }
 
   private static UserProfile profile(UUID id, String email, String name) {
-    return new UserProfile(id, email, name, null, null, NOW, NOW);
+    return new UserProfile(id, email, name, null, null, AvatarPreference.PHOTO, NOW, NOW);
   }
 }

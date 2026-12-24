@@ -56,6 +56,24 @@ class SignalReaderImplIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("여러 Signal을 조회하면 같은 워크스페이스의 삭제되지 않은 Signal만 반환한다")
+  void findLiveByIdsReturnsLiveSignalsInWorkspace() {
+    UUID workspaceId = UUID.randomUUID();
+    UUID projectId = UUID.randomUUID();
+    UUID liveId = insertSignal(workspaceId, projectId);
+    UUID deletedId = insertSignal(workspaceId, projectId);
+    UUID otherWorkspaceId = insertSignal(UUID.randomUUID(), UUID.randomUUID());
+    jdbcClient.sql("UPDATE signals SET deleted_at = now() WHERE id = ?").param(deletedId).update();
+
+    assertThat(
+            signalReader.findLiveByIds(
+                workspaceId, List.of(liveId, deletedId, otherWorkspaceId, UUID.randomUUID())))
+        .extracting(SignalReader.Snapshot::id)
+        .containsExactly(liveId);
+    assertThat(signalReader.findLiveByIds(workspaceId, List.of())).isEmpty();
+  }
+
+  @Test
   @DisplayName("evidence를 sort_order, source_ref_id 순으로 반환한다")
   void findDraftEvidenceReturnsDeterministicOrder() {
     UUID workspaceId = UUID.randomUUID();

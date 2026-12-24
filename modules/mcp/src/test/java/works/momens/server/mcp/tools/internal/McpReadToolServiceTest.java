@@ -50,6 +50,7 @@ import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.taskupdate.TaskUpdateDetail;
 import works.momens.server.project.taskupdate.TaskUpdateReader;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 import works.momens.server.workspace.core.WorkspaceDetail;
@@ -252,10 +253,26 @@ class McpReadToolServiceTest {
     when(users.getProfiles(List.of(userId, bobId, missingId, unnamedId)))
         .thenReturn(
             List.of(
-                new UserProfile(userId, "alice@example.com", "Alice", null, null, now, now),
-                new UserProfile(bobId, "bob@example.com", "Bob", null, null, now, now),
                 new UserProfile(
-                    unnamedId, "unnamed@example.com", missingName, null, null, now, now)));
+                    userId,
+                    "alice@example.com",
+                    "Alice",
+                    null,
+                    null,
+                    AvatarPreference.PHOTO,
+                    now,
+                    now),
+                new UserProfile(
+                    bobId, "bob@example.com", "Bob", null, null, AvatarPreference.PHOTO, now, now),
+                new UserProfile(
+                    unnamedId,
+                    "unnamed@example.com",
+                    missingName,
+                    null,
+                    null,
+                    AvatarPreference.PHOTO,
+                    now,
+                    now)));
 
     assertThat(text(call("get_task", "{\"task\":\"MOM-0991\"}")))
         .contains(
@@ -331,7 +348,16 @@ class McpReadToolServiceTest {
         .thenReturn(List.of(new WorkspaceMembershipDetail(target, "member", now, now)));
     when(users.getProfiles(List.of(target)))
         .thenReturn(
-            List.of(new UserProfile(target, "target@example.com", "Target", null, null, now, now)));
+            List.of(
+                new UserProfile(
+                    target,
+                    "target@example.com",
+                    "Target",
+                    null,
+                    null,
+                    AvatarPreference.PHOTO,
+                    now,
+                    now)));
     call("list_tasks_v2", "{\"assignee\":\"Target\"}");
     verify(tasks).listPage(workspaceId, null, target, false, null, null, null, 21);
     verify(memberships).listPage(workspaceId, now, first.getLast().userId(), 100);
@@ -533,8 +559,24 @@ class McpReadToolServiceTest {
     when(users.getProfiles(List.of(userId, otherUserId)))
         .thenReturn(
             List.of(
-                new UserProfile(userId, "alice@example.com", "Alice", null, null, now, now),
-                new UserProfile(otherUserId, "alice@example.com", "Bob", null, null, now, now)));
+                new UserProfile(
+                    userId,
+                    "alice@example.com",
+                    "Alice",
+                    null,
+                    null,
+                    AvatarPreference.PHOTO,
+                    now,
+                    now),
+                new UserProfile(
+                    otherUserId,
+                    "alice@example.com",
+                    "Bob",
+                    null,
+                    null,
+                    AvatarPreference.PHOTO,
+                    now,
+                    now)));
     JsonNode result = call("list_tasks", "{\"assignee\":\"alice@example.com\"}");
     assertThat(result.path("isError").asBoolean()).isTrue();
     assertThat(text(result)).isEqualTo("This reference matches several members — use their id");
@@ -554,8 +596,24 @@ class McpReadToolServiceTest {
     when(users.getProfiles(List.of(userId, otherUserId)))
         .thenReturn(
             List.of(
-                new UserProfile(userId, "alice@example.com", "Alice", null, null, now, now),
-                new UserProfile(otherUserId, "other@example.com", "Alice", null, null, now, now)));
+                new UserProfile(
+                    userId,
+                    "alice@example.com",
+                    "Alice",
+                    null,
+                    null,
+                    AvatarPreference.PHOTO,
+                    now,
+                    now),
+                new UserProfile(
+                    otherUserId,
+                    "other@example.com",
+                    "Alice",
+                    null,
+                    null,
+                    AvatarPreference.PHOTO,
+                    now,
+                    now)));
     JsonNode result = call("list_tasks", "{\"assignee\":\"" + reference + "\"}");
     assertThat(result.path("isError").asBoolean()).isTrue();
     assertThat(text(result))
@@ -584,10 +642,14 @@ class McpReadToolServiceTest {
             "medium",
             List.of(),
             null,
+            List.of(),
+            null,
             null,
             now,
             now,
-            0L);
+            0L,
+            "manual",
+            null);
     when(tasks.findSnapshotInWorkspace(workspaceId, taskId)).thenReturn(Optional.of(task));
     when(tasks.listPage(workspaceId, null, null, false, null, null, null, 21))
         .thenReturn(List.of(task));
@@ -714,10 +776,14 @@ class McpReadToolServiceTest {
         "medium",
         List.of(),
         null,
+        List.of(),
+        null,
         null,
         now,
         now,
-        0L);
+        0L,
+        "manual",
+        null);
   }
 
   private MilestoneDetail milestoneForProject(UUID id, UUID parentId) {
@@ -777,10 +843,14 @@ class McpReadToolServiceTest {
             "medium",
             List.of(),
             userId,
+            List.of(),
+            null,
             LocalDate.parse("2026-10-01"),
             now,
             now,
-            0L);
+            0L,
+            "manual",
+            null);
     when(projects.listByIds(workspaceId, List.of(projectId))).thenReturn(List.of(project));
     when(projects.listPage(workspaceId, null, null, 21)).thenReturn(List.of(project));
     when(projects.findReferenceCandidates(eq(workspaceId), any(), anyString()))
@@ -799,7 +869,16 @@ class McpReadToolServiceTest {
         .thenReturn(List.of(new WorkspaceMembershipDetail(userId, "member", now, now)));
     when(users.getProfiles(List.of(userId)))
         .thenReturn(
-            List.of(new UserProfile(userId, "alice@example.com", "Alice", null, null, now, now)));
+            List.of(
+                new UserProfile(
+                    userId,
+                    "alice@example.com",
+                    "Alice",
+                    null,
+                    null,
+                    AvatarPreference.PHOTO,
+                    now,
+                    now)));
     when(milestones.listByIds(List.of(projectId), List.of(milestoneId)))
         .thenReturn(
             List.of(

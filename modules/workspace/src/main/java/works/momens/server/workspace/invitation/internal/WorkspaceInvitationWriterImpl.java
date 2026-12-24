@@ -6,6 +6,9 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.user.UserProfile;
@@ -37,6 +40,22 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
 
   private static final Duration TIME_TO_LIVE = Duration.ofDays(7);
 
+  /** 브라우저가 {@code <input type="email">}을 검사하는 WHATWG HTML 표준의 이메일 형식입니다. */
+  private static final Pattern EMAIL_FORMAT =
+      Pattern.compile(
+          "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+"
+              + "@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
+              + "(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$");
+
+  /**
+   * RFC 5321이 허용하는 주소의 최대 길이입니다. {@link #EMAIL_FORMAT}은 도메인의 점마다 재귀하므로 이보다 긴 입력을 검사하면 스택이 넘칠 수 있어,
+   * 정규식보다 먼저 길이를 검사합니다.
+   */
+  private static final int MAX_EMAIL_LENGTH = 254;
+
+  private static final String PENDING_EMAIL_CONSTRAINT =
+      "idx_workspace_invitations_pending_email_unique";
+
   private final WorkspaceInvitationRepository repository;
   private final PendingInvitationUpserter upserter;
   private final TransactionTemplate transactionTemplate;
@@ -65,7 +84,7 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
   @Override
   public WorkspaceInvitationDetail create(CreateInvitationCommand command) {
     String email = normalizeEmail(command.email());
-    if (email.isEmpty()) {
+    if (email.length() > MAX_EMAIL_LENGTH || !EMAIL_FORMAT.matcher(email).matches()) {
       throw new BusinessException(
           InvitationErrorCode.INVITATION_INVALID_EMAIL,
           Map.of("email", String.valueOf(command.email())));
@@ -110,11 +129,7 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
     String rawToken = InvitationToken.generate();
     Instant now = clock.instant();
     Instant expiresAt = now.plus(TIME_TO_LIVE);
-    int rotated =
-        transactionTemplate.execute(status ->
-            repository.rotateToken(
-                invitation.id(), InvitationToken.hash(rawToken), expiresAt, now));
-    if (rotated == 0) {
+    if (rotateToken(invitation.id(), InvitationToken.hash(rawToken), expiresAt, now) == 0) {
       throw alreadyAccepted(invitation.id());
     }
 
@@ -133,12 +148,27 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
     WorkspaceInvitationDetail invitation =
         requireNotAccepted(command.workspaceId(), command.invitationId());
     return transactionTemplate.execute(status -> {
-      Instant now = clock.instant();
-      if (repository.revoke(invitation.id(), now) == 0) {
+      if (repository.revoke(invitation.id(), command.revokerUserId(), clock.instant()) == 0) {
         throw alreadyAccepted(invitation.id());
       }
       return detail(invitation.id());
     });
+  }
+
+  /** 폐기된 초대를 대기 상태로 되돌릴 때 같은 이메일로 새로 보낸 초대가 대기 중이면, 대기 중인 초대의 이메일 유일성 제약에 걸립니다. */
+  private int rotateToken(UUID invitationId, String tokenHash, Instant expiresAt, Instant now) {
+    try {
+      return transactionTemplate.execute(
+          status -> repository.rotateToken(invitationId, tokenHash, expiresAt, now));
+    } catch (DataIntegrityViolationException e) {
+      if (e.getCause() instanceof ConstraintViolationException violation
+          && PENDING_EMAIL_CONSTRAINT.equals(violation.getConstraintName())) {
+        throw new BusinessException(
+            InvitationErrorCode.INVITATION_ALREADY_PENDING,
+            Map.of("invitation_id", invitationId.toString()));
+      }
+      throw e;
+    }
   }
 
   private WorkspaceInvitationDetail sendAndMarkSent(

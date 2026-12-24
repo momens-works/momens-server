@@ -20,6 +20,7 @@ dependencies {
     implementation project(':onboarding')
     implementation project(':source')
     implementation project(':user')
+    implementation project(':signal')
     // 웹 인증 표면(MOM-0852)이 auth의 WebAuthSession public API에 위임합니다.
     implementation project(':auth')
     implementation project(':mcp')

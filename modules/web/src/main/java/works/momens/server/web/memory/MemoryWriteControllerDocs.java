@@ -94,4 +94,20 @@ interface MemoryWriteControllerDocs {
       codes = {"MEMORY_NOT_FOUND", "MEMORY_INVALID_STATE", "MEMORY_INVALID_INPUT"})
   @ApiException(CommonErrorCode.class)
   WebMessageResponse resolve(UUID memoryId, ResolveMemoryRequest request, Principal principal);
+
+  @Operation(
+      operationId = "deleteMemory",
+      summary = "예시 메모리 삭제",
+      description =
+          "워크스페이스를 만들 때 함께 생긴 예시 메모리(metadata.seeded가 true)를 삭제합니다. 워크스페이스 멤버면 누구나 삭제할 수"
+              + " 있습니다. 예시가 아닌 메모리는 409이고, 이미 삭제한 메모리는 404입니다.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "삭제 성공",
+      content = @Content(schema = @Schema(implementation = WebMessageResponse.class)))
+  @ApiException(
+      value = MemoryErrorCode.class,
+      codes = {"MEMORY_NOT_FOUND", "MEMORY_INVALID_STATE"})
+  @ApiException(CommonErrorCode.class)
+  WebMessageResponse delete(@Parameter(description = "메모리 식별자") UUID memoryId, Principal principal);
 }

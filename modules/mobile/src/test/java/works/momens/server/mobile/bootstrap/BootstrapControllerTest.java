@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.config.annotation.ApiVersionConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import works.momens.server.mobile.bootstrap.BootstrapContext.AccessibleProject;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 
 /**
@@ -80,9 +81,38 @@ class BootstrapControllerTest {
         .andExpect(jsonPath("$.projects").isEmpty());
   }
 
+  @Test
+  @DisplayName("이니셜을 고른 사용자는 저장된 사진이 있어도 me.avatar_url을 null로 반환한다")
+  void getBootstrapReturnsNullAvatarUrlWhenInitialsPreferred() throws Exception {
+    UserProfile initials =
+        new UserProfile(
+            USER_ID,
+            "minji@momens.works",
+            "김민지",
+            null,
+            "https://cdn.momens.works/avatars/minji.png",
+            AvatarPreference.INITIALS,
+            Instant.now(),
+            Instant.now());
+    when(bootstrapService.load(eq(USER_ID)))
+        .thenReturn(new BootstrapContext(initials, false, null, List.of(), false));
+
+    mockMvc
+        .perform(get("/api/mobile/bootstrap").principal(principal).header("API-Version", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.me.avatar_url", nullValue()));
+  }
+
   private static UserProfile profile() {
     return new UserProfile(
-        USER_ID, "minji@momens.works", "김민지", null, null, Instant.now(), Instant.now());
+        USER_ID,
+        "minji@momens.works",
+        "김민지",
+        null,
+        null,
+        AvatarPreference.PHOTO,
+        Instant.now(),
+        Instant.now());
   }
 
   @TestConfiguration

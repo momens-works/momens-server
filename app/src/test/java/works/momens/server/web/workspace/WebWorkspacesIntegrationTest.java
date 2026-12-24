@@ -1,6 +1,7 @@
 package works.momens.server.web.workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -109,7 +110,7 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("snapshot은 9개 구획과 빈 컬렉션을 레거시 shape로 응답한다")
+  @DisplayName("snapshot은 10개 구획과 빈 컬렉션을 그대로 응답한다")
   void snapshotReturnsAllSectionsWithEmptyCollections() throws Exception {
     UserProfile caller = userService.findOrCreate("web-it-snapshot@momens.works", "홍길동", null);
     UUID workspaceId = insertWorkspace("web-it-snapshot", null);
@@ -135,7 +136,9 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
         .andExpect(jsonPath("$.memories").isArray())
         .andExpect(jsonPath("$.memories.length()").value(0))
         .andExpect(jsonPath("$.task_contexts").isArray())
-        .andExpect(jsonPath("$.task_contexts.length()").value(0));
+        .andExpect(jsonPath("$.task_contexts.length()").value(0))
+        .andExpect(jsonPath("$.source_refs").isArray())
+        .andExpect(jsonPath("$.source_refs.length()").value(0));
   }
 
   @Test
@@ -232,7 +235,7 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("snapshot은 최악 조건에서 쿼리 예산 14회를 정확히 사용한다")
+  @DisplayName("snapshot은 작업이 100개 이하인 최악 조건에서 쿼리 예산 17회를 정확히 사용한다")
   void snapshotUsesExactQueryBudget() {
     UserProfile caller =
         userService.findOrCreate("web-it-snapshot-query-budget@momens.works", "홍길동", null);
@@ -257,6 +260,18 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
         workspaceId);
     link(workspaceId, taskId, "MEMORY", memoryId);
     link(workspaceId, taskId, "SOURCE_OBJECT", sourceRefId);
+    insertCandidate(
+        workspaceId, "PROPOSED", insertSourceRef(workspaceId, "query-budget-candidate"));
+    UUID signalId = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO signals (id, workspace_id, project_id, type, title, description) VALUES (?, ?, ?, 'decision', 'Signal', '설명')",
+        signalId,
+        workspaceId,
+        projectId);
+    jdbcTemplate.update(
+        "UPDATE tasks SET origin_type = 'signal', origin_signal_id = ? WHERE id = ?",
+        signalId,
+        insertTask(workspaceId, projectId, "MOM-1465-query-budget"));
 
     TransactionTemplate transaction = new TransactionTemplate(transactionManager);
     transaction.setReadOnly(true);
@@ -287,7 +302,7 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
           workspaceSnapshotService.get(workspaceId, caller.id());
           return count.get();
         });
-    assertThat(queryCount).isEqualTo(14);
+    assertThat(queryCount).isEqualTo(17);
   }
 
   @Test
@@ -337,6 +352,96 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
         .andExpect(jsonPath("$.task_contexts[0].task_id").value(taskId.toString()))
         .andExpect(jsonPath("$.task_contexts[0].memories[0].id").value(memoryId.toString()))
         .andExpect(jsonPath("$.task_contexts[0].source_refs[0].id").value(sourceRefId.toString()));
+  }
+
+  @Test
+  @DisplayName("snapshot source_refs는 후보, 메모리, 태스크가 참조하는 소스를 최신순으로 중복 없이 담는다")
+  void snapshotIncludesEveryReferencedSourceOnce() throws Exception {
+    UserProfile caller =
+        userService.findOrCreate("web-it-snapshot-sources@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace("web-it-snapshot-sources", null);
+    addMember(workspaceId, caller.id(), "member");
+    UUID projectId = insertProject(workspaceId, caller.id());
+    UUID taskId = insertTask(workspaceId, projectId, "MOM-1372");
+    UUID taskSourceId = insertSourceRef(workspaceId, "task-only");
+    updateSourceRefCreatedAt(taskSourceId, "2026-12-01T00:00:00Z");
+    link(workspaceId, taskId, "SOURCE_OBJECT", taskSourceId);
+    UUID sharedSourceId = insertSourceRef(workspaceId, "shared");
+    jdbcTemplate.update(
+        "UPDATE source_refs SET title = '스레드', snippet = '원문', author_name = '김철수', source_url = 'https://example.com/thread', source_created_at = '2026-12-01T00:00:00Z' WHERE id = ?",
+        sharedSourceId);
+    updateSourceRefCreatedAt(sharedSourceId, "2026-12-02T00:00:00Z");
+    link(workspaceId, taskId, "SOURCE_OBJECT", sharedSourceId);
+    UUID memorySourceId = insertSourceRef(workspaceId, "memory");
+    updateSourceRefCreatedAt(memorySourceId, "2026-12-03T00:00:00Z");
+    insertCandidate(workspaceId, "PROPOSED", sharedSourceId);
+    insertCandidate(workspaceId, "PROPOSED", sharedSourceId);
+    insertMemory(workspaceId, sharedSourceId);
+    insertMemory(workspaceId, memorySourceId);
+
+    mockMvc
+        .perform(
+            authorized(get("/api/workspaces/{workspaceId}/snapshot", workspaceId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.source_refs.length()").value(3))
+        .andExpect(jsonPath("$.source_refs[1].id").value(sharedSourceId.toString()))
+        .andExpect(jsonPath("$.source_refs[1].source_type").value("SLACK"))
+        .andExpect(jsonPath("$.source_refs[1].title").value("스레드"))
+        .andExpect(jsonPath("$.source_refs[1].snippet").value("원문"))
+        .andExpect(jsonPath("$.source_refs[1].author_name").value("김철수"))
+        .andExpect(jsonPath("$.source_refs[1].source_url").value("https://example.com/thread"))
+        .andExpect(jsonPath("$.source_refs[1].source_created_at").value("2026-12-01T00:00:00Z"))
+        .andExpect(jsonPath("$.source_refs[0].id").value(memorySourceId.toString()))
+        .andExpect(jsonPath("$.source_refs[0].title").doesNotExist())
+        .andExpect(jsonPath("$.source_refs[2].id").value(taskSourceId.toString()))
+        .andExpect(jsonPath("$.task_contexts.length()").value(1))
+        .andExpect(jsonPath("$.task_contexts[0].source_refs.length()").value(2))
+        .andExpect(
+            jsonPath("$.task_contexts[0].source_refs[0].id").value(sharedSourceId.toString()))
+        .andExpect(jsonPath("$.task_contexts[0].source_refs[1].id").value(taskSourceId.toString()));
+  }
+
+  @Test
+  @DisplayName("snapshot source_refs는 상태와 관계없이 모든 후보의 소스를 담는다")
+  void snapshotIncludesSourcesOfCandidatesInEveryStatus() throws Exception {
+    UserProfile caller =
+        userService.findOrCreate("web-it-snapshot-source-status@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace("web-it-snapshot-source-status", null);
+    addMember(workspaceId, caller.id(), "owner");
+    String[] statuses = {"PROPOSED", "CONFIRMED", "REJECTED", "MERGED", "EXPIRED"};
+    for (String status : statuses) {
+      insertCandidate(workspaceId, status, insertSourceRef(workspaceId, status));
+    }
+
+    mockMvc
+        .perform(
+            authorized(get("/api/workspaces/{workspaceId}/snapshot", workspaceId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.source_refs[*].source_object_id", containsInAnyOrder((Object[]) statuses)));
+  }
+
+  @Test
+  @DisplayName("snapshot source_refs는 다른 workspace의 소스와 삭제된 소스를 제외한다")
+  void snapshotExcludesOtherWorkspaceAndDeletedSources() throws Exception {
+    UserProfile caller =
+        userService.findOrCreate("web-it-snapshot-source-scope@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace("web-it-snapshot-source-scope", null);
+    UUID otherWorkspaceId = insertWorkspace("web-it-snapshot-source-other", null);
+    addMember(workspaceId, caller.id(), "owner");
+    UUID otherSourceId = insertSourceRef(otherWorkspaceId, "other");
+    insertCandidate(workspaceId, "PROPOSED", otherSourceId);
+    insertMemory(workspaceId, otherSourceId);
+    UUID deletedSourceId = insertSourceRef(workspaceId, "deleted");
+    jdbcTemplate.update("UPDATE source_refs SET deleted_at = NOW() WHERE id = ?", deletedSourceId);
+    insertCandidate(workspaceId, "PROPOSED", deletedSourceId);
+
+    mockMvc
+        .perform(
+            authorized(get("/api/workspaces/{workspaceId}/snapshot", workspaceId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.memory_candidates.length()").value(2))
+        .andExpect(jsonPath("$.source_refs.length()").value(0));
   }
 
   @Test
@@ -643,6 +748,40 @@ class WebWorkspacesIntegrationTest extends AbstractPostgresIntegrationTest {
         taskId,
         toEntityType,
         toEntityId);
+  }
+
+  private UUID insertSourceRef(UUID workspaceId, String sourceObjectId) {
+    UUID id = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO source_refs (id, workspace_id, source_type, source_object_type, source_object_id) VALUES (?, ?, 'SLACK', 'THREAD', ?)",
+        id,
+        workspaceId,
+        sourceObjectId);
+    return id;
+  }
+
+  private void updateSourceRefCreatedAt(UUID sourceRefId, String createdAt) {
+    jdbcTemplate.update(
+        "UPDATE source_refs SET created_at = ? WHERE id = ?",
+        Timestamp.from(Instant.parse(createdAt)),
+        sourceRefId);
+  }
+
+  private void insertCandidate(UUID workspaceId, String status, UUID sourceRefId) {
+    jdbcTemplate.update(
+        "INSERT INTO memory_candidates (id, workspace_id, candidate_type, title, status, source_ref_ids) VALUES (?, ?, 'DECISION', '후보', ?, ARRAY[?]::uuid[])",
+        UUID.randomUUID(),
+        workspaceId,
+        status,
+        sourceRefId);
+  }
+
+  private void insertMemory(UUID workspaceId, UUID sourceRefId) {
+    jdbcTemplate.update(
+        "INSERT INTO confirmed_memories (id, workspace_id, memory_type, title, source_ref_ids) VALUES (?, ?, 'DECISION', '결정', ARRAY[?]::uuid[])",
+        UUID.randomUUID(),
+        workspaceId,
+        sourceRefId);
   }
 
   private void updateCreatedAt(UUID workspaceId, Instant createdAt) {

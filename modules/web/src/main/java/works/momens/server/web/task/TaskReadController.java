@@ -23,13 +23,13 @@ class TaskReadController implements TaskReadControllerDocs {
   @Override
   @GetMapping(path = "/projects/{projectId}/tasks", version = "1")
   public WebTaskListResponse list(@PathVariable UUID projectId, Principal principal) {
-    return WebTaskListResponse.from(taskReadService.list(projectId, CurrentUser.id(principal)));
+    return taskReadService.list(projectId, CurrentUser.id(principal));
   }
 
   @Override
   @GetMapping(path = "/tasks/{taskId}", version = "1")
   public WebTaskResponse get(@PathVariable UUID taskId, Principal principal) {
-    return WebTaskResponse.from(taskReadService.get(taskId, CurrentUser.id(principal)));
+    return taskReadService.get(taskId, CurrentUser.id(principal));
   }
 
   @Override

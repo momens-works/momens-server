@@ -13,8 +13,11 @@ import jakarta.servlet.http.HttpServletRequest;
  */
 public interface WebAuthSession {
 
-  /** state·PKCE 쿠키를 만들고 Google consent URL을 돌려줍니다. 시작에 실패하면 failure-uri로 보냅니다. */
-  WebAuthRedirect startLogin();
+  /**
+   * state·PKCE 쿠키를 만들고 Google consent URL을 돌려줍니다. {@code prompt}가 {@code select_account}이면 Google에
+   * 계정 선택 화면을 요청하고, 그 밖의 값이나 {@code null}은 무시합니다. 시작에 실패하면 failure-uri로 보냅니다.
+   */
+  WebAuthRedirect startLogin(String prompt);
 
   /**
    * 콜백의 핸드셰이크를 검증하고 code를 교환해 WEB 세션 쿠키를 설정합니다. 핸드셰이크 쿠키는 성공·실패와 무관하게 정리하며, 실패는 failure-uri로 보냅니다.

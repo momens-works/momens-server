@@ -52,6 +52,9 @@ class WorkspaceInvitation extends BaseEntity {
   @Column(name = "revoked_at")
   private Instant revokedAt;
 
+  @Column(name = "revoked_by_user_id", columnDefinition = "uuid")
+  private UUID revokedByUserId;
+
   @Column(name = "last_sent_at")
   private Instant lastSentAt;
 

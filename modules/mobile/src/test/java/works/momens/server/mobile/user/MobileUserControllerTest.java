@@ -21,6 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.config.annotation.ApiVersionConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 
@@ -69,9 +70,37 @@ class MobileUserControllerTest {
         .andExpect(jsonPath("$.avatar_url", nullValue()));
   }
 
+  @Test
+  @DisplayName("이니셜을 고른 사용자는 저장된 사진이 있어도 avatar_url을 null로 반환한다")
+  void returnsNullAvatarUrlWhenInitialsPreferred() throws Exception {
+    when(userService.getProfile(USER_ID))
+        .thenReturn(
+            new UserProfile(
+                USER_ID,
+                "minji@momens.works",
+                "김민지",
+                null,
+                "https://cdn.momens.works/avatars/minji.png",
+                AvatarPreference.INITIALS,
+                Instant.now(),
+                Instant.now()));
+
+    mockMvc
+        .perform(get("/api/mobile/me").principal(principal).header("API-Version", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.avatar_url", nullValue()));
+  }
+
   private static UserProfile profile(String avatarUrl) {
     return new UserProfile(
-        USER_ID, "minji@momens.works", "김민지", null, avatarUrl, Instant.now(), Instant.now());
+        USER_ID,
+        "minji@momens.works",
+        "김민지",
+        null,
+        avatarUrl,
+        AvatarPreference.PHOTO,
+        Instant.now(),
+        Instant.now());
   }
 
   @TestConfiguration

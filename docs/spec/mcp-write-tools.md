@@ -78,5 +78,7 @@
 ## 이벤트
 
 공통 task writer는 생성·실제 수정·삭제에 각각 `task.created`·`task.updated`·`task.deleted`를
-발행한다. MCP 어댑터에는 별도 outbox writer나 인라인 retrieval projector가 없다.
+발행한다. 작업을 완료하거나 취소하면 그 작업의 active blocker를 해결하고 blocker마다
+`blocker.resolved`도 발행한다([Blocker 쓰기 명세](blocker-write.md)). MCP 어댑터에는 별도 outbox
+writer나 인라인 retrieval projector가 없다.
 이벤트·재시도 계약은 [모듈 맵의 outbox 절](../design/module-map.md#outbox)을 따른다.

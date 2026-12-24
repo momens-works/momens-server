@@ -37,5 +37,12 @@ public interface MemoryWriter {
    */
   void resolve(UUID resolvedMemoryId, UUID resolvingMemoryId, UUID userId);
 
+  /**
+   * 온보딩이 만든 예시 메모리({@code metadata.seeded}가 {@code true})를 소프트 삭제합니다.
+   *
+   * <p>예시가 아닌 메모리는 {@code MEMORY_INVALID_STATE}로 거부합니다. 이미 삭제된 메모리는 없는 것으로 취급합니다.
+   */
+  void deleteSeeded(UUID memoryId, UUID userId);
+
   record CandidateEdits(String title, String summary, String body) {}
 }

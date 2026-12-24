@@ -159,10 +159,14 @@ class TaskUpdateServiceTest {
         "medium",
         List.of(),
         null,
+        List.of(),
+        null,
         LocalDate.parse("2026-08-31"),
         Instant.parse("2026-08-21T00:00:00Z"),
         Instant.parse("2026-08-21T00:00:00Z"),
-        0L);
+        0L,
+        "manual",
+        null);
   }
 
   private static TaskUpdateDetail update() {

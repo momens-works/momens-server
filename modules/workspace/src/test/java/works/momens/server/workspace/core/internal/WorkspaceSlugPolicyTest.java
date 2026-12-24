@@ -56,9 +56,11 @@ class WorkspaceSlugPolicyTest {
   }
 
   @Test
-  @DisplayName("예약어 목록은 레거시와 동일하다")
-  void reservedSlugsMatchLegacyList() {
+  @DisplayName("API와 웹 경로에 쓰는 이름은 예약어로 판정한다")
+  void reservesApiAndWebRouteNames() {
     assertThat(WorkspaceSlugPolicy.isReserved("admin")).isTrue();
+    assertThat(WorkspaceSlugPolicy.isReserved("oauth")).isTrue();
+    assertThat(WorkspaceSlugPolicy.isReserved("register")).isTrue();
     assertThat(WorkspaceSlugPolicy.isReserved("workspaces")).isTrue();
     assertThat(WorkspaceSlugPolicy.isReserved("momens")).isFalse();
   }

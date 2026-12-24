@@ -1,6 +1,7 @@
 package works.momens.server.web.user;
 
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -22,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.config.annotation.ApiVersionConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import works.momens.server.user.AvatarPreference;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 
@@ -51,6 +53,7 @@ class UserControllerTest {
                 "홍길동",
                 "Engineer",
                 null,
+                AvatarPreference.PHOTO,
                 Instant.parse("2026-06-24T00:00:00Z"),
                 Instant.parse("2026-06-24T00:00:00Z")));
 
@@ -61,13 +64,41 @@ class UserControllerTest {
         .andExpect(jsonPath("$.user.email").value("user@example.com"))
         .andExpect(jsonPath("$.user.job_role").value("Engineer"))
         .andExpect(jsonPath("$.user.created_at").exists())
-        .andExpect(jsonPath("$.user.avatar_url").doesNotExist());
+        .andExpect(jsonPath("$.user.avatar_url").doesNotExist())
+        .andExpect(jsonPath("$.user.avatar_preference").value("photo"));
+  }
+
+  @Test
+  @DisplayName("이니셜을 고르면 내 정보는 저장된 사진과 고른 값을 함께 응답한다")
+  void patchMeWithInitialsKeepsOwnAvatarUrl() throws Exception {
+    when(userService.updateProfile(eq(USER_ID), isNull(), isNull(), eq(AvatarPreference.INITIALS)))
+        .thenReturn(
+            new UserProfile(
+                USER_ID,
+                "user@example.com",
+                "홍길동",
+                null,
+                "https://a/gildong.png",
+                AvatarPreference.INITIALS,
+                Instant.now(),
+                Instant.now()));
+
+    mockMvc
+        .perform(
+            patch("/api/me")
+                .principal(principal)
+                .header("API-Version", "1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"avatar_preference\":\"initials\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.user.avatar_url").value("https://a/gildong.png"))
+        .andExpect(jsonPath("$.user.avatar_preference").value("initials"));
   }
 
   @Test
   @DisplayName("프로필 수정은 변경된 프로필을 응답한다")
   void patchMeUpdatesProfile() throws Exception {
-    when(userService.updateProfile(eq(USER_ID), eq("새이름"), eq("Designer")))
+    when(userService.updateProfile(eq(USER_ID), eq("새이름"), eq("Designer"), isNull()))
         .thenReturn(
             new UserProfile(
                 USER_ID,
@@ -75,6 +106,7 @@ class UserControllerTest {
                 "새이름",
                 "Designer",
                 null,
+                AvatarPreference.PHOTO,
                 Instant.now(),
                 Instant.now()));
 
@@ -101,6 +133,7 @@ class UserControllerTest {
                 "홍길동",
                 "Engineer",
                 null,
+                AvatarPreference.PHOTO,
                 Instant.parse("2026-06-24T00:00:00Z"),
                 Instant.parse("2026-06-24T00:00:00Z")));
 
