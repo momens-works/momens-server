@@ -35,6 +35,7 @@ import works.momens.server.project.task.TaskPolicy;
 import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.taskupdate.TaskUpdateDetail;
 import works.momens.server.project.taskupdate.TaskUpdateKind;
+import works.momens.server.web.task.dto.response.WebTaskResponse;
 
 @WebMvcTest(TaskWriteController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -49,7 +50,6 @@ class TaskWriteControllerTest {
   @Autowired private MockMvc mockMvc;
   @MockitoBean private TaskWriteService taskWriteService;
   @MockitoBean private TaskUpdateService taskUpdateService;
-  @MockitoBean private TaskOriginSignals taskOriginSignals;
 
   @Test
   @DisplayName("태스크 생성은 레거시 응답 형식으로 반환한다")
@@ -280,25 +280,27 @@ class TaskWriteControllerTest {
     verify(taskUpdateService).delete(TASK_ID, UPDATE_ID, USER_ID);
   }
 
-  private static TaskSnapshot task() {
-    return new TaskSnapshot(
-        TASK_ID,
-        UUID.randomUUID(),
-        PROJECT_ID,
-        null,
-        "MOM-867",
-        "웹 태스크",
-        null,
-        "backlog",
-        "medium",
-        List.of(),
-        null,
-        null,
-        LocalDate.parse("2026-08-31"),
-        Instant.parse("2026-08-21T00:00:00Z"),
-        Instant.parse("2026-08-21T00:00:00Z"),
-        0L,
-        "manual",
+  private static WebTaskResponse task() {
+    return WebTaskResponse.from(
+        new TaskSnapshot(
+            TASK_ID,
+            UUID.randomUUID(),
+            PROJECT_ID,
+            null,
+            "MOM-867",
+            "웹 태스크",
+            null,
+            "backlog",
+            "medium",
+            List.of(),
+            null,
+            null,
+            LocalDate.parse("2026-08-31"),
+            Instant.parse("2026-08-21T00:00:00Z"),
+            Instant.parse("2026-08-21T00:00:00Z"),
+            0L,
+            "manual",
+            null),
         null);
   }
 
