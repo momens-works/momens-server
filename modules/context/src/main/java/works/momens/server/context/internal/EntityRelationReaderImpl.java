@@ -87,14 +87,9 @@ class EntityRelationReaderImpl implements EntityRelationReader {
     if (projectIds.isEmpty() && milestoneIds.isEmpty()) {
       return Map.of();
     }
-    // 빈 컬렉션의 IN 조건을 피하려고, 비어 있는 쪽에는 어떤 행과도 맞지 않는 값을 넘긴다.
-    Collection<UUID> noMatch = List.of(new UUID(0, 0));
     Map<UUID, ContextLinks> links = new LinkedHashMap<>();
     entityRelationRepository
-        .findProjectAndMilestoneContextLinks(
-            workspaceId,
-            projectIds.isEmpty() ? noMatch : projectIds,
-            milestoneIds.isEmpty() ? noMatch : milestoneIds)
+        .findProjectAndMilestoneContextLinks(workspaceId, projectIds, milestoneIds)
         .forEach(row -> {
           ContextLinks target =
               links.computeIfAbsent(
@@ -105,7 +100,8 @@ class EntityRelationReaderImpl implements EntityRelationReader {
           switch ((String) row[1]) {
             case "MEMORY" -> target.memoryIds().add(toId);
             case "SOURCE_OBJECT" -> target.sourceRefIds().add(toId);
-            default -> target.projectIds().add(toId);
+            case "PROJECT" -> target.projectIds().add(toId);
+            default -> {}
           }
         });
     return links;

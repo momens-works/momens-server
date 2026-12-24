@@ -27,7 +27,8 @@ import works.momens.server.workspace.membership.WorkspaceRole;
  * 프로젝트와 마일스톤에 메모리, 관련 프로젝트, source-ref를 연결하고 해제하는 조합 서비스입니다. 태스크의 {@code TaskLinkService}와 같은 방식으로
  * 연결을 {@code context} 모듈에 저장하고, 연결이 바뀌면 대상의 수정 시각을 갱신합니다.
  *
- * <p>연결 대상을 조회하기 전에 멤버십을 확인해, 멤버가 아닌 사용자에게 다른 워크스페이스 리소스의 존재 여부를 알려 주지 않습니다.
+ * <p>연결할 메모리나 관련 프로젝트를 조회하기 전에 멤버십을 확인해, 멤버가 아닌 사용자에게 그 대상의 존재 여부를 알려 주지 않습니다. 연결의 출발점인 프로젝트·마일스톤의
+ * 존재 여부는 다른 웹 API처럼 404와 403의 차이로 드러납니다.
  */
 @Service
 @RequiredArgsConstructor
