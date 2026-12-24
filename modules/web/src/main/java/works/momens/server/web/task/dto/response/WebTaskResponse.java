@@ -13,6 +13,7 @@ import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.task.TaskStatus;
+import works.momens.server.signal.SignalReader;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(description = "웹 작업")
@@ -44,7 +45,7 @@ public record WebTaskResponse(
     @Schema(description = "작업을 만든 Signal. 직접 만든 작업이거나 Signal이 삭제되면 없습니다.", nullable = true)
         @Nullable TaskOriginSignalResponse originSignal) {
   public static WebTaskResponse from(
-      TaskSnapshot task, @Nullable TaskOriginSignalResponse originSignal) {
+      TaskSnapshot task, SignalReader.@Nullable Snapshot originSignal) {
     return new WebTaskResponse(
         task.id(),
         task.projectId(),
@@ -62,6 +63,6 @@ public record WebTaskResponse(
         task.updatedAt(),
         task.version(),
         task.originType(),
-        originSignal);
+        originSignal == null ? null : TaskOriginSignalResponse.from(originSignal));
   }
 }

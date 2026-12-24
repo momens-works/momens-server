@@ -2,9 +2,12 @@ package works.momens.server.web.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,8 +23,10 @@ import works.momens.server.project.task.CreateTaskCommand;
 import works.momens.server.project.task.PatchTaskCommand;
 import works.momens.server.project.task.TaskReader;
 import works.momens.server.project.task.TaskScope;
+import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.task.TaskWriter;
+import works.momens.server.signal.SignalReader;
 import works.momens.server.web.WorkspaceAccessChecker;
 import works.momens.server.workspace.core.WorkspaceReader;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
@@ -40,6 +45,7 @@ class TaskWriteServiceTest {
   @Mock private ProjectReader projectReader;
   @Mock private WorkspaceReader workspaceReader;
   @Mock private WorkspaceMembershipReader workspaceMembershipReader;
+  @Mock private SignalReader signalReader;
   private TaskWriteService service;
 
   @BeforeEach
@@ -49,7 +55,8 @@ class TaskWriteServiceTest {
             taskWriter,
             taskReader,
             projectReader,
-            new WorkspaceAccessChecker(workspaceReader, workspaceMembershipReader));
+            new WorkspaceAccessChecker(workspaceReader, workspaceMembershipReader),
+            signalReader);
   }
 
   @Test
@@ -58,6 +65,7 @@ class TaskWriteServiceTest {
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(WORKSPACE_ID));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
         .thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(taskWriter.create(any())).thenReturn(task());
 
     service.create(PROJECT_ID, USER_ID, "제목", null, null, null, null, null, null, null);
 
@@ -75,6 +83,7 @@ class TaskWriteServiceTest {
         .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
         .thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(taskWriter.patch(any())).thenReturn(task());
 
     service.update(
         TASK_ID,
@@ -109,5 +118,27 @@ class TaskWriteServiceTest {
                 TASK_ID, USER_ID, null, false, null, false, null, true, null, false, null, false,
                 null, false, null, false, null, false, null))
         .isInstanceOf(BusinessException.class);
+  }
+
+  private static TaskSnapshot task() {
+    return new TaskSnapshot(
+        TASK_ID,
+        WORKSPACE_ID,
+        PROJECT_ID,
+        null,
+        "MOM-100",
+        "제목",
+        null,
+        "backlog",
+        "medium",
+        List.of(),
+        null,
+        null,
+        null,
+        Instant.EPOCH,
+        Instant.EPOCH,
+        0L,
+        "manual",
+        null);
   }
 }
