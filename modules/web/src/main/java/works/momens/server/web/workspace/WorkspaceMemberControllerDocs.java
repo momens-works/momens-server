@@ -56,6 +56,26 @@ interface WorkspaceMemberControllerDocs {
       Principal principal);
 
   @Operation(
+      operationId = "transferWorkspaceOwnership",
+      summary = "워크스페이스 소유권 이전",
+      description = "admin 멤버에게 소유권을 이전합니다. owner 권한이 필요하며 이전한 뒤 요청자의 권한은 admin으로 바뀝니다.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "이전 성공",
+      content = @Content(schema = @Schema(implementation = WebMessageResponse.class)))
+  @ApiException(
+      value = WorkspaceErrorCode.class,
+      codes = {"WORKSPACE_NOT_FOUND"})
+  @ApiException(
+      value = MembershipErrorCode.class,
+      codes = {"WORKSPACE_MEMBER_NOT_FOUND", "WORKSPACE_OWNERSHIP_TARGET_NOT_ADMIN"})
+  @ApiException(CommonErrorCode.class)
+  WebMessageResponse transferOwnership(
+      @Parameter(description = "워크스페이스 식별자") UUID workspaceId,
+      @Parameter(description = "소유권을 이전받을 사용자 식별자") UUID userId,
+      Principal principal);
+
+  @Operation(
       operationId = "removeWorkspaceMember",
       summary = "워크스페이스 멤버 제거",
       description = "멤버를 워크스페이스에서 제거합니다. admin 또는 owner 권한이 필요하며 자기 자신과 owner인 멤버는 제거할 수 없습니다.")

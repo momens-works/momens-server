@@ -46,6 +46,57 @@ interface WorkspaceMemberRepository extends JpaRepository<WorkspaceMember, Works
       @Param("role") String role,
       @Param("now") Instant now);
 
+  /**
+   * 현재 역할이 {@code currentRole}일 때만 {@code newRole}로 변경하고 변경된 행 수를 반환합니다.
+   *
+   * <p>조건과 변경을 한 쿼리로 처리해, 동시에 들어온 소유권 이전 중 하나만 owner 행을 변경하게 합니다.
+   */
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+      value =
+          """
+          UPDATE workspace_members SET role = :newRole, updated_at = :now
+          WHERE workspace_id = :workspaceId AND user_id = :userId AND role = :currentRole
+          """,
+      nativeQuery = true)
+  int replaceRole(
+      @Param("workspaceId") UUID workspaceId,
+      @Param("userId") UUID userId,
+      @Param("currentRole") String currentRole,
+      @Param("newRole") String newRole,
+      @Param("now") Instant now);
+
+  /**
+   * owner가 아닌 멤버의 역할을 변경하고 대상 행 수를 반환합니다. 역할이 그대로이면 {@code updated_at}을 유지합니다.
+   *
+   * <p>먼저 조회한 뒤 변경하면 그 사이 소유권을 이전받은 멤버를 강등할 수 있으므로 owner 여부를 쿼리에서 확인합니다.
+   */
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+      value =
+          """
+          UPDATE workspace_members
+          SET role = :role, updated_at = CASE WHEN role = :role THEN updated_at ELSE :now END
+          WHERE workspace_id = :workspaceId AND user_id = :userId AND role <> 'owner'
+          """,
+      nativeQuery = true)
+  int changeRoleUnlessOwner(
+      @Param("workspaceId") UUID workspaceId,
+      @Param("userId") UUID userId,
+      @Param("role") String role,
+      @Param("now") Instant now);
+
+  /** owner가 아닌 멤버를 삭제하고 삭제된 행 수를 반환합니다. owner 여부를 쿼리에서 확인하는 이유는 역할 변경과 같습니다. */
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+      value =
+          """
+          DELETE FROM workspace_members
+          WHERE workspace_id = :workspaceId AND user_id = :userId AND role <> 'owner'
+          """,
+      nativeQuery = true)
+  int deleteUnlessOwner(@Param("workspaceId") UUID workspaceId, @Param("userId") UUID userId);
+
   @Query(
       """
       select m from WorkspaceMember m where m.workspaceId = :workspaceId

@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,6 +41,14 @@ class WorkspaceMemberController implements WorkspaceMemberControllerDocs {
     workspaceMemberService.changeRole(
         workspaceId, CurrentUser.id(principal), userId, request.role());
     return new WebMessageResponse("updated");
+  }
+
+  @Override
+  @PostMapping(path = "/{userId}/transfer-ownership", version = "1")
+  public WebMessageResponse transferOwnership(
+      @PathVariable UUID workspaceId, @PathVariable UUID userId, Principal principal) {
+    workspaceMemberService.transferOwnership(workspaceId, CurrentUser.id(principal), userId);
+    return new WebMessageResponse("transferred");
   }
 
   @Override
