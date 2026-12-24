@@ -323,12 +323,7 @@ class WebBlockerWriteIntegrationTest extends AbstractPostgresIntegrationTest {
             : writer.createForTask(f.workspaceId(), f.taskId(), "차단").id();
     Map<String, Object> before = id == null ? null : row(id);
     int count = events(f).size();
-    jdbc.execute(
-        "CREATE OR REPLACE FUNCTION fail_blocker_outbox() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'blocker outbox failure'; END; $$");
-    jdbc.execute(
-        "CREATE TRIGGER fail_blocker_outbox BEFORE INSERT ON outbox_events FOR EACH ROW WHEN (NEW.event_type = '"
-            + eventType
-            + "') EXECUTE FUNCTION fail_blocker_outbox()");
+    failOutboxInsert(eventType);
     try {
       switch (eventType) {
         case "blocker.created" -> create(f).andExpect(status().isInternalServerError());
@@ -340,8 +335,7 @@ class WebBlockerWriteIntegrationTest extends AbstractPostgresIntegrationTest {
         default -> throw new AssertionError(eventType);
       }
     } finally {
-      jdbc.execute("DROP TRIGGER fail_blocker_outbox ON outbox_events");
-      jdbc.execute("DROP FUNCTION fail_blocker_outbox()");
+      restoreOutboxInsert();
     }
     if (id == null) assertThat(reader.listDetailsByWorkspaceId(f.workspaceId())).isEmpty();
     else assertThat(row(id)).isEqualTo(before);
@@ -477,6 +471,70 @@ class WebBlockerWriteIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID afterClosed = writer.createForTask(f.workspaceId(), f.taskId(), "완료 후 차단").id();
     patchTask(f, "{\"title\":\"제목만 수정\"}").andExpect(status().isOk());
     assertThat(row(afterClosed).get("status")).isEqualTo("active");
+  }
+
+  @Test
+  @DisplayName("완료한 태스크를 취소로 바꾸면 완료 후에 생긴 blocker도 해결한다")
+  void switchingBetweenClosedStatusesResolvesBlockers() throws Exception {
+    Fixture f = fixture("member");
+    patchTask(f, "{\"status\":\"done\"}").andExpect(status().isOk());
+    UUID id = writer.createForTask(f.workspaceId(), f.taskId(), "완료 후 차단").id();
+
+    patchTask(f, "{\"status\":\"cancelled\"}").andExpect(status().isOk());
+
+    assertThat(row(id).get("status")).isEqualTo("resolved");
+    assertThat(resolvedEventCount(id)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("완료한 태스크를 다시 열어도 해결된 blocker를 되돌리지 않는다")
+  void reopeningTaskKeepsBlockersResolved() throws Exception {
+    Fixture f = fixture("member");
+    UUID id = writer.createForTask(f.workspaceId(), f.taskId(), "차단").id();
+    patchTask(f, "{\"status\":\"done\"}").andExpect(status().isOk());
+    Map<String, Object> resolved = row(id);
+    assertThat(resolved.get("status")).isEqualTo("resolved");
+
+    patchTask(f, "{\"status\":\"in_progress\"}").andExpect(status().isOk());
+
+    assertThat(row(id)).isEqualTo(resolved);
+  }
+
+  @Test
+  @DisplayName("blocker.resolved INSERT가 실패하면 태스크 상태와 blocker를 모두 롤백한다")
+  void resolvedEventFailureRollsBackTaskAndBlocker() throws Exception {
+    Fixture f = fixture("member");
+    UUID id = writer.createForTask(f.workspaceId(), f.taskId(), "차단").id();
+    Map<String, Object> blockerBefore = row(id);
+    Map<String, Object> taskBefore = taskRow(f);
+    int count = events(f).size();
+    failOutboxInsert("blocker.resolved");
+    try {
+      patchTask(f, "{\"status\":\"done\"}").andExpect(status().isInternalServerError());
+    } finally {
+      restoreOutboxInsert();
+    }
+    assertThat(taskRow(f)).isEqualTo(taskBefore);
+    assertThat(row(id)).isEqualTo(blockerBefore);
+    assertThat(events(f)).hasSize(count);
+  }
+
+  private Map<String, Object> taskRow(Fixture f) {
+    return jdbc.queryForMap("SELECT * FROM tasks WHERE id = ?", f.taskId());
+  }
+
+  private void failOutboxInsert(String eventType) {
+    jdbc.execute(
+        "CREATE OR REPLACE FUNCTION fail_blocker_outbox() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'blocker outbox failure'; END; $$");
+    jdbc.execute(
+        "CREATE TRIGGER fail_blocker_outbox BEFORE INSERT ON outbox_events FOR EACH ROW WHEN (NEW.event_type = '"
+            + eventType
+            + "') EXECUTE FUNCTION fail_blocker_outbox()");
+  }
+
+  private void restoreOutboxInsert() {
+    jdbc.execute("DROP TRIGGER fail_blocker_outbox ON outbox_events");
+    jdbc.execute("DROP FUNCTION fail_blocker_outbox()");
   }
 
   private ResultActions patchTask(Fixture f, String body) throws Exception {
