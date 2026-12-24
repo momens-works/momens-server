@@ -42,7 +42,9 @@ interface TaskWriteControllerDocs {
   @Operation(
       operationId = "updateTask",
       summary = "작업 수정",
-      description = "워크스페이스 멤버가 전달한 필드만 수정합니다.")
+      description =
+          "워크스페이스 멤버가 전달한 필드만 수정합니다. 상태를 done이나 cancelled로 바꾸면 그 작업의 active blocker도 모두 해결하며,"
+              + " 작업을 다시 열어도 되돌리지 않습니다.")
   @ApiResponse(
       responseCode = "200",
       description = "수정 성공",

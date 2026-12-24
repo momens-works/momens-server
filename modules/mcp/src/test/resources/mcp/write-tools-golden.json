@@ -193,7 +193,7 @@
   },
   {
     "name": "update_task",
-    "description": "Update a task's fields (status, priority, title, description, assignee, milestone, due date). Reference the task by its MOM-label or id.",
+    "description": "Update a task's fields (status, priority, title, description, assignee, milestone, due date). Reference the task by its MOM-label or id. Changing the status to done or cancelled also resolves all of the task's active blockers; reopening the task does not restore them.",
     "inputSchema": {
       "type": "object",
       "properties": {
