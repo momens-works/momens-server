@@ -15,7 +15,7 @@ import works.momens.server.workspace.membership.WorkspaceRole;
 /**
  * 워크스페이스 존재 여부를 역할보다 먼저 확인해 없는 대상에는 404를 반환합니다.
  *
- * <p>권한 부족의 {@code details} 형식은 이 클래스에서 관리합니다.
+ * <p>권한 부족의 {@code details} 형식은 이 클래스에서 관리합니다. 소유권 이전 중 owner가 바뀌면 workspace 모듈도 같은 형식으로 거부합니다.
  */
 @Component
 @RequiredArgsConstructor
