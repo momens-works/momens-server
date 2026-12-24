@@ -167,4 +167,5 @@ background/종료 상태의 시스템 표시를 위한 notification과 data payl
 
 전달은 at-least-once입니다. FCM 성공 뒤 상태 기록 전에 서버가 종료되면 중복 알림이 올 수 있습니다.
 매 전송 직전 설치의 활성 상태·소유자를 다시 확인해 계정 이전 시 이전 사용자의 대기 알림을 취소합니다.
+수신자가 그 사이 workspace 구성원이 아니게 되었으면 대기 알림을 취소합니다.
 동일 사용자의 token 갱신은 최신 token으로 재시도합니다. 운영 한계와 복구는 [운영 준비 대장](../prod-readiness-ledger.md#signal-push-운영)을 따릅니다.
