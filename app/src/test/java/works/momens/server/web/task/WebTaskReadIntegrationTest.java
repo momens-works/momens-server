@@ -258,33 +258,78 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName(
-      "태스크 상세·목록·수정·snapshot 응답은 만든 방식을 담고, Signal로 만든 태스크에는 그 Signal을 담되 Signal이 삭제되면 생략한다")
-  void exposesTaskOriginAndOmitsDeletedSignal() throws Exception {
+  @DisplayName("Signal로 만든 태스크는 상세·목록·수정·snapshot 응답에 만든 방식과 그 Signal의 종류·제목을 담는다")
+  void exposesOriginSignalOnEveryTaskResponse() throws Exception {
     UserProfile caller = userService.findOrCreate("web-task-origin@momens.works", "홍길동", null);
     UUID workspaceId = insertWorkspace();
     UUID projectId = insertProject(workspaceId, caller.id());
     addMember(workspaceId, caller.id());
-    UUID signalId = insertSignal(workspaceId, projectId, "앱 심사 제출 담당 논의");
+    String signalId = insertSignal(workspaceId, projectId, "앱 심사 제출 담당 논의").toString();
+    String taskId =
+        insertSignalTask(workspaceId, projectId, "MOM-106", UUID.fromString(signalId)).toString();
+
+    mockMvc
+        .perform(authorized(get("/api/tasks/{taskId}", taskId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.origin_type").value("signal"))
+        .andExpect(jsonPath("$.origin_signal.id").value(signalId))
+        .andExpect(jsonPath("$.origin_signal.type").value("decision"))
+        .andExpect(jsonPath("$.origin_signal.title").value("앱 심사 제출 담당 논의"));
+    mockMvc
+        .perform(authorized(get("/api/projects/{projectId}/tasks", projectId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tasks[0].origin_type").value("signal"))
+        .andExpect(jsonPath("$.tasks[0].origin_signal.id").value(signalId))
+        .andExpect(jsonPath("$.tasks[0].origin_signal.type").value("decision"))
+        .andExpect(jsonPath("$.tasks[0].origin_signal.title").value("앱 심사 제출 담당 논의"));
+    mockMvc
+        .perform(
+            authorized(get("/api/workspaces/{workspaceId}/snapshot", workspaceId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tasks[0].origin_type").value("signal"))
+        .andExpect(jsonPath("$.tasks[0].origin_signal.id").value(signalId))
+        .andExpect(jsonPath("$.tasks[0].origin_signal.type").value("decision"))
+        .andExpect(jsonPath("$.tasks[0].origin_signal.title").value("앱 심사 제출 담당 논의"));
+    mockMvc
+        .perform(
+            authorized(patch("/api/tasks/{taskId}", taskId), caller.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"제목 수정\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.origin_type").value("signal"))
+        .andExpect(jsonPath("$.origin_signal.id").value(signalId));
+  }
+
+  @Test
+  @DisplayName("웹에서 만든 태스크는 manual로 응답하고, 직접 만든 태스크와 Signal이 삭제된 태스크는 origin_signal을 생략한다")
+  void omitsOriginSignalForManualTaskAndDeletedSignal() throws Exception {
+    UserProfile caller = userService.findOrCreate("web-task-origin-omit@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace();
+    UUID projectId = insertProject(workspaceId, caller.id());
+    addMember(workspaceId, caller.id());
     UUID deletedSignalId = insertSignal(workspaceId, projectId, "삭제된 Signal");
     jdbcTemplate.update(
         "UPDATE signals SET deleted_at = ? WHERE id = ?",
         Timestamp.from(Instant.now()),
         deletedSignalId);
-    String manualTaskId = insertTask(workspaceId, projectId, "MOM-105").toString();
-    String signalTaskId = insertSignalTask(workspaceId, projectId, "MOM-106", signalId).toString();
-    String deletedSignalTaskId =
-        insertSignalTask(workspaceId, projectId, "MOM-107", deletedSignalId).toString();
+    UUID deletedSignalTaskId = insertSignalTask(workspaceId, projectId, "MOM-107", deletedSignalId);
 
+    String created =
+        mockMvc
+            .perform(
+                authorized(post("/api/projects/{projectId}/tasks", projectId), caller.id())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\":\"직접 만든 작업\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.origin_type").value("manual"))
+            .andExpect(jsonPath("$.origin_signal").doesNotExist())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
     mockMvc
-        .perform(authorized(get("/api/tasks/{taskId}", signalTaskId), caller.id()))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.origin_type").value("signal"))
-        .andExpect(jsonPath("$.origin_signal.id").value(signalId.toString()))
-        .andExpect(jsonPath("$.origin_signal.type").value("decision"))
-        .andExpect(jsonPath("$.origin_signal.title").value("앱 심사 제출 담당 논의"));
-    mockMvc
-        .perform(authorized(get("/api/tasks/{taskId}", manualTaskId), caller.id()))
+        .perform(
+            authorized(
+                get("/api/tasks/{taskId}", (String) JsonPath.read(created, "$.id")), caller.id()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.origin_type").value("manual"))
         .andExpect(jsonPath("$.origin_signal").doesNotExist());
@@ -293,30 +338,6 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.origin_type").value("signal"))
         .andExpect(jsonPath("$.origin_signal").doesNotExist());
-    mockMvc
-        .perform(
-            authorized(patch("/api/tasks/{taskId}", signalTaskId), caller.id())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"제목 수정\"}"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.origin_signal.id").value(signalId.toString()));
-
-    for (String path : new String[] {"/api/projects/{id}/tasks", "/api/workspaces/{id}/snapshot"}) {
-      UUID id = path.startsWith("/api/projects") ? projectId : workspaceId;
-      mockMvc
-          .perform(authorized(get(path, id), caller.id()))
-          .andExpect(status().isOk())
-          .andExpect(jsonPath("$.tasks[?(@.id == '%s')].origin_type", signalTaskId).value("signal"))
-          .andExpect(
-              jsonPath("$.tasks[?(@.id == '%s')].origin_signal.id", signalTaskId)
-                  .value(signalId.toString()))
-          .andExpect(jsonPath("$.tasks[?(@.id == '%s')].origin_type", manualTaskId).value("manual"))
-          .andExpect(jsonPath("$.tasks[?(@.id == '%s')].origin_signal", manualTaskId).isEmpty())
-          .andExpect(
-              jsonPath("$.tasks[?(@.id == '%s')].origin_type", deletedSignalTaskId).value("signal"))
-          .andExpect(
-              jsonPath("$.tasks[?(@.id == '%s')].origin_signal", deletedSignalTaskId).isEmpty());
-    }
   }
 
   @Test
