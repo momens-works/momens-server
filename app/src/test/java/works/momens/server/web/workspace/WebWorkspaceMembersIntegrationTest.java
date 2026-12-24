@@ -417,6 +417,56 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
+  @DisplayName("멤버가 나가면 left 메시지로 응답하고 이후에는 워크스페이스에 접근할 수 없다")
+  void leaveDeletesOwnMembershipAndBlocksAccess() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-leave");
+    UserProfile owner = user("members-leave-owner@momens.works", "소유자");
+    UserProfile member = user("members-leave-member@momens.works", "나가는 사람");
+    addMember(workspaceId, owner.id(), "owner");
+    addMember(workspaceId, member.id(), "member");
+
+    mockMvc
+        .perform(authorized(delete("/api/workspaces/{id}/members/me", workspaceId), member.id()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.message").value("left"));
+
+    assertThat(readRoles(workspaceId)).containsExactly("owner");
+    mockMvc
+        .perform(authorized(get("/api/workspaces/{id}/members", workspaceId), member.id()))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.error.code").value("AUTH_FORBIDDEN"));
+  }
+
+  @Test
+  @DisplayName("owner가 나가려 하면 409로 거부하고 owner를 유지한다")
+  void leaveRejectsOwner() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-leave-owner");
+    UserProfile owner = user("members-leave-stay@momens.works", "소유자");
+    addMember(workspaceId, owner.id(), "owner");
+
+    mockMvc
+        .perform(authorized(delete("/api/workspaces/{id}/members/me", workspaceId), owner.id()))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("WORKSPACE_OWNER_CANNOT_LEAVE"));
+
+    assertThat(readRole(workspaceId, owner.id())).isEqualTo("owner");
+  }
+
+  @Test
+  @DisplayName("멤버가 아닌 요청자가 나가려 하면 403과 필요한 최소 역할을 함께 응답한다")
+  void leaveRejectsCallerWhoIsNotMember() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-leave-stranger");
+    UserProfile stranger = user("members-leave-stranger@momens.works", "비멤버");
+    addMember(workspaceId, user("members-leave-host@momens.works", "소유자").id(), "owner");
+
+    mockMvc
+        .perform(authorized(delete("/api/workspaces/{id}/members/me", workspaceId), stranger.id()))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.error.code").value("AUTH_FORBIDDEN"))
+        .andExpect(jsonPath("$.error.details.required_role").value("member"));
+  }
+
+  @Test
   @DisplayName("초대할 이메일에 해당하는 계정이 없으면 404를 반환한다")
   void inviteReturnsNotFoundWhenInviteeHasNoAccount() throws Exception {
     UUID workspaceId = insertWorkspace("web-members-invite-absent");

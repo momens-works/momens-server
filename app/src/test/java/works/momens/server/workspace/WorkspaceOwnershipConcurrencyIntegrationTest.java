@@ -22,6 +22,7 @@ import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.user.UserService;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.ChangeMembershipRoleCommand;
+import works.momens.server.workspace.membership.LeaveWorkspaceCommand;
 import works.momens.server.workspace.membership.MembershipErrorCode;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
 import works.momens.server.workspace.membership.TransferOwnershipCommand;
@@ -88,6 +89,17 @@ class WorkspaceOwnershipConcurrencyIntegrationTest extends AbstractPostgresInteg
                 new RemoveMembershipCommand(workspaceId, otherAdmin, target)));
 
     assertThat(rejected).isEqualTo(MembershipErrorCode.WORKSPACE_OWNER_PROTECTED);
+    assertOnlyTargetIsOwner();
+  }
+
+  @Test
+  @DisplayName("이전받는 중인 멤버가 나가려 하면 이전이 커밋된 뒤 거부된다")
+  void leaveOfNewOwnerIsRejected() {
+    ErrorCode rejected =
+        rejectionWhileTransferring(
+            () -> workspaceMembershipWriter.leave(new LeaveWorkspaceCommand(workspaceId, target)));
+
+    assertThat(rejected).isEqualTo(MembershipErrorCode.WORKSPACE_OWNER_CANNOT_LEAVE);
     assertOnlyTargetIsOwner();
   }
 

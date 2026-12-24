@@ -23,6 +23,7 @@ import works.momens.server.workspace.WorkspaceSeedSql;
 import works.momens.server.workspace.membership.AddMembershipCommand;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.ChangeMembershipRoleCommand;
+import works.momens.server.workspace.membership.LeaveWorkspaceCommand;
 import works.momens.server.workspace.membership.MembershipErrorCode;
 import works.momens.server.workspace.membership.PendingInvitationRevoker;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
@@ -232,6 +233,60 @@ class WorkspaceMembershipWriterIntegrationTest extends AbstractPostgresIntegrati
     assertThatThrownBy(() ->
             workspaceMembershipWriter.remove(
                 new RemoveMembershipCommand(workspaceId, admin, stranger)))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND);
+  }
+
+  @Test
+  @DisplayName("admin과 member가 나가면 자신의 멤버십만 삭제되고 다른 멤버십은 유지된다")
+  void leaveDeletesOwnMembershipOnly() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-leave");
+    UUID owner = WorkspaceSeedSql.insertUser(entityManager, "leave-owner@momens.works");
+    UUID admin = WorkspaceSeedSql.insertUser(entityManager, "leave-admin@momens.works");
+    UUID member = WorkspaceSeedSql.insertUser(entityManager, "leave-member@momens.works");
+    addMember(workspaceId, owner, "owner");
+    addMember(workspaceId, admin, "admin");
+    addMember(workspaceId, member, "member");
+    entityManager.flush();
+    entityManager.clear();
+
+    workspaceMembershipWriter.leave(new LeaveWorkspaceCommand(workspaceId, admin));
+    workspaceMembershipWriter.leave(new LeaveWorkspaceCommand(workspaceId, member));
+    entityManager.flush();
+    entityManager.clear();
+
+    assertThat(workspaceMemberRepository.findByWorkspaceIdAndUserId(workspaceId, admin)).isEmpty();
+    assertThat(workspaceMemberRepository.findByWorkspaceIdAndUserId(workspaceId, member)).isEmpty();
+    assertThat(readRole(workspaceId, owner)).isEqualTo("owner");
+  }
+
+  @Test
+  @DisplayName("owner가 나가려 하면 거부하고 멤버십을 유지한다")
+  void leaveRejectsOwner() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-leave-owner");
+    UUID owner = WorkspaceSeedSql.insertUser(entityManager, "leave-stay@momens.works");
+    addMember(workspaceId, owner, "owner");
+    entityManager.flush();
+
+    assertThatThrownBy(
+            () -> workspaceMembershipWriter.leave(new LeaveWorkspaceCommand(workspaceId, owner)))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(MembershipErrorCode.WORKSPACE_OWNER_CANNOT_LEAVE);
+    entityManager.clear();
+    assertThat(readRole(workspaceId, owner)).isEqualTo("owner");
+  }
+
+  @Test
+  @DisplayName("멤버가 아닌 사용자가 나가려 하면 거부한다")
+  void leaveRejectsUserWhoIsNotMember() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-leave-absent");
+    UUID stranger = WorkspaceSeedSql.insertUser(entityManager, "leave-stranger@momens.works");
+    entityManager.flush();
+
+    assertThatThrownBy(
+            () -> workspaceMembershipWriter.leave(new LeaveWorkspaceCommand(workspaceId, stranger)))
         .isInstanceOf(BusinessException.class)
         .extracting(e -> ((BusinessException) e).getErrorCode())
         .isEqualTo(MembershipErrorCode.WORKSPACE_MEMBER_NOT_FOUND);
