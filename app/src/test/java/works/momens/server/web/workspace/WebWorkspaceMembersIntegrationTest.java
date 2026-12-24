@@ -20,6 +20,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import works.momens.server.auth.AccessTokenTestFactory;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
@@ -27,7 +28,7 @@ import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 
 /**
- * 워크스페이스 멤버 관련 endpoint 4개를 애플리케이션 실행 환경에서 검증하는 통합 테스트입니다(MOM-0864).
+ * 워크스페이스 멤버 관련 endpoint 5개를 애플리케이션 실행 환경에서 검증하는 통합 테스트입니다(MOM-0864).
  *
  * <p>실제 토큰과 PostgreSQL을 사용해 보안 필터 체인부터 응답 형식, 정렬 순서, 요청자의 역할에 따른 응답, 에러 코드까지 전체 흐름을 검증합니다. 사용자는
  * user 모듈의 public API로 생성하고, 워크스페이스와 멤버십은 생성 endpoint가 아직 없으므로 SQL로 직접 저장합니다.
@@ -226,6 +227,78 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
+  @DisplayName("owner가 admin에게 소유권을 이전하면 owner는 한 명만 남고 기존 owner는 admin이 된다")
+  void transferOwnershipSwapsOwnerAndAdmin() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-transfer");
+    UserProfile owner = user("members-transfer-owner@momens.works", "소유자");
+    UserProfile target = user("members-transfer-target@momens.works", "대상자");
+    UserProfile bystander = user("members-transfer-bystander@momens.works", "다른 관리자");
+    addMember(workspaceId, owner.id(), "owner");
+    addMember(workspaceId, target.id(), "admin");
+    addMember(workspaceId, bystander.id(), "admin");
+
+    transferOwnership(workspaceId, owner.id(), target.id())
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.message").value("transferred"));
+
+    assertThat(readRole(workspaceId, target.id())).isEqualTo("owner");
+    assertThat(readRole(workspaceId, owner.id())).isEqualTo("admin");
+    assertThat(readRole(workspaceId, bystander.id())).isEqualTo("admin");
+  }
+
+  @Test
+  @DisplayName("요청자가 owner가 아니면 소유권 이전을 403으로 거부하고 필요한 역할을 응답한다")
+  void transferOwnershipRejectsCallerWhoIsNotOwner() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-transfer-denied");
+    UserProfile owner = user("members-transfer-denied-owner@momens.works", "소유자");
+    UserProfile admin = user("members-transfer-denied-admin@momens.works", "관리자");
+    addMember(workspaceId, owner.id(), "owner");
+    addMember(workspaceId, admin.id(), "admin");
+
+    transferOwnership(workspaceId, admin.id(), admin.id())
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.error.code").value("AUTH_FORBIDDEN"))
+        .andExpect(jsonPath("$.error.details.required_role").value("owner"));
+
+    assertThat(readRole(workspaceId, owner.id())).isEqualTo("owner");
+    assertThat(readRole(workspaceId, admin.id())).isEqualTo("admin");
+  }
+
+  @Test
+  @DisplayName("대상의 역할이 member이거나 owner 자신이면 소유권 이전을 409로 거부하고 역할을 유지한다")
+  void transferOwnershipRejectsTargetWhoIsNotAdmin() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-transfer-not-admin");
+    UserProfile owner = user("members-transfer-not-admin-owner@momens.works", "소유자");
+    UserProfile member = user("members-transfer-not-admin-member@momens.works", "일반 멤버");
+    addMember(workspaceId, owner.id(), "owner");
+    addMember(workspaceId, member.id(), "member");
+
+    for (UUID targetId : List.of(member.id(), owner.id())) {
+      transferOwnership(workspaceId, owner.id(), targetId)
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.error.code").value("WORKSPACE_OWNERSHIP_TARGET_NOT_ADMIN"));
+    }
+
+    assertThat(readRole(workspaceId, owner.id())).isEqualTo("owner");
+    assertThat(readRole(workspaceId, member.id())).isEqualTo("member");
+  }
+
+  @Test
+  @DisplayName("대상이 멤버가 아니면 소유권 이전에 404로 응답하고 owner를 유지한다")
+  void transferOwnershipReturnsNotFoundWhenTargetIsNotMember() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-transfer-absent");
+    UserProfile owner = user("members-transfer-absent-owner@momens.works", "소유자");
+    UserProfile stranger = user("members-transfer-absent-stranger@momens.works", "비멤버");
+    addMember(workspaceId, owner.id(), "owner");
+
+    transferOwnership(workspaceId, owner.id(), stranger.id())
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.error.code").value("WORKSPACE_MEMBER_NOT_FOUND"));
+
+    assertThat(readRole(workspaceId, owner.id())).isEqualTo("owner");
+  }
+
+  @Test
   @DisplayName("멤버 제거를 저장하고 removed 메시지로 응답한다")
   void removeDeletesMemberAndReturnsRemovedMessage() throws Exception {
     UUID workspaceId = insertWorkspace("web-members-remove");
@@ -355,6 +428,14 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
                     "{\"email\":\"members-invite-conflict-target@momens.works\",\"role\":\"admin\"}"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.error.code").value("WORKSPACE_MEMBER_ROLE_CONFLICT"));
+  }
+
+  private ResultActions transferOwnership(UUID workspaceId, UUID callerId, UUID targetId)
+      throws Exception {
+    return mockMvc.perform(
+        authorized(
+            post("/api/workspaces/{id}/members/{userId}/transfer-ownership", workspaceId, targetId),
+            callerId));
   }
 
   private MockHttpServletRequestBuilder authorized(
