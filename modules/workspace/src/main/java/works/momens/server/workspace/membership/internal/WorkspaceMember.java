@@ -16,7 +16,6 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.domain.Persistable;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-import works.momens.server.workspace.membership.WorkspaceRole;
 
 /** 호출자가 복합 PK를 채우므로 {@link Persistable}로 새 엔티티를 판정해 불필요한 merge 조회를 피합니다. 감사 필드가 비어 있으면 새 엔티티입니다. */
 @Getter
@@ -51,10 +50,6 @@ class WorkspaceMember implements Persistable<WorkspaceMemberId> {
     this.workspaceId = workspaceId;
     this.userId = userId;
     this.role = role;
-  }
-
-  void changeRole(WorkspaceRole role) {
-    this.role = role.value();
   }
 
   @Override
