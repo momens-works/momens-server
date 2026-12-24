@@ -181,7 +181,7 @@ worker-first 활성화 조건은 [운영 준비 대장](../prod-readiness-ledger
   `task.created:{taskId}` 키를 유지한다. 살아 있는 task의 `title`, `description`, `status`,
   `priority`, `role`, `milestone_id`, `assignee_id`, `due_date` 중 실제 값이 바뀌면
   `task.updated`를 빈 payload `{}`와 `task.updated:{taskId}:{changeUUID}` 키로 남긴다.
-  완료 기준만 바뀌거나 비교 대상 값이 같으면 발행하지 않는다. 소프트 삭제 시에는 빈 payload의
+  완료 기준이나 협업자만 바뀌거나 비교 대상 값이 같으면 발행하지 않는다. 소프트 삭제 시에는 빈 payload의
   `task.deleted`를, 복구 시에는 빈 payload의 `task.restored`를 남긴다. 같은 task를 삭제한 뒤
   복구하고 다시 삭제할 수 있으므로, 두 이벤트도 `task.updated`와 동일하게
   `{eventType}:{taskId}:{changeUUID}` 형식의 키를 사용한다. task 변경과 이벤트 저장은 같은
