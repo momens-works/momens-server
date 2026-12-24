@@ -2,6 +2,7 @@ package works.momens.server.web.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -274,7 +275,8 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("다른 워크스페이스 사용자를 협업자로 추가하거나 협업자 목록에 null을 보내면 COMMON_VALIDATION_FAILED로 거부한다")
+  @DisplayName(
+      "다른 워크스페이스 사용자를 협업자로 추가하거나 협업자 목록에 null, null 원소, 중복된 사용자를 보내면 COMMON_VALIDATION_FAILED로 거부한다")
   void rejectsOutsiderAndNullCollaborators() throws Exception {
     UserProfile caller =
         userService.findOrCreate("web-task-collaborator-reject@momens.works", "홍길동", null);
@@ -294,14 +296,17 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error.code").value("COMMON_VALIDATION_FAILED"))
         .andExpect(jsonPath("$.error.details.fields[0].field").value("collaborator_ids"));
-    mockMvc
-        .perform(
-            authorized(patch("/api/tasks/{taskId}", taskId), caller.id())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"collaborator_ids\":null}"))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.error.code").value("COMMON_VALIDATION_FAILED"))
-        .andExpect(jsonPath("$.error.details.fields[0].field").value("collaborator_ids"));
+    for (String collaborators :
+        new String[] {"null", "[null]", "[\"%s\",\"%s\"]".formatted(caller.id(), caller.id())}) {
+      mockMvc
+          .perform(
+              authorized(patch("/api/tasks/{taskId}", taskId), caller.id())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"collaborator_ids\":" + collaborators + "}"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.error.code").value("COMMON_VALIDATION_FAILED"))
+          .andExpect(jsonPath("$.error.details.fields[0].field", startsWith("collaborator_ids")));
+    }
     assertThat(
             jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM task_collaborators WHERE task_id = ?", Long.class, taskId))

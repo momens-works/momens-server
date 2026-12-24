@@ -111,6 +111,24 @@ class TaskWriteControllerTest {
   }
 
   @Test
+  @DisplayName("웹 태스크 수정 요청에 중복된 협업자나 null 원소를 전달하면 요청을 거부한다")
+  void rejectsDuplicateOrNullCollaboratorsOnUpdate() throws Exception {
+    String userId = UUID.randomUUID().toString();
+    for (String collaborators :
+        new String[] {"[\"" + userId + "\",\"" + userId + "\"]", "[null]"}) {
+      mockMvc
+          .perform(
+              patch("/api/tasks/{taskId}", TASK_ID)
+                  .principal(principal)
+                  .header("API-Version", "1")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"collaborator_ids\":" + collaborators + "}"))
+          .andExpect(status().isBadRequest());
+    }
+    verifyNoInteractions(taskWriteService);
+  }
+
+  @Test
   @DisplayName("최대 길이와 같은 제목은 생성과 수정에서 모두 받아들인다")
   void acceptsTitleAtMaxLengthOnCreateAndUpdate() throws Exception {
     String atMaxLength = "가".repeat(TaskPolicy.TITLE_MAX_LENGTH);
