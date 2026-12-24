@@ -394,6 +394,87 @@ class MemoryWriterIntegrationTest extends AbstractPostgresIntegrationTest {
     verifyNoInteractions(outboxAppender);
   }
 
+  @Test
+  @DisplayName("예시 메모리를 삭제하면 deleted_at을 남기고 memory.updated 이벤트를 발행한다")
+  void deleteSeededSoftDeletesAndPublishesEvent() {
+    UUID memory = insertSeededMemory();
+
+    memoryWriter.deleteSeeded(memory, userId);
+
+    assertThat(isDeleted(entityManager, memory)).isTrue();
+    verify(outboxAppender)
+        .append(eq(workspaceId), eq("memory"), eq(memory.toString()), eq("memory.updated"), any());
+  }
+
+  @Test
+  @DisplayName("예시가 아닌 메모리는 삭제할 수 없다")
+  void deleteSeededRejectsOrdinaryMemory() {
+    UUID withoutMetadata = MemorySeedSql.insertMemory(entityManager, workspaceId, "ACTIVE");
+    UUID notSeeded = MemorySeedSql.insertMemory(entityManager, workspaceId, "ACTIVE");
+    setMemoryMetadata(entityManager, notSeeded, "{\"seeded\": false}");
+
+    for (UUID memory : List.of(withoutMetadata, notSeeded)) {
+      assertThatThrownBy(() -> memoryWriter.deleteSeeded(memory, userId))
+          .isInstanceOf(BusinessException.class)
+          .extracting(error -> ((BusinessException) error).getErrorCode())
+          .isEqualTo(MemoryErrorCode.MEMORY_INVALID_STATE);
+      assertThat(isDeleted(entityManager, memory)).isFalse();
+    }
+    verifyNoInteractions(outboxAppender);
+  }
+
+  @Test
+  @DisplayName("워크스페이스 멤버가 아니면 예시 메모리를 삭제할 수 없다")
+  void deleteSeededRejectsNonMember() {
+    UUID memory = insertSeededMemory();
+    UUID outsider = MemorySeedSql.insertUser(entityManager);
+    when(workspaceMembershipReader.roleOf(workspaceId, outsider)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> memoryWriter.deleteSeeded(memory, outsider))
+        .isInstanceOf(BusinessException.class)
+        .extracting(error -> ((BusinessException) error).getErrorCode())
+        .isEqualTo(CommonErrorCode.AUTH_FORBIDDEN);
+    assertThat(isDeleted(entityManager, memory)).isFalse();
+    verifyNoInteractions(outboxAppender);
+  }
+
+  @Test
+  @DisplayName("이미 삭제한 예시 메모리를 다시 삭제하면 찾을 수 없다고 응답한다")
+  void deleteSeededRejectsAlreadyDeletedMemory() {
+    UUID memory = insertSeededMemory();
+    softDeleteMemory(entityManager, memory);
+
+    assertThatThrownBy(() -> memoryWriter.deleteSeeded(memory, userId))
+        .isInstanceOf(BusinessException.class)
+        .extracting(error -> ((BusinessException) error).getErrorCode())
+        .isEqualTo(MemoryErrorCode.MEMORY_NOT_FOUND);
+    verifyNoInteractions(outboxAppender);
+  }
+
+  private UUID insertSeededMemory() {
+    UUID memory = MemorySeedSql.insertMemory(entityManager, workspaceId, "ACTIVE");
+    setMemoryMetadata(entityManager, memory, "{\"seeded\": true}");
+    return memory;
+  }
+
+  private void setMemoryMetadata(TestEntityManager em, UUID memoryId, String metadata) {
+    em.getEntityManager()
+        .createNativeQuery(
+            "UPDATE confirmed_memories SET metadata = CAST(?1 AS jsonb) WHERE id = ?2")
+        .setParameter(1, metadata)
+        .setParameter(2, memoryId)
+        .executeUpdate();
+  }
+
+  private boolean isDeleted(TestEntityManager em, UUID memoryId) {
+    return (Boolean)
+        em.getEntityManager()
+            .createNativeQuery(
+                "SELECT deleted_at IS NOT NULL FROM confirmed_memories WHERE id = ?1")
+            .setParameter(1, memoryId)
+            .getSingleResult();
+  }
+
   private String candidateStatus(TestEntityManager em, UUID candidateId) {
     return (String)
         em.getEntityManager()

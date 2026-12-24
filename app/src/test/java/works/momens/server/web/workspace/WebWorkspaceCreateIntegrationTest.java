@@ -2,9 +2,12 @@ package works.momens.server.web.workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -160,6 +163,37 @@ class WebWorkspaceCreateIntegrationTest extends AbstractPostgresIntegrationTest 
                 "Welcome",
                 caller.id()))
         .isZero();
+  }
+
+  @Test
+  @DisplayName("온보딩이 만든 예시 메모리를 삭제하면 snapshot에서 빠지고 나머지 예시는 남는다")
+  void deletedStarterMemoryDisappearsFromSnapshot() throws Exception {
+    UserProfile caller = userService.findOrCreate("web-it-starter@momens.works", "홍길동", null);
+    mockMvc
+        .perform(
+            authorized(post("/api/workspaces"), caller.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Momens Starter IT\"}"))
+        .andExpect(status().isCreated());
+    UUID workspaceId =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM workspaces WHERE slug = ?", UUID.class, "momens-starter-it");
+    UUID decisionId =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM confirmed_memories WHERE workspace_id = ? AND memory_type = 'DECISION'",
+            UUID.class,
+            workspaceId);
+
+    mockMvc
+        .perform(authorized(delete("/api/memories/{memoryId}", decisionId), caller.id()))
+        .andExpect(status().isOk());
+
+    mockMvc
+        .perform(
+            authorized(get("/api/workspaces/{workspaceId}/snapshot", workspaceId), caller.id()))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.memories[*].memory_type", containsInAnyOrder("OPEN_QUESTION", "INSIGHT")));
   }
 
   private MockHttpServletRequestBuilder authorized(
