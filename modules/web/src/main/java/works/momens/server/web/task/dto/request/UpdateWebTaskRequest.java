@@ -132,7 +132,7 @@ public final class UpdateWebTaskRequest {
       arraySchema =
           @Schema(
               description =
-                  "협업자 사용자 식별자 목록. 보낸 목록으로 교체하며, 빈 배열이면 협업자를 모두 제거합니다. 생략하면 기존 값을 유지하며, null은 허용하지 않습니다. 새로 추가하는 사용자는 작업의 워크스페이스 멤버여야 합니다."),
+                  "협업자 사용자 식별자 목록. 보낸 목록으로 교체하며, 빈 배열이면 협업자를 모두 제거합니다. 생략하면 기존 값을 유지하며, null은 허용하지 않습니다. 새로 추가하는 사용자는 작업의 워크스페이스 멤버여야 하며, 이미 협업자인 사용자는 워크스페이스를 떠났어도 다시 보낼 수 있습니다. 목록 전체를 교체하므로 다른 사람의 변경을 덮어쓰지 않으려면 조회한 version을 함께 보냅니다."),
       schema = @Schema(format = "uuid"),
       uniqueItems = true)
   @JsonSetter("collaborator_ids")
