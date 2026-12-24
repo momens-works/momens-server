@@ -12,6 +12,12 @@ public interface WorkspaceMembershipReader {
   Optional<WorkspaceRole> roleOf(UUID workspaceId, UUID userId);
 
   /**
+   * workspaceId에 속한 userId의 현재 멤버십이 시작된 시각을 조회합니다. 멤버가 아니면 빈 Optional을 반환합니다. 나갔다가 다시 가입하면 다시 가입한
+   * 시각입니다.
+   */
+  Optional<Instant> joinedAt(UUID workspaceId, UUID userId);
+
+  /**
    * 워크스페이스에 속한 멤버의 사용자 식별자 목록을 조회합니다. 역할이나 가입 시각도 필요한 호출자는 {@code listMembershipDetails}를 사용합니다. 두
    * 메서드는 동일한 정렬 기준을 적용합니다.
    */

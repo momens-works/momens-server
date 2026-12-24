@@ -114,9 +114,15 @@ class McpGrantService implements McpGrantWriter, McpGrantReader {
   @Override
   @Transactional(readOnly = true)
   public List<McpGrantConnection> findActiveConnections(UUID workspaceId, UUID userId) {
+    Instant joinedAt = workspaceMembershipReader.joinedAt(workspaceId, userId).orElse(null);
+    if (joinedAt == null) {
+      return List.of();
+    }
+    // 지금 멤버십보다 먼저 만든 연결은 토큰 검증에서 거부되므로 목록에서도 뺍니다.
     return mcpGrantRepository
         .findByWorkspaceIdAndUserIdAndRevokedAtIsNullOrderByCreatedAtDescIdAsc(workspaceId, userId)
         .stream()
+        .filter(grant -> !grant.getCreatedAt().isBefore(joinedAt))
         .map(grant ->
             new McpGrantConnection(
                 grant.getId(),
