@@ -2,6 +2,7 @@ package works.momens.server.web.workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import works.momens.server.common.api.BusinessException;
@@ -22,6 +24,8 @@ import works.momens.server.web.WorkspaceAccessChecker;
 import works.momens.server.workspace.core.WorkspaceDetail;
 import works.momens.server.workspace.core.WorkspaceErrorCode;
 import works.momens.server.workspace.core.WorkspaceReader;
+import works.momens.server.workspace.invitation.RevokeInviteeInvitationsCommand;
+import works.momens.server.workspace.invitation.WorkspaceInvitationWriter;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.ChangeMembershipRoleCommand;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
@@ -42,6 +46,7 @@ class WorkspaceMemberServiceTest {
   @Mock private WorkspaceMembershipReader workspaceMembershipReader;
   @Mock private WorkspaceMemberListService workspaceMemberListService;
   @Mock private WorkspaceMembershipWriter workspaceMembershipWriter;
+  @Mock private WorkspaceInvitationWriter workspaceInvitationWriter;
   private WorkspaceMemberService workspaceMemberService;
 
   @BeforeEach
@@ -50,7 +55,8 @@ class WorkspaceMemberServiceTest {
         new WorkspaceMemberService(
             new WorkspaceAccessChecker(workspaceReader, workspaceMembershipReader),
             workspaceMemberListService,
-            workspaceMembershipWriter);
+            workspaceMembershipWriter,
+            workspaceInvitationWriter);
   }
 
   private static final UUID WORKSPACE_ID = UUID.randomUUID();
@@ -126,6 +132,24 @@ class WorkspaceMemberServiceTest {
     workspaceMemberService.remove(WORKSPACE_ID, CALLER_ID, TARGET_ID);
 
     verify(workspaceMembershipWriter)
+        .remove(new RemoveMembershipCommand(WORKSPACE_ID, CALLER_ID, TARGET_ID));
+  }
+
+  @Test
+  @DisplayName("대상의 대기 중인 초대를 멤버십보다 먼저 폐기한다")
+  void removeRevokesInvitationsBeforeMembership() {
+    workspaceExists();
+    callerHasRole(WorkspaceRole.ADMIN);
+
+    workspaceMemberService.remove(WORKSPACE_ID, CALLER_ID, TARGET_ID);
+
+    InOrder order = inOrder(workspaceInvitationWriter, workspaceMembershipWriter);
+    order
+        .verify(workspaceInvitationWriter)
+        .revokePendingForInvitee(
+            new RevokeInviteeInvitationsCommand(WORKSPACE_ID, TARGET_ID, CALLER_ID));
+    order
+        .verify(workspaceMembershipWriter)
         .remove(new RemoveMembershipCommand(WORKSPACE_ID, CALLER_ID, TARGET_ID));
   }
 

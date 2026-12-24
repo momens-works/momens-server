@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -319,6 +320,54 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
+  @DisplayName("멤버를 제거하면 그 멤버에게 보낸 대기 중인 초대만 제거한 사람의 이름으로 폐기한다")
+  void removeRevokesPendingInvitationsOfRemovedMember() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-remove-invites");
+    UUID otherWorkspaceId = insertWorkspace("web-members-remove-invites-other");
+    UserProfile admin = user("members-remove-invites-admin@momens.works", "관리자");
+    UserProfile target = user("members-remove-invites-target@momens.works", "대상자");
+    addMember(workspaceId, admin.id(), "admin");
+    addMember(workspaceId, target.id(), "member");
+    UUID targetInvitation = insertPendingInvitation(workspaceId, target.email());
+    UUID otherEmailInvitation =
+        insertPendingInvitation(workspaceId, "members-remove-invites-other@momens.works");
+    UUID otherWorkspaceInvitation = insertPendingInvitation(otherWorkspaceId, target.email());
+
+    mockMvc
+        .perform(
+            authorized(
+                delete("/api/workspaces/{id}/members/{userId}", workspaceId, target.id()),
+                admin.id()))
+        .andExpect(status().isOk());
+
+    assertThat(readInvitation(targetInvitation))
+        .containsEntry("status", "revoked")
+        .containsEntry("revoked_by_user_id", admin.id());
+    assertThat(readInvitation(otherEmailInvitation)).containsEntry("status", "pending");
+    assertThat(readInvitation(otherWorkspaceInvitation)).containsEntry("status", "pending");
+  }
+
+  @Test
+  @DisplayName("멤버 제거가 거부되면 대상에게 보낸 대기 중인 초대를 폐기하지 않는다")
+  void rejectedRemovalKeepsPendingInvitations() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-remove-invites-rejected");
+    UserProfile admin = user("members-remove-invites-rejected-admin@momens.works", "관리자");
+    UserProfile owner = user("members-remove-invites-rejected-owner@momens.works", "소유자");
+    addMember(workspaceId, admin.id(), "admin");
+    addMember(workspaceId, owner.id(), "owner");
+    UUID invitation = insertPendingInvitation(workspaceId, owner.email());
+
+    mockMvc
+        .perform(
+            authorized(
+                delete("/api/workspaces/{id}/members/{userId}", workspaceId, owner.id()),
+                admin.id()))
+        .andExpect(status().isConflict());
+
+    assertThat(readInvitation(invitation)).containsEntry("status", "pending");
+  }
+
+  @Test
   @DisplayName("자기 자신을 제거하려는 요청은 409로 응답한다")
   void removeRejectsSelf() throws Exception {
     UUID workspaceId = insertWorkspace("web-members-remove-self");
@@ -473,6 +522,24 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
         role,
         Timestamp.from(joinedAt),
         Timestamp.from(joinedAt));
+  }
+
+  private UUID insertPendingInvitation(UUID workspaceId, String email) {
+    UUID id = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO workspace_invitations (id, workspace_id, email, role, token_hash, expires_at)"
+            + " VALUES (?, ?, ?, 'member', ?, ?)",
+        id,
+        workspaceId,
+        email,
+        id.toString(),
+        Timestamp.from(Instant.now().plusSeconds(3600)));
+    return id;
+  }
+
+  private Map<String, Object> readInvitation(UUID invitationId) {
+    return jdbcTemplate.queryForMap(
+        "SELECT status, revoked_by_user_id FROM workspace_invitations WHERE id = ?", invitationId);
   }
 
   private String readRole(UUID workspaceId, UUID userId) {

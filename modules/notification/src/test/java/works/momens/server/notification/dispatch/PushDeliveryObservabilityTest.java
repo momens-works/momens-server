@@ -24,7 +24,8 @@ class PushDeliveryObservabilityTest {
             "failed/invalid_token",
             "failed/retry_exhausted",
             "cancelled/installation_mismatch",
-            "cancelled/event_unavailable");
+            "cancelled/event_unavailable",
+            "cancelled/recipient_not_member");
     assertThat(meterRegistry.get("momens.notification.push.delivery.reclaims").counter().count())
         .isZero();
     assertThat(

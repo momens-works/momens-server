@@ -14,6 +14,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -112,6 +113,7 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
         workspaceId,
         workspaceId.toString());
     when(memberships.roleOf(workspaceId, userId)).thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(memberships.joinedAt(workspaceId, userId)).thenReturn(Optional.of(Instant.EPOCH));
     when(workspaces.listByMemberUserId(userId)).thenReturn(List.of());
     String body =
         mvc.perform(
@@ -402,9 +404,9 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
   void transportRejectsExpiredTokensAndRemovedMembershipWithoutCaching() throws Exception {
     String access = exchange(approve(begin())).get("access_token").stringValue();
     mvc.perform(mcpRequest(access, "tools/list")).andExpect(status().isOk());
-    when(memberships.roleOf(workspaceId, userId)).thenReturn(Optional.empty());
+    when(memberships.joinedAt(workspaceId, userId)).thenReturn(Optional.empty());
     mvc.perform(mcpRequest(access, "tools/list")).andExpect(status().isUnauthorized());
-    when(memberships.roleOf(workspaceId, userId)).thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(memberships.joinedAt(workspaceId, userId)).thenReturn(Optional.of(Instant.EPOCH));
     jdbc.update(
         "UPDATE oauth2_authorization SET access_token_issued_at = now() - interval '1 hour', access_token_expires_at = now() - interval '1 second' WHERE principal_name = ?",
         userId.toString());
@@ -466,6 +468,16 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
     mvc.perform(approveRequest(UUID.randomUUID().toString()))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error").value("invalid_interaction"));
+  }
+
+  @Test
+  @DisplayName("나갔다가 다시 가입하면 이전 멤버십에서 받은 토큰을 거부한다")
+  void transportRejectsTokensFromEndedMembershipAfterRejoin() throws Exception {
+    String access = exchange(approve(begin())).get("access_token").stringValue();
+    mvc.perform(mcpRequest(access, "tools/list")).andExpect(status().isOk());
+    when(memberships.joinedAt(workspaceId, userId))
+        .thenReturn(Optional.of(Instant.now().plusSeconds(1)));
+    mvc.perform(mcpRequest(access, "tools/list")).andExpect(status().isUnauthorized());
   }
 
   @Test

@@ -42,6 +42,7 @@ class SourceInstallerImplTest {
         null,
         null,
         properties,
+        null,
         null);
   }
 
