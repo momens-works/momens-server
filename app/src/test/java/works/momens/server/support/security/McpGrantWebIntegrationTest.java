@@ -109,6 +109,32 @@ class McpGrantWebIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("제거된 뒤 다시 가입하면 이전 멤버십의 연결은 호출과 갱신이 거부되고 목록에서 빠진다")
+  void rejoinedMemberCannotUseConnectionFromEndedMembership() throws Exception {
+    UUID user = user();
+    UUID workspace = workspace(user);
+    Session session = authorize(user, workspace);
+    mvc.perform(mcp(session.access())).andExpect(status().isOk());
+    jdbc.update(
+        "DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?", workspace, user);
+    jdbc.update(
+        "INSERT INTO workspace_members (workspace_id, user_id, role, created_at, updated_at)"
+            + " VALUES (?, ?, 'member', ?, ?)",
+        workspace,
+        user,
+        Timestamp.from(Instant.now().plusSeconds(1)),
+        Timestamp.from(Instant.now().plusSeconds(1)));
+
+    mvc.perform(mcp(session.access())).andExpect(status().isUnauthorized());
+    mvc.perform(get(path(workspace)).cookie(cookie(user)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.grants").isEmpty());
+    mvc.perform(refresh(session))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error").value("invalid_grant"));
+  }
+
+  @Test
   @DisplayName("비멤버·다른 사용자·다른 워크스페이스는 연결을 조회하거나 폐기할 수 없다")
   void rejectsCrossWorkspaceAndCrossUserAccess() throws Exception {
     UUID owner = user();
