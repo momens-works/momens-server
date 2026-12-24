@@ -44,8 +44,8 @@ interface WorkspaceInvitationRepository extends JpaRepository<WorkspaceInvitatio
   /**
    * 수락되지 않은 초대를 폐기합니다. 이미 폐기된 초대는 처음 폐기한 사용자와 시각을 유지합니다.
    *
-   * <p>이미 폐기된 행도 갱신 대상에 포함하므로, 0행은 수락된 초대라는 뜻입니다. 또한 갱신한 행의 lock이 트랜잭션이 끝날 때까지 유지되어, 폐기 결과를 다시 읽기
-   * 전에 재발송이 초대를 대기 상태로 되돌리지 못합니다.
+   * <p>이미 폐기된 행도 갱신 대상에 포함하므로, 존재하는 초대에서 0행은 수락된 초대라는 뜻입니다. 또한 갱신한 행의 lock이 트랜잭션이 끝날 때까지 유지되어, 폐기
+   * 결과를 다시 읽기 전에 재발송이 초대를 대기 상태로 되돌리지 못합니다.
    */
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(
