@@ -137,6 +137,8 @@ capability의 물리 경계로 유지하고, 배포 단위도 나누지 않는�
   outbox 발행은 같은 트랜잭션에서 처리한다.
 - blocker는 `BlockerReader`와 `BlockerWriter`로 조회·생성·해결·삭제를 제공한다. `:web`이 작업·프로젝트와
   권한을 확인한 뒤 workspace를 전달하며, blocker는 다른 project 하위 경계에 의존하지 않는다.
+  작업을 완료하거나 취소하면 task가 `BlockerWriter`로 그 작업의 active blocker를 해결한다. 웹·모바일·MCP가 모두
+  `TaskWriter`로 상태를 바꾸므로 호출자가 아닌 task가 처리하며, 허용하는 의존 방향은 `task → blocker`다.
   도메인 변경과 outbox 발행 계약은 [Blocker 쓰기 명세](../spec/blocker-write.md)에 있다.
 - `ProjectHealthStatus`, `MilestoneHealthStatus`와 소유자 멤버십 검증은 project와 milestone의 구현 계약이다. 현재 저장값과 검증 동작은
   같아도 변경 이유가 다르므로 각 하위 경계가 독립적으로 소유한다.
