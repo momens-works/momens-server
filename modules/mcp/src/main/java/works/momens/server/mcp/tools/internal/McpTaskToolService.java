@@ -91,6 +91,8 @@ class McpTaskToolService {
                 !milestone.isEmpty(),
                 resolveAssignee(context, assignee),
                 !assignee.isEmpty(),
+                null,
+                false,
                 date(argument(args, "due_date"), "due_date"),
                 args.has("due_date"),
                 McpToolInputs.version(args)));

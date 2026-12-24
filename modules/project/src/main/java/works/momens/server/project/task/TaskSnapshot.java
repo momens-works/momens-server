@@ -22,6 +22,7 @@ public record TaskSnapshot(
     String priority,
     List<String> roles,
     UUID assigneeId,
+    List<UUID> collaboratorIds,
     UUID creatorId,
     LocalDate dueDate,
     Instant createdAt,

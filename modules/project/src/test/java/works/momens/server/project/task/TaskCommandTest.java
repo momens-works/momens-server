@@ -138,6 +138,8 @@ class TaskCommandTest {
         false,
         null,
         false,
+        null,
+        false,
         null);
   }
 }

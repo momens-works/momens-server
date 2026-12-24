@@ -68,6 +68,7 @@ class TaskReadControllerTest {
             "medium",
             List.of(),
             null,
+            List.of(),
             null,
             LocalDate.parse("2026-08-31"),
             Instant.parse("2026-08-20T00:00:00Z"),

@@ -116,7 +116,7 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
     taskWriter.patch(
         new PatchTaskCommand(
             taskId, "제목만 수정", true, null, false, null, false, null, false, null, false, null, false,
-            null, false, null, false, null));
+            null, false, null, false, null, false, null));
     entityManager.flush();
 
     assertThat(mentionedUsers(taskId)).containsOnlyKeys(alice);
@@ -304,6 +304,8 @@ class TaskMentionIntegrationTest extends AbstractPostgresIntegrationTest {
         false,
         description,
         true,
+        null,
+        false,
         null,
         false,
         null,
