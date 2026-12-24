@@ -169,20 +169,8 @@ class WebWorkspaceCreateIntegrationTest extends AbstractPostgresIntegrationTest 
   @DisplayName("온보딩이 만든 예시 메모리를 삭제하면 snapshot에서 빠지고 나머지 예시는 남는다")
   void deletedStarterMemoryDisappearsFromSnapshot() throws Exception {
     UserProfile caller = userService.findOrCreate("web-it-starter@momens.works", "홍길동", null);
-    mockMvc
-        .perform(
-            authorized(post("/api/workspaces"), caller.id())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Momens Starter IT\"}"))
-        .andExpect(status().isCreated());
-    UUID workspaceId =
-        jdbcTemplate.queryForObject(
-            "SELECT id FROM workspaces WHERE slug = ?", UUID.class, "momens-starter-it");
-    UUID decisionId =
-        jdbcTemplate.queryForObject(
-            "SELECT id FROM confirmed_memories WHERE workspace_id = ? AND memory_type = 'DECISION'",
-            UUID.class,
-            workspaceId);
+    UUID workspaceId = createWorkspace(caller.id(), "Momens Starter IT", "momens-starter-it");
+    UUID decisionId = starterMemoryId(workspaceId, "DECISION");
 
     mockMvc
         .perform(authorized(delete("/api/memories/{memoryId}", decisionId), caller.id()))
@@ -194,6 +182,55 @@ class WebWorkspaceCreateIntegrationTest extends AbstractPostgresIntegrationTest 
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.memories[*].memory_type", containsInAnyOrder("OPEN_QUESTION", "INSIGHT")));
+  }
+
+  @Test
+  @DisplayName("이미 해결한 예시 메모리를 삭제해도 memory.updated 이벤트를 새로 발행한다")
+  void deletingResolvedStarterMemoryPublishesAnotherEvent() throws Exception {
+    UserProfile caller = userService.findOrCreate("web-it-resolved@momens.works", "홍길동", null);
+    UUID workspaceId = createWorkspace(caller.id(), "Momens Resolved IT", "momens-resolved-it");
+    UUID decisionId = starterMemoryId(workspaceId, "DECISION");
+    UUID insightId = starterMemoryId(workspaceId, "INSIGHT");
+    mockMvc
+        .perform(
+            authorized(post("/api/memories/{memoryId}/resolve", decisionId), caller.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"resolving_memory_id\":\"" + insightId + "\"}"))
+        .andExpect(status().isOk());
+    assertThat(memoryUpdatedEventCount(decisionId)).isEqualTo(1);
+
+    mockMvc
+        .perform(authorized(delete("/api/memories/{memoryId}", decisionId), caller.id()))
+        .andExpect(status().isOk());
+
+    assertThat(memoryUpdatedEventCount(decisionId)).isEqualTo(2);
+  }
+
+  private UUID createWorkspace(UUID userId, String name, String slug) throws Exception {
+    mockMvc
+        .perform(
+            authorized(post("/api/workspaces"), userId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"" + name + "\"}"))
+        .andExpect(status().isCreated());
+    return jdbcTemplate.queryForObject(
+        "SELECT id FROM workspaces WHERE slug = ?", UUID.class, slug);
+  }
+
+  private UUID starterMemoryId(UUID workspaceId, String memoryType) {
+    return jdbcTemplate.queryForObject(
+        "SELECT id FROM confirmed_memories WHERE workspace_id = ? AND memory_type = ?",
+        UUID.class,
+        workspaceId,
+        memoryType);
+  }
+
+  private Integer memoryUpdatedEventCount(UUID memoryId) {
+    return jdbcTemplate.queryForObject(
+        "SELECT count(*) FROM outbox_events WHERE event_type = 'memory.updated' AND aggregate_id ="
+            + " ?",
+        Integer.class,
+        memoryId.toString());
   }
 
   private MockHttpServletRequestBuilder authorized(
