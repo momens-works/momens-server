@@ -53,7 +53,7 @@ public class WebAuthService {
     GoogleUserInfo user = googleOAuthClient.fetchUserInfo(googleAccessToken);
     UserProfile profile =
         userService.findOrCreateByIdentity(
-            IdentityProvider.GOOGLE, user.sub(), user.email(), displayName(user), user.picture());
+            IdentityProvider.GOOGLE, user.sub(), user.email(), user.name(), user.picture());
     return jwtTokenService.issueTokenPair(profile.id(), ClientType.WEB, null);
   }
 
@@ -96,13 +96,6 @@ public class WebAuthService {
     } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException("SHA-256 algorithm is not available", e);
     }
-  }
-
-  private static String displayName(GoogleUserInfo user) {
-    if (user.name() == null || user.name().isBlank()) {
-      return user.email();
-    }
-    return user.name();
   }
 
   /** {@link #startLogin(boolean)} 결과: consent URL과 콜백 검증에 필요한 state·PKCE verifier. */

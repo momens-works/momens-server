@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class UserTest {
 
@@ -19,5 +22,15 @@ class UserTest {
 
     assertThat(firstCompletedAt).isNotNull();
     assertThat(user.getMobileOnboardingCompletedAt()).isSameAs(firstCompletedAt);
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = " ")
+  @DisplayName("사용자 생성 시 이름이 없거나 공백이면 이메일을 이름으로 저장한다")
+  void usesEmailAsNameWhenNameIsBlank(String name) {
+    User user = User.builder().email("blank-name@momens.works").name(name).build();
+
+    assertThat(user.getName()).isEqualTo("blank-name@momens.works");
   }
 }
