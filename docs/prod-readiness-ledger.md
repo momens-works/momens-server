@@ -123,7 +123,8 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
   남기고 별도 DLQ는 없습니다. FCM multicast는 최대 500 token 단위입니다.
 - 무효·만료 token은 재시도하지 않습니다. 실패한 token이 현재 token과 같을 때만 설치를 비활성화해
   갱신된 token을 닫지 않습니다. delivery는 token 복제 대신 설치를 참조하며 매 시도 현재 사용자와
-  활성 상태를 확인합니다. FCM 성공 후 상태 기록 전 장애는 중복 전달 가능성이 남습니다.
+  활성 상태를 확인합니다. 발송 직전 수신자가 Signal의 workspace 구성원이 아니면 재시도 없이
+  cancelled(`recipient_not_member`)로 종결합니다. FCM 성공 후 상태 기록 전 장애는 중복 전달 가능성이 남습니다.
 - FID/token 등록·해제는 없는 행의 경합도 advisory lock으로 직렬화합니다. 제약 위반의 DB 원인 예외에
   token이 포함될 수 있으므로 그대로 로그에 넘기지 않습니다. token·credential·notification 원문을
   로그에 남기지 않습니다.
