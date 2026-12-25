@@ -33,7 +33,7 @@ class MobileAuthServiceImpl implements MobileAuthService {
             IdentityProvider.GOOGLE,
             googleUser.sub(),
             googleUser.email(),
-            displayName(googleUser),
+            googleUser.name(),
             googleUser.picture());
     return toTokens(jwtTokenService.issueTokenPair(user.id(), ClientType.MOBILE, device));
   }
@@ -51,12 +51,5 @@ class MobileAuthServiceImpl implements MobileAuthService {
   private static AuthTokens toTokens(TokenPair tokenPair) {
     return new AuthTokens(
         tokenPair.accessToken(), tokenPair.refreshToken(), tokenPair.expiresInSeconds());
-  }
-
-  private static String displayName(GoogleUserInfo googleUser) {
-    if (googleUser.name() == null || googleUser.name().isBlank()) {
-      return googleUser.email();
-    }
-    return googleUser.name();
   }
 }

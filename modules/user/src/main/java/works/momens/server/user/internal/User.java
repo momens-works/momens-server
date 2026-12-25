@@ -40,7 +40,7 @@ class User extends BaseEntity {
   @Builder
   private User(String email, String name, String avatarUrl, String jobRole) {
     this.email = email;
-    this.name = name;
+    this.name = name == null || name.isBlank() ? email : name;
     this.avatarUrl = avatarUrl;
     this.jobRole = jobRole;
   }
