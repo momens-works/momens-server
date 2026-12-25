@@ -438,11 +438,45 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
-  @DisplayName("owner가 나가려 하면 409로 거부하고 owner를 유지한다")
+  @DisplayName("멤버가 나가면 그 멤버에게 보낸 대기 중인 초대를 폐기해 그 초대로 다시 들어올 수 없다")
+  void leaveRevokesPendingInvitationSoItCannotBeAccepted() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-leave-invites");
+    UserProfile owner = user("members-leave-invites-owner@momens.works", "소유자");
+    UserProfile member = user("members-leave-invites-member@momens.works", "나가는 사람");
+    addMember(workspaceId, owner.id(), "owner");
+    addMember(workspaceId, member.id(), "member");
+    UUID invitation = insertPendingInvitation(workspaceId, member.email());
+    String rawToken = "leave-invites-" + invitation;
+    jdbcTemplate.update(
+        "UPDATE workspace_invitations SET token_hash = encode(sha256(convert_to(?, 'UTF8')), 'hex')"
+            + " WHERE id = ?",
+        rawToken,
+        invitation);
+
+    mockMvc
+        .perform(authorized(delete("/api/workspaces/{id}/members/me", workspaceId), member.id()))
+        .andExpect(status().isOk());
+
+    assertThat(readInvitation(invitation))
+        .containsEntry("status", "revoked")
+        .containsEntry("revoked_by_user_id", member.id());
+    mockMvc
+        .perform(
+            authorized(post("/api/invitations/accept"), member.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + rawToken + "\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("INVITATION_REVOKED"));
+    assertThat(readRoles(workspaceId)).containsExactly("owner");
+  }
+
+  @Test
+  @DisplayName("owner가 나가려 하면 409로 거부하고 owner와 대기 중인 초대를 유지한다")
   void leaveRejectsOwner() throws Exception {
     UUID workspaceId = insertWorkspace("web-members-leave-owner");
     UserProfile owner = user("members-leave-stay@momens.works", "소유자");
     addMember(workspaceId, owner.id(), "owner");
+    UUID invitation = insertPendingInvitation(workspaceId, owner.email());
 
     mockMvc
         .perform(authorized(delete("/api/workspaces/{id}/members/me", workspaceId), owner.id()))
@@ -450,6 +484,7 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
         .andExpect(jsonPath("$.error.code").value("WORKSPACE_OWNER_CANNOT_LEAVE"));
 
     assertThat(readRole(workspaceId, owner.id())).isEqualTo("owner");
+    assertThat(readInvitation(invitation)).containsEntry("status", "pending");
   }
 
   @Test
