@@ -20,7 +20,8 @@ interface McpGrantControllerDocs {
   @Operation(
       operationId = "listWorkspaceMcpGrants",
       summary = "내 MCP 연결 목록 조회",
-      description = "워크스페이스 멤버가 자신이 승인한 활성 연결만 생성 시각 내림차순으로 조회합니다. 빈 목록은 grants: []입니다.")
+      description =
+          "워크스페이스 멤버가 현재 멤버십이 시작된 이후에 자신이 승인한 활성 연결만 생성 시각 내림차순으로 조회합니다. 빈 목록은 grants: []입니다.")
   @ApiResponse(
       responseCode = "200",
       description = "조회 성공",
