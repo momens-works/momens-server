@@ -31,6 +31,7 @@ class SecurityConfig {
     "/actuator/health/**",
     "/api/health",
     "/api/auth/google/token",
+    "/api/auth/apple/token",
     "/api/auth/google/login",
     "/api/auth/google/callback",
     "/api/auth/refresh",

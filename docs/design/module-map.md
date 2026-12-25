@@ -12,7 +12,7 @@
 | `app` | 실행·조립, 스케줄링 인프라 활성화, 전체 컨텍스트·Modulith 검증 |
 | `common` | 영속성 베이스·공유 확장·테스트 fixture·dev 도구 게이트. 도메인 helper는 두지 않음 |
 | `user` | 사용자·로그인 수단·프로필. 사용자와 로그인 수단을 함께 생성. 사용자별 모바일 앱 온보딩 완료 시각을 기록합니다. |
-| `auth` | 로그인·세션·JWT·보안 체인과 쿠키·리다이렉트 정책 |
+| `auth` | 로그인·세션·JWT·보안 체인과 쿠키·리다이렉트 정책. 회원 탈퇴 시 Apple 토큰을 폐기할 수 있도록 사용자별 Apple refresh token을 안전하게 관리합니다. |
 | `mcp` | MCP OAuth protocol·grant·token·transport·도구 |
 | `workspace` | 워크스페이스·멤버십·초대·RBAC·라벨 발급 |
 | `project` | 프로젝트·마일스톤·작업·작업 업데이트·decision·blocker |
