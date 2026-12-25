@@ -1,0 +1,162 @@
+package works.momens.server.auth.internal.apple;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import works.momens.server.auth.AuthErrorCode;
+import works.momens.server.auth.internal.config.AppleProperties;
+import works.momens.server.common.api.BusinessException;
+
+class AppleIdentityTokenVerifierTest {
+
+  private static final String CLIENT_ID = "works.momens.test";
+  private static final String NONCE = "raw-nonce";
+  private static final String NONCE_SHA256 =
+      "2c5d107938053a2275f022c153c9a71f65ee07754b8bca543ee97a0c3cc66990";
+
+  private RSAKey key;
+  private HttpServer appleServer;
+  private AppleIdentityTokenVerifier verifier;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    key = new RSAKeyGenerator(2048).keyID("test-key").generate();
+    byte[] jwks = new JWKSet(key.toPublicJWK()).toString().getBytes(StandardCharsets.UTF_8);
+    appleServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    appleServer.createContext(
+        "/auth/keys",
+        exchange -> {
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, jwks.length);
+          exchange.getResponseBody().write(jwks);
+          exchange.close();
+        });
+    appleServer.start();
+    verifier =
+        new AppleIdentityTokenVerifier(
+            new AppleProperties(
+                CLIENT_ID,
+                "team-id",
+                "key-id",
+                "private-key",
+                "token-key",
+                "http://127.0.0.1:" + appleServer.getAddress().getPort() + "/auth/keys",
+                null));
+  }
+
+  @AfterEach
+  void tearDown() {
+    appleServer.stop(0);
+  }
+
+  @ParameterizedTest
+  @DisplayName("유효한 Apple identity token에서 사용자 식별자와 이메일을 확인할 수 있다")
+  @MethodSource("verifiedEmailClaims")
+  void extractsSubAndEmailFromValidToken(Object emailVerified) throws Exception {
+    String token = identityToken(claims -> claims.claim("email_verified", emailVerified));
+
+    AppleUserInfo user = verifier.verify(token, NONCE);
+
+    assertThat(user).isEqualTo(new AppleUserInfo("apple-sub", "user@example.com"));
+  }
+
+  static Stream<Object> verifiedEmailClaims() {
+    return Stream.of(true, "true");
+  }
+
+  @ParameterizedTest
+  @DisplayName("issuer, audience, 만료 시각, nonce 중 하나라도 유효하지 않으면 AUTH_APPLE_TOKEN_INVALID로 거부한다")
+  @MethodSource("invalidClaims")
+  void rejectsInvalidToken(UnaryOperator<JWTClaimsSet.Builder> invalidClaim) throws Exception {
+    String token = identityToken(invalidClaim);
+
+    assertThatThrownBy(() -> verifier.verify(token, NONCE))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID));
+  }
+
+  static Stream<Arguments> invalidClaims() {
+    return Stream.of(
+        invalidClaim("iss", claims -> claims.issuer("https://accounts.google.com")),
+        invalidClaim("aud", claims -> claims.audience("works.momens.other")),
+        invalidClaim(
+            "exp",
+            claims ->
+                claims
+                    .issueTime(Date.from(Instant.now().minusSeconds(600)))
+                    .expirationTime(Date.from(Instant.now().minusSeconds(300)))),
+        invalidClaim("nonce", claims -> claims.claim("nonce", NONCE)),
+        invalidClaim("nonce missing", claims -> claims.claim("nonce", null)));
+  }
+
+  @ParameterizedTest
+  @DisplayName("이메일이 없거나 이메일 인증이 완료되지 않았으면 AUTH_APPLE_EMAIL_NOT_VERIFIED로 거부한다")
+  @MethodSource("unverifiedEmailClaims")
+  void rejectsMissingOrUnverifiedEmail(UnaryOperator<JWTClaimsSet.Builder> invalidClaim)
+      throws Exception {
+    String token = identityToken(invalidClaim);
+
+    assertThatThrownBy(() -> verifier.verify(token, NONCE))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e ->
+                assertThat(e.getErrorCode())
+                    .isEqualTo(AuthErrorCode.AUTH_APPLE_EMAIL_NOT_VERIFIED));
+  }
+
+  static Stream<Arguments> unverifiedEmailClaims() {
+    return Stream.of(
+        invalidClaim("email missing", claims -> claims.claim("email", null)),
+        invalidClaim("email_verified false", claims -> claims.claim("email_verified", false)),
+        invalidClaim("email_verified \"false\"", claims -> claims.claim("email_verified", "false")),
+        invalidClaim("email_verified missing", claims -> claims.claim("email_verified", null)));
+  }
+
+  private static Arguments invalidClaim(
+      String name, UnaryOperator<JWTClaimsSet.Builder> invalidClaim) {
+    return argumentSet(name, invalidClaim);
+  }
+
+  private String identityToken(UnaryOperator<JWTClaimsSet.Builder> customizer) throws Exception {
+    Instant now = Instant.now();
+    JWTClaimsSet.Builder claims =
+        new JWTClaimsSet.Builder()
+            .issuer("https://appleid.apple.com")
+            .audience(CLIENT_ID)
+            .subject("apple-sub")
+            .issueTime(Date.from(now))
+            .expirationTime(Date.from(now.plusSeconds(300)))
+            .claim("nonce", NONCE_SHA256)
+            .claim("email", "user@example.com")
+            .claim("email_verified", true);
+    SignedJWT jwt =
+        new SignedJWT(
+            new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(),
+            customizer.apply(claims).build());
+    jwt.sign(new RSASSASigner(key));
+    return jwt.serialize();
+  }
+}

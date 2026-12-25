@@ -1,0 +1,83 @@
+package works.momens.server.auth.internal.apple;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import works.momens.server.auth.AuthErrorCode;
+import works.momens.server.auth.internal.config.AppleProperties;
+import works.momens.server.common.api.BusinessException;
+
+@Service
+public class AppleIdentityTokenVerifier {
+
+  private static final String ISSUER = "https://appleid.apple.com";
+
+  private final JwtDecoder decoder;
+
+  AppleIdentityTokenVerifier(AppleProperties properties) {
+    this.decoder = properties.isConfigured() ? appleJwtDecoder(properties) : null;
+  }
+
+  public AppleUserInfo verify(String identityToken, String nonce) {
+    Jwt jwt = verifyToken(identityToken, nonce);
+    String email = jwt.getClaimAsString("email");
+    if (!StringUtils.hasText(email)
+        || !Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"))) {
+      throw new BusinessException(AuthErrorCode.AUTH_APPLE_EMAIL_NOT_VERIFIED);
+    }
+    return new AppleUserInfo(jwt.getSubject(), email);
+  }
+
+  private Jwt verifyToken(String token, String nonce) {
+    if (decoder == null) {
+      throw new BusinessException(AuthErrorCode.AUTH_APPLE_UNCONFIGURED);
+    }
+    Jwt jwt = decode(token);
+    if (!sha256Hex(nonce).equals(jwt.getClaimAsString("nonce"))) {
+      throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
+    }
+    return jwt;
+  }
+
+  private Jwt decode(String token) {
+    try {
+      return decoder.decode(token);
+    } catch (BadJwtException e) {
+      throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
+    } catch (JwtException e) {
+      throw new BusinessException(AuthErrorCode.AUTH_APPLE_EXCHANGE_FAILED);
+    }
+  }
+
+  private static JwtDecoder appleJwtDecoder(AppleProperties properties) {
+    NimbusJwtDecoder jwtDecoder = NimbusJwtDecoder.withJwkSetUri(properties.jwkSetUri()).build();
+    jwtDecoder.setJwtValidator(
+        new DelegatingOAuth2TokenValidator<>(
+            new JwtTimestampValidator(),
+            new JwtIssuerValidator(ISSUER),
+            new JwtAudienceValidator(properties.clientId())));
+    return jwtDecoder;
+  }
+
+  private static String sha256Hex(String value) {
+    try {
+      byte[] digest =
+          MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+      return HexFormat.of().formatHex(digest);
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 algorithm is not available", e);
+    }
+  }
+}
