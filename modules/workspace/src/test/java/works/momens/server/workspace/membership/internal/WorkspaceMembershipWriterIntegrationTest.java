@@ -2,9 +2,11 @@ package works.momens.server.workspace.membership.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doAnswer;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +14,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
@@ -21,6 +24,7 @@ import works.momens.server.workspace.membership.AddMembershipCommand;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.ChangeMembershipRoleCommand;
 import works.momens.server.workspace.membership.MembershipErrorCode;
+import works.momens.server.workspace.membership.PendingInvitationRevoker;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
 import works.momens.server.workspace.membership.TransferOwnershipCommand;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
@@ -41,6 +45,8 @@ class WorkspaceMembershipWriterIntegrationTest extends AbstractPostgresIntegrati
   @Autowired private WorkspaceMembershipWriter workspaceMembershipWriter;
   @Autowired private WorkspaceMemberRepository workspaceMemberRepository;
   @Autowired private TestEntityManager entityManager;
+
+  @MockitoBean private PendingInvitationRevoker pendingInvitationRevoker;
 
   @Test
   @DisplayName("변경한 역할이 저장된다")
@@ -155,6 +161,31 @@ class WorkspaceMembershipWriterIntegrationTest extends AbstractPostgresIntegrati
     assertThat(workspaceMemberRepository.findByWorkspaceIdAndUserId(workspaceId, member)).isEmpty();
     assertThat(workspaceMemberRepository.findByWorkspaceIdAndUserId(workspaceId, admin))
         .isPresent();
+  }
+
+  @Test
+  @DisplayName("멤버를 제거할 때 멤버십을 삭제하기 전에 대기 중인 초대를 요청자 이름으로 폐기한다")
+  void removeRevokesPendingInvitationsBeforeDeletingMembership() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "momens-remove-invites");
+    UUID admin = WorkspaceSeedSql.insertUser(entityManager, "remove-invites-admin@momens.works");
+    UUID member = WorkspaceSeedSql.insertUser(entityManager, "remove-invites-member@momens.works");
+    addMember(workspaceId, member, "member");
+    AtomicBoolean memberWhenRevoked = new AtomicBoolean();
+    doAnswer(
+            invocation -> {
+              memberWhenRevoked.set(
+                  workspaceMemberRepository
+                      .findByWorkspaceIdAndUserId(workspaceId, member)
+                      .isPresent());
+              return null;
+            })
+        .when(pendingInvitationRevoker)
+        .revokePending(workspaceId, member, admin);
+
+    workspaceMembershipWriter.remove(new RemoveMembershipCommand(workspaceId, admin, member));
+
+    assertThat(memberWhenRevoked).isTrue();
+    assertThat(workspaceMemberRepository.findByWorkspaceIdAndUserId(workspaceId, member)).isEmpty();
   }
 
   @Test

@@ -51,8 +51,7 @@ public interface WorkspaceMembershipWriter {
    * <p>요청자와 대상이 같으면 {@code WORKSPACE_SELF_REMOVAL_NOT_ALLOWED}를 던집니다. 대상이 멤버인지 확인하기 전에 판정하므로, 존재하지
    * 않는 사용자 ID에 요청자 자신의 ID를 전달해도 자기 제거 요청으로 판정합니다.
    *
-   * <p>대상에게 보낸 대기 중인 초대는 폐기하지 않습니다. 호출자는 같은 트랜잭션에서 이 메서드보다 먼저 {@code
-   * WorkspaceInvitationWriter.revokePendingForInvitee}를 호출합니다. 초대 수락과 같은 순서로 잠가야 서로를 기다리지 않습니다.
+   * <p>대상의 이메일로 보낸 대기 중인 초대도 같은 트랜잭션에서 폐기합니다.
    */
   void remove(RemoveMembershipCommand command);
 }
