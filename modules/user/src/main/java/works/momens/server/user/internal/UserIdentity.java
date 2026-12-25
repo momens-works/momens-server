@@ -1,6 +1,7 @@
 package works.momens.server.user.internal;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.util.UUID;
@@ -9,6 +10,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import works.momens.server.common.persistence.BaseEntity;
+import works.momens.server.user.IdentityProvider;
 
 /**
  * 한 사용자가 여러 로그인 수단을 가질 수 있어 별도 테이블로 관리합니다.
@@ -25,14 +27,15 @@ class UserIdentity extends BaseEntity {
   @Column(name = "user_id", nullable = false, columnDefinition = "uuid")
   private UUID userId;
 
+  @Convert(converter = IdentityProviderAttributeConverter.class)
   @Column(nullable = false)
-  private String provider;
+  private IdentityProvider provider;
 
   @Column(name = "provider_user_id", nullable = false)
   private String providerUserId;
 
   @Builder
-  private UserIdentity(UUID userId, String provider, String providerUserId) {
+  private UserIdentity(UUID userId, IdentityProvider provider, String providerUserId) {
     this.userId = userId;
     this.provider = provider;
     this.providerUserId = providerUserId;

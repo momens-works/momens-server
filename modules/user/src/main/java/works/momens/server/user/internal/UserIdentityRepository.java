@@ -6,10 +6,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import works.momens.server.user.IdentityProvider;
 
 interface UserIdentityRepository extends JpaRepository<UserIdentity, UUID> {
 
-  Optional<UserIdentity> findByProviderAndProviderUserId(String provider, String providerUserId);
+  Optional<UserIdentity> findByProviderAndProviderUserId(
+      IdentityProvider provider, String providerUserId);
 
   /**
    * 로그인 수단을 추가합니다. 이미 존재하는 경우에는 아무 작업도 수행하지 않습니다.

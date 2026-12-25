@@ -7,8 +7,6 @@ import java.util.UUID;
 
 public interface UserService {
 
-  String PROVIDER_GOOGLE = "google";
-
   /**
    * 검증된 외부 신원 정보를 기준으로 사용자를 조회하거나 생성합니다.
    *
@@ -18,7 +16,11 @@ public interface UserService {
    * <p>기존 사용자의 이름은 유지하고 이메일과 프로필 이미지는 전달된 값으로 갱신합니다.
    */
   UserProfile findOrCreateByIdentity(
-      String provider, String providerUserId, String email, String name, String avatarUrl);
+      IdentityProvider provider,
+      String providerUserId,
+      String email,
+      String name,
+      String avatarUrl);
 
   /**
    * 로그인 수단 없이 이메일을 기준으로 사용자를 조회하거나 생성합니다.

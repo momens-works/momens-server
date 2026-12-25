@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import works.momens.server.auth.AccessTokenTestFactory;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.user.IdentityProvider;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 
@@ -526,9 +527,9 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
     addMember(workspaceId, admin.id(), "admin");
     String email = "members-invite-ambiguous-target@momens.works";
     userService.findOrCreateByIdentity(
-        UserService.PROVIDER_GOOGLE, "sub-ambiguous-first", email, "홍길동", null);
+        IdentityProvider.GOOGLE, "sub-ambiguous-first", email, "홍길동", null);
     userService.findOrCreateByIdentity(
-        UserService.PROVIDER_GOOGLE, "sub-ambiguous-second", email, "김철수", null);
+        IdentityProvider.GOOGLE, "sub-ambiguous-second", email, "김철수", null);
 
     mockMvc
         .perform(

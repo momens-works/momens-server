@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.user.AvatarPreference;
+import works.momens.server.user.IdentityProvider;
 import works.momens.server.user.UserErrorCode;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
@@ -24,7 +25,11 @@ class UserServiceImpl implements UserService {
   @Override
   @Transactional
   public UserProfile findOrCreateByIdentity(
-      String provider, String providerUserId, String email, String name, String avatarUrl) {
+      IdentityProvider provider,
+      String providerUserId,
+      String email,
+      String name,
+      String avatarUrl) {
     Optional<UserIdentity> identity =
         userIdentityRepository.findByProviderAndProviderUserId(provider, providerUserId);
     if (identity.isPresent()) {
@@ -37,7 +42,7 @@ class UserServiceImpl implements UserService {
     User created = userRepository.saveAndFlush(newUser(email, name, avatarUrl));
     int inserted =
         userIdentityRepository.insertIgnoringConflict(
-            UUID.randomUUID(), created.getId(), provider, providerUserId);
+            UUID.randomUUID(), created.getId(), provider.value(), providerUserId);
     if (inserted == 0) {
       userRepository.delete(created);
       return refreshProfile(winnerUserId(provider, providerUserId), email, avatarUrl);
@@ -45,7 +50,7 @@ class UserServiceImpl implements UserService {
     return toProfile(created);
   }
 
-  private UUID winnerUserId(String provider, String providerUserId) {
+  private UUID winnerUserId(IdentityProvider provider, String providerUserId) {
     return userIdentityRepository
         .findByProviderAndProviderUserId(provider, providerUserId)
         .orElseThrow()

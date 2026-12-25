@@ -25,6 +25,7 @@ import works.momens.server.project.taskupdate.TaskUpdateKind;
 import works.momens.server.signal.SignalType;
 import works.momens.server.source.SourceConnectionStatus;
 import works.momens.server.user.AvatarPreference;
+import works.momens.server.user.IdentityProvider;
 import works.momens.server.workspace.invitation.InvitationStatus;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.WorkspaceRole;
@@ -217,6 +218,11 @@ public final class CheckConstraintEnumLinks {
               "users",
               "avatar_preference",
               storedValues(AvatarPreference.values(), AvatarPreference::value),
+              IntendedDifference.NONE),
+          new EnumLink(
+              "user_identities",
+              "provider",
+              storedValues(IdentityProvider.values(), IdentityProvider::value),
               IntendedDifference.NONE));
 
   /**
@@ -225,9 +231,7 @@ public final class CheckConstraintEnumLinks {
   static final List<ColumnWithoutEnum> COLUMNS_WITHOUT_ENUM =
       List.of(
           new ColumnWithoutEnum(
-              "outbox_events", "issued_by", "이 서버는 api-server만 저장하며 worker는 momens-worker가 저장합니다"),
-          new ColumnWithoutEnum(
-              "user_identities", "provider", "허용 값이 하나이므로 UserService.PROVIDER_GOOGLE 상수로만 관리합니다"));
+              "outbox_events", "issued_by", "이 서버는 api-server만 저장하며 worker는 momens-worker가 저장합니다"));
 
   private CheckConstraintEnumLinks() {}
 
