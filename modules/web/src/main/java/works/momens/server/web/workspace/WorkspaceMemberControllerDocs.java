@@ -104,7 +104,8 @@ interface WorkspaceMemberControllerDocs {
   @Operation(
       operationId = "leaveWorkspace",
       summary = "워크스페이스 나가기",
-      description = "요청자가 워크스페이스에서 나갑니다. owner는 소유권을 이전한 뒤에 나갈 수 있습니다.")
+      description =
+          "요청자가 워크스페이스에서 나갑니다. owner는 소유권을 이전한 뒤에 나갈 수 있습니다. 이미 나갔거나 멤버가 아니면 AUTH_FORBIDDEN으로 응답하고, 같은 사용자의 나가기 요청이 겹치면 뒤의 요청은 WORKSPACE_MEMBER_NOT_FOUND로 응답합니다.")
   @ApiResponse(
       responseCode = "200",
       description = "나가기 성공",

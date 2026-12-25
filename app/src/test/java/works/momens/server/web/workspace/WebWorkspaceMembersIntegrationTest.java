@@ -29,7 +29,7 @@ import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 
 /**
- * 워크스페이스 멤버 관련 endpoint 5개를 애플리케이션 실행 환경에서 검증하는 통합 테스트입니다(MOM-0864).
+ * 워크스페이스 멤버 관련 endpoint를 애플리케이션 실행 환경에서 검증하는 통합 테스트입니다(MOM-0864).
  *
  * <p>실제 토큰과 PostgreSQL을 사용해 보안 필터 체인부터 응답 형식, 정렬 순서, 요청자의 역할에 따른 응답, 에러 코드까지 전체 흐름을 검증합니다. 사용자는
  * user 모듈의 public API로 생성하고, 워크스페이스와 멤버십은 생성 endpoint가 아직 없으므로 SQL로 직접 저장합니다.
