@@ -59,8 +59,8 @@ public interface WorkspaceMembershipWriter {
    * 요청자가 워크스페이스에서 나갑니다.
    *
    * <p>요청자가 owner이면 {@code WORKSPACE_OWNER_CANNOT_LEAVE}, 멤버가 아니면 {@code
-   * WORKSPACE_MEMBER_NOT_FOUND}를 던집니다. owner 여부를 삭제할 때 확인하므로, 요청자에게 소유권을 이전하는 요청과 겹쳐도 owner가 없는
-   * 워크스페이스가 생기지 않습니다.
+   * WORKSPACE_MEMBER_NOT_FOUND}를 던집니다. owner 여부를 삭제할 때 확인하므로, 요청자에게 소유권을 이전하는 요청이 먼저 커밋되면 나가기를
+   * 거부합니다.
    */
   void leave(LeaveWorkspaceCommand command);
 }
