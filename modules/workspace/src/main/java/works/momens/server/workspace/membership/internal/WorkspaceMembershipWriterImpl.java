@@ -153,8 +153,7 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
   @Override
   @Transactional
   public void leave(LeaveWorkspaceCommand command) {
-    int deleted =
-        workspaceMemberRepository.deleteUnlessOwner(command.workspaceId(), command.userId());
+    int deleted = endMembership(command.workspaceId(), command.userId(), command.userId());
     if (deleted == 0) {
       throw rejection(
           command.workspaceId(),

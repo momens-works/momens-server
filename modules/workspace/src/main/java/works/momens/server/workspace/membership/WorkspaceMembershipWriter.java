@@ -61,6 +61,8 @@ public interface WorkspaceMembershipWriter {
    * <p>요청자가 owner이면 {@code WORKSPACE_OWNER_CANNOT_LEAVE}, 멤버가 아니면 {@code
    * WORKSPACE_MEMBER_NOT_FOUND}를 던집니다. owner 여부를 삭제할 때 확인하므로, 요청자에게 소유권을 이전하는 요청이 먼저 커밋되면 나가기를
    * 거부합니다.
+   *
+   * <p>요청자의 이메일로 보낸 대기 중인 초대도 같은 트랜잭션에서 폐기합니다.
    */
   void leave(LeaveWorkspaceCommand command);
 }
