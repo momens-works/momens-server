@@ -17,6 +17,8 @@ import works.momens.server.common.api.BusinessException;
  *
  * <p>사용자별로 하나의 Apple refresh token만 유지하며, 재로그인 시 새로 발급받은 토큰으로 교체합니다. 동일한 사용자의 로그인 요청이 동시에 들어오더라도
  * 토큰이 중복 저장되지 않아야 합니다.
+ *
+ * <p>회원 탈퇴로 사용자 데이터가 삭제된 이후에도 Apple 토큰 폐기를 재시도할 수 있도록, 폐기가 완료될 때까지 저장된 refresh token을 유지해야 합니다.
  */
 @Repository
 public class AppleRefreshTokenStore {
