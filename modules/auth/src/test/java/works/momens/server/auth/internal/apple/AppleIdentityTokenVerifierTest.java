@@ -135,6 +135,26 @@ class AppleIdentityTokenVerifierTest {
         invalidClaim("email_verified missing", claims -> claims.claim("email_verified", null)));
   }
 
+  @ParameterizedTest
+  @DisplayName(
+      "인가 코드 교환으로 발급받은 ID token의 nonce 또는 sub가 앱에서 전달한 identity token과 일치하지 않으면 AUTH_APPLE_TOKEN_INVALID로 거부한다")
+  @MethodSource("mismatchedExchangedClaims")
+  void rejectsMismatchedExchangedToken(UnaryOperator<JWTClaimsSet.Builder> mismatchedClaim)
+      throws Exception {
+    String exchangedToken = identityToken(mismatchedClaim);
+
+    assertThatThrownBy(() -> verifier.verifyExchangedToken(exchangedToken, NONCE, "apple-sub"))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID));
+  }
+
+  static Stream<Arguments> mismatchedExchangedClaims() {
+    return Stream.of(
+        invalidClaim("nonce", claims -> claims.claim("nonce", NONCE)),
+        invalidClaim("sub", claims -> claims.subject("other-sub")));
+  }
+
   private static Arguments invalidClaim(
       String name, UnaryOperator<JWTClaimsSet.Builder> invalidClaim) {
     return argumentSet(name, invalidClaim);
