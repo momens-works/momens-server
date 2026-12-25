@@ -1,9 +1,9 @@
 /**
- * 모바일 인증 HTTP 표면.
+ * 모바일 앱의 인증 엔드포인트를 담당합니다.
  *
- * <p>앱이 호출하는 Google ID 토큰 교환·재발급·로그아웃 endpoint를 소유합니다(MOM-0852). 인증 로직과 토큰 정책은 auth 모듈이 소유하고, 이
- * 패키지는 {@link works.momens.server.auth.MobileAuthService}에 위임합니다. 로그아웃은 notification의 push 해제와 한
- * 트랜잭션으로 조합합니다.
+ * <p>인증 로직과 토큰 정책은 auth 모듈에서 관리하며, 이 패키지는 인증 처리를 {@link
+ * works.momens.server.auth.MobileAuthService}에 위임합니다. 로그아웃 시 세션 종료와 notification 모듈의 푸시 연결 해제를 하나의
+ * 트랜잭션으로 처리합니다.
  */
 @ApplicationModule
 package works.momens.server.mobile.auth;
