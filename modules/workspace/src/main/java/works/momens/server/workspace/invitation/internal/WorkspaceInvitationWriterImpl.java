@@ -3,7 +3,6 @@ package works.momens.server.workspace.invitation.internal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -25,7 +24,6 @@ import works.momens.server.workspace.invitation.InvitationErrorCode;
 import works.momens.server.workspace.invitation.InvitationStatus;
 import works.momens.server.workspace.invitation.ResendInvitationCommand;
 import works.momens.server.workspace.invitation.RevokeInvitationCommand;
-import works.momens.server.workspace.invitation.RevokeInviteeInvitationsCommand;
 import works.momens.server.workspace.invitation.WorkspaceInvitationDetail;
 import works.momens.server.workspace.invitation.WorkspaceInvitationWriter;
 
@@ -157,19 +155,6 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
     });
   }
 
-  @Override
-  public void revokePendingForInvitee(RevokeInviteeInvitationsCommand command) {
-    userService.getProfiles(List.of(command.inviteeUserId())).stream()
-        .findFirst()
-        .ifPresent(invitee ->
-            transactionTemplate.executeWithoutResult(status ->
-                repository.revokePendingByEmail(
-                    command.workspaceId(),
-                    normalizeEmail(invitee.email()),
-                    command.revokerUserId(),
-                    clock.instant())));
-  }
-
   /** 폐기된 초대를 대기 상태로 되돌릴 때 같은 이메일로 새로 보낸 초대가 대기 중이면, 대기 중인 초대의 이메일 유일성 제약에 걸립니다. */
   private int rotateToken(UUID invitationId, String tokenHash, Instant expiresAt, Instant now) {
     try {
@@ -259,7 +244,7 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
         Map.of("invitation_id", invitationId.toString()));
   }
 
-  private static String normalizeEmail(String email) {
+  static String normalizeEmail(String email) {
     return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
   }
 }
