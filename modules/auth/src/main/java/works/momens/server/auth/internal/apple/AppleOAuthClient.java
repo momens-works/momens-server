@@ -70,6 +70,7 @@ public class AppleOAuthClient {
           .contentType(MediaType.APPLICATION_FORM_URLENCODED)
           .body(form)
           .retrieve()
+          // Apple은 HTTP 400 응답 본문의 error 값을 통해 구체적인 오류 원인을 전달하므로, 4xx 응답도 본문을 확인한 뒤 오류를 처리합니다.
           .onStatus(HttpStatusCode::is4xxClientError, (request, response) -> {})
           .requiredBody(TokenResponse.class);
     } catch (RestClientException | IllegalStateException e) {
