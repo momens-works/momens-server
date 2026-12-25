@@ -40,6 +40,17 @@ public class AppleIdentityTokenVerifier {
     return new AppleUserInfo(jwt.getSubject(), email);
   }
 
+  /**
+   * 앱에서 전달한 identity token과 인가 코드가 동일한 인증 과정에서 발급되었는지 검증합니다. 다른 Apple 계정의 refresh token이 모먼스 계정에
+   * 연결되는 것을 방지합니다.
+   */
+  public void verifyExchangedToken(String exchangedIdToken, String nonce, String sub) {
+    Jwt jwt = verifyToken(exchangedIdToken, nonce);
+    if (!sub.equals(jwt.getSubject())) {
+      throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
+    }
+  }
+
   private Jwt verifyToken(String token, String nonce) {
     if (decoder == null) {
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_UNCONFIGURED);

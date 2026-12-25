@@ -1,0 +1,113 @@
+package works.momens.server.auth.internal.apple;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.JWSSigner;
+import com.nimbusds.jose.crypto.ECDSASigner;
+import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Date;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.ssl.pem.PemContent;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.util.StringUtils;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import works.momens.server.auth.AuthErrorCode;
+import works.momens.server.auth.internal.config.AppleProperties;
+import works.momens.server.common.api.BusinessException;
+
+@Slf4j
+public class AppleOAuthClient {
+
+  private static final String CLIENT_SECRET_AUDIENCE = "https://appleid.apple.com";
+  private static final Duration CLIENT_SECRET_TTL = Duration.ofMinutes(5);
+
+  private final RestClient restClient;
+  private final AppleProperties properties;
+  private final JWSSigner clientSecretSigner;
+
+  AppleOAuthClient(RestClient restClient, AppleProperties properties) {
+    this.restClient = restClient;
+    this.properties = properties;
+    this.clientSecretSigner =
+        properties.isConfigured() ? clientSecretSigner(properties.privateKey()) : null;
+  }
+
+  public AppleTokens exchangeCode(String code) {
+    if (clientSecretSigner == null) {
+      throw new BusinessException(AuthErrorCode.AUTH_APPLE_UNCONFIGURED);
+    }
+    TokenResponse response = requestToken(code);
+    if (!StringUtils.hasText(response.refreshToken()) || !StringUtils.hasText(response.idToken())) {
+      log.warn("apple code exchange failed: error={}", response.error());
+      if ("invalid_grant".equals(response.error())) {
+        throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
+      }
+      throw new BusinessException(AuthErrorCode.AUTH_APPLE_EXCHANGE_FAILED);
+    }
+    return new AppleTokens(response.refreshToken(), response.idToken());
+  }
+
+  private TokenResponse requestToken(String code) {
+    MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+    form.add("grant_type", "authorization_code");
+    form.add("client_id", properties.clientId());
+    form.add("client_secret", clientSecret());
+    form.add("code", code);
+    try {
+      return restClient
+          .post()
+          .uri(properties.tokenUri())
+          .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+          .body(form)
+          .retrieve()
+          .onStatus(HttpStatusCode::is4xxClientError, (request, response) -> {})
+          .requiredBody(TokenResponse.class);
+    } catch (RestClientException | IllegalStateException e) {
+      log.warn("apple code exchange failed: exception={}", e.getClass().getSimpleName());
+      throw new BusinessException(AuthErrorCode.AUTH_APPLE_EXCHANGE_FAILED);
+    }
+  }
+
+  private String clientSecret() {
+    Instant now = Instant.now();
+    SignedJWT jwt =
+        new SignedJWT(
+            new JWSHeader.Builder(JWSAlgorithm.ES256).keyID(properties.keyId()).build(),
+            new JWTClaimsSet.Builder()
+                .issuer(properties.teamId())
+                .subject(properties.clientId())
+                .audience(CLIENT_SECRET_AUDIENCE)
+                .issueTime(Date.from(now))
+                .expirationTime(Date.from(now.plus(CLIENT_SECRET_TTL)))
+                .build());
+    try {
+      jwt.sign(clientSecretSigner);
+    } catch (JOSEException e) {
+      throw new IllegalStateException("Failed to sign Apple client secret", e);
+    }
+    return jwt.serialize();
+  }
+
+  private static JWSSigner clientSecretSigner(String privateKeyPem) {
+    try {
+      return new ECDSASigner(PemContent.of(privateKeyPem).getPrivateKey(), Curve.P_256);
+    } catch (JOSEException e) {
+      throw new IllegalStateException("Apple private key is not usable for ES256", e);
+    }
+  }
+
+  private record TokenResponse(
+      @JsonProperty("refresh_token") String refreshToken,
+      @JsonProperty("id_token") String idToken,
+      String error) {}
+}
