@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -19,6 +20,7 @@ import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.internal.config.AppleProperties;
 import works.momens.server.common.api.BusinessException;
 
+@Slf4j
 @Service
 public class AppleIdentityTokenVerifier {
 
@@ -31,7 +33,7 @@ public class AppleIdentityTokenVerifier {
   }
 
   public AppleUserInfo verify(String identityToken, String nonce) {
-    Jwt jwt = verifyToken(identityToken, nonce);
+    Jwt jwt = verifyToken("identity", identityToken, nonce);
     String email = jwt.getClaimAsString("email");
     if (!StringUtils.hasText(email)
         || !Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"))) {
@@ -45,29 +47,36 @@ public class AppleIdentityTokenVerifier {
    * 연결되는 것을 방지합니다.
    */
   public void verifyExchangedToken(String exchangedIdToken, String nonce, String sub) {
-    Jwt jwt = verifyToken(exchangedIdToken, nonce);
+    Jwt jwt = verifyToken("exchanged", exchangedIdToken, nonce);
     if (!sub.equals(jwt.getSubject())) {
+      log.warn("apple token rejected: token=exchanged reason=sub mismatch");
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
     }
   }
 
-  private Jwt verifyToken(String token, String nonce) {
+  private Jwt verifyToken(String tokenType, String token, String nonce) {
     if (decoder == null) {
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_UNCONFIGURED);
     }
-    Jwt jwt = decode(token);
+    Jwt jwt = decode(tokenType, token);
     if (!sha256Hex(nonce).equals(jwt.getClaimAsString("nonce"))) {
+      log.warn(
+          "apple token rejected: token={} reason={}",
+          tokenType,
+          jwt.hasClaim("nonce") ? "nonce mismatch" : "nonce missing");
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
     }
     return jwt;
   }
 
-  private Jwt decode(String token) {
+  private Jwt decode(String tokenType, String token) {
     try {
       return decoder.decode(token);
     } catch (BadJwtException e) {
+      log.warn("apple token rejected: token={} reason={}", tokenType, e.getMessage());
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
     } catch (JwtException e) {
+      log.warn("apple public key lookup failed: {}", e.getMessage());
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_EXCHANGE_FAILED);
     }
   }
