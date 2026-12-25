@@ -2,8 +2,14 @@ package works.momens.server.auth.internal.application;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import works.momens.server.auth.AppleLoginCommand;
 import works.momens.server.auth.AuthTokens;
 import works.momens.server.auth.MobileAuthService;
+import works.momens.server.auth.internal.apple.AppleIdentityTokenVerifier;
+import works.momens.server.auth.internal.apple.AppleOAuthClient;
+import works.momens.server.auth.internal.apple.AppleRefreshTokenStore;
+import works.momens.server.auth.internal.apple.AppleTokens;
+import works.momens.server.auth.internal.apple.AppleUserInfo;
 import works.momens.server.auth.internal.google.GoogleIdTokenVerifier;
 import works.momens.server.auth.internal.google.GoogleUserInfo;
 import works.momens.server.auth.internal.jwt.JwtTokenService;
@@ -18,6 +24,9 @@ import works.momens.server.user.UserService;
 class MobileAuthServiceImpl implements MobileAuthService {
 
   private final GoogleIdTokenVerifier googleIdTokenVerifier;
+  private final AppleIdentityTokenVerifier appleIdentityTokenVerifier;
+  private final AppleOAuthClient appleOAuthClient;
+  private final AppleRefreshTokenStore appleRefreshTokenStore;
   private final UserService userService;
   private final JwtTokenService jwtTokenService;
 
@@ -36,6 +45,25 @@ class MobileAuthServiceImpl implements MobileAuthService {
             googleUser.name(),
             googleUser.picture());
     return toTokens(jwtTokenService.issueTokenPair(user.id(), ClientType.MOBILE, device));
+  }
+
+  /**
+   * Apple 인증 정보가 유효하고 회원 탈퇴에 필요한 Apple refresh token이 안전하게 저장된 경우에만 모먼스 세션을 발급합니다.
+   *
+   * <p>로그인 과정에서 일부 작업이 실패하더라도 동일한 Apple 계정으로 다시 로그인하면 기존 계정을 사용하며, 계정이 중복 생성되지 않습니다.
+   */
+  @Override
+  public AuthTokens loginWithAppleToken(AppleLoginCommand command) {
+    AppleUserInfo appleUser =
+        appleIdentityTokenVerifier.verify(command.identityToken(), command.nonce());
+    AppleTokens appleTokens = appleOAuthClient.exchangeCode(command.authorizationCode());
+    appleIdentityTokenVerifier.verifyExchangedToken(
+        appleTokens.idToken(), command.nonce(), appleUser.sub());
+    UserProfile user =
+        userService.findOrCreateByIdentity(
+            IdentityProvider.APPLE, appleUser.sub(), appleUser.email(), command.name(), null);
+    appleRefreshTokenStore.save(user.id(), appleTokens.refreshToken());
+    return toTokens(jwtTokenService.issueTokenPair(user.id(), ClientType.MOBILE, command.device()));
   }
 
   @Override
