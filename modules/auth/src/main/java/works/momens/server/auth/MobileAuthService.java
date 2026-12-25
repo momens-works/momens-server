@@ -14,6 +14,8 @@ public interface MobileAuthService {
    */
   AuthTokens loginWithGoogleToken(String idToken, String device);
 
+  AuthTokens loginWithAppleToken(AppleLoginCommand command);
+
   /** refresh token을 회전합니다. 무효·폐기된 토큰은 {@link AuthErrorCode#AUTH_REFRESH_TOKEN_INVALID}입니다. */
   AuthTokens refresh(String refreshToken);
 
