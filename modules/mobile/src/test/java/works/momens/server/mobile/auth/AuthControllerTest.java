@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -125,6 +126,23 @@ class AuthControllerTest {
         .andExpect(jsonPath("$.message").value("logged out"));
 
     verify(logoutService).logout("refresh-token", "fid");
+  }
+
+  @Test
+  @Timeout(5)
+  @DisplayName("줄바꿈으로 끝나는 긴 설치 ID도 입력 길이에 비례한 시간 안에 검증한다")
+  void logoutValidatesLongInstallationIdInLinearTime() throws Exception {
+    String installationId = "a".repeat(50_000) + "\\n";
+
+    mockMvc
+        .perform(
+            post("/api/auth/logout")
+                .header(API_VERSION_HEADER, API_VERSION)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"refresh_token\":\"refresh-token\",\"firebase_installation_id\":\"%s\"}"
+                        .formatted(installationId)))
+        .andExpect(status().isOk());
   }
 
   @TestConfiguration

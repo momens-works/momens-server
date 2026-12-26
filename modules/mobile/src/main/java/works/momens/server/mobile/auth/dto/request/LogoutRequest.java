@@ -12,5 +12,5 @@ public record LogoutRequest(
             description = "로그아웃하는 기기의 Firebase Installation ID",
             example = "cXyZ1234567890AbCdEfGh",
             nullable = true)
-        @Pattern(regexp = ".*\\S.*")
+        @Pattern(regexp = "\\s*\\S[\\s\\S]*")
         String firebaseInstallationId) {}
