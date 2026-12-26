@@ -26,6 +26,9 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionSynchronizationUtils;
 import org.springframework.web.client.RestClient;
 import works.momens.server.source.connection.SourceCredential;
 import works.momens.server.source.connection.SourceCredentialRepository;
@@ -158,6 +161,38 @@ class FigmaWebhookCleanerTest {
     assertThat(output)
         .contains("failureType=DataAccessResourceFailureException")
         .doesNotContain("private-database-details");
+  }
+
+  @Test
+  @DisplayName("commit한 뒤에 미리 읽은 토큰으로 webhook을 삭제한다")
+  void deletesAfterCommitWithTokenReadBeforehand() {
+    TransactionSynchronizationManager.initSynchronization();
+    try {
+      cleaner.deleteAfterCommit(connectionId, "wh-123");
+      when(credentials.findById(connectionId)).thenReturn(Optional.empty());
+      assertThat(calls.get()).isZero();
+
+      TransactionSynchronizationUtils.triggerAfterCommit();
+
+      assertThat(request.get()).isEqualTo("DELETE /v2/webhooks/wh-123");
+      assertThat(authorization.get()).isEqualTo("Bearer private-access-token");
+    } finally {
+      TransactionSynchronizationManager.clearSynchronization();
+    }
+  }
+
+  @Test
+  @DisplayName("rollback하면 webhook을 삭제하지 않는다")
+  void rollbackDoesNotDeleteWebhook() {
+    TransactionSynchronizationManager.initSynchronization();
+    try {
+      cleaner.deleteAfterCommit(connectionId, "wh-123");
+      TransactionSynchronizationUtils.triggerAfterCompletion(
+          TransactionSynchronization.STATUS_ROLLED_BACK);
+      assertThat(calls.get()).isZero();
+    } finally {
+      TransactionSynchronizationManager.clearSynchronization();
+    }
   }
 
   private void stored(byte[] ciphertext) {
