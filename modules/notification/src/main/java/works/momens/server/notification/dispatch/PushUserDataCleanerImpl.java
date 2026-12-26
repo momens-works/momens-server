@@ -17,7 +17,7 @@ class PushUserDataCleanerImpl implements PushUserDataCleaner {
   @Override
   @Transactional
   public void cleanUp(UUID userId) {
-    pushInstallationDirectory.deactivateAllByUserId(userId);
+    pushInstallationDirectory.deleteAllByUserId(userId);
     pushDeliveryRepository.deleteByTargetUserId(userId);
   }
 }

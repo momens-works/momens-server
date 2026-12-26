@@ -29,10 +29,6 @@ interface PushInstallationRepository extends JpaRepository<PushInstallation, UUI
       @Param("installationId") UUID installationId, @Param("claimedToken") String claimedToken);
 
   @Modifying(flushAutomatically = true, clearAutomatically = true)
-  @Query(
-      value =
-          "UPDATE push_installations SET active = false, deactivated_at = NOW(), "
-              + "updated_at = NOW() WHERE user_id = :userId AND active = true",
-      nativeQuery = true)
-  void deactivateAllByUserId(@Param("userId") UUID userId);
+  @Query("DELETE FROM PushInstallation i WHERE i.userId = :userId")
+  void deleteAllByUserId(@Param("userId") UUID userId);
 }

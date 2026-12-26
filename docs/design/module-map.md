@@ -62,7 +62,8 @@ worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 in
 `oauth2_authorization`, `oauth2_authorization_consent`, `mcp_grants`에 연결된 행이 하나도
 없어야 한다. authorization·consent는 내부 등록 ID(`oauth2_registered_client.id`), grant는
 공개 `client_id`로 대조한다. 인가를 시작했다면 중단·거절·만료했어도 보존하며, 폐기된 grant도
-사용 이력으로 취급한다. 사용 기록의 보존 정책을 바꾸면 이 삭제 조건도 함께 재검토해야 한다.
+사용 이력으로 취급한다. 단, 회원 탈퇴는 그 사용자의 authorization·consent를 지우므로 탈퇴한 사용자가
+grant 없이 인가만 시작한 client는 정리 대상이 될 수 있다. 사용 기록의 보존 정책을 바꾸면 이 삭제 조건도 함께 재검토해야 한다.
 
 24시간은 사용 규모가 작은 현재 단계에서 합의한 초기 운영 기준이며, 표준이나 통계에서
 도출한 값은 아니다. 삭제된 등록으로 연결을 이어가면 재등록·재연결이 필요할 수 있다.

@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -18,6 +19,7 @@ import works.momens.server.workspace.core.WorkspaceDetail;
 import works.momens.server.workspace.core.WorkspaceErrorCode;
 import works.momens.server.workspace.core.WorkspaceReader;
 import works.momens.server.workspace.membership.LeaveWorkspaceCommand;
+import works.momens.server.workspace.membership.PendingInvitationRevoker;
 import works.momens.server.workspace.membership.UserWorkspaceMembership;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
@@ -32,6 +34,7 @@ class WorkspaceDepartureImpl implements WorkspaceDeparture {
   private final WorkspaceDeleter workspaceDeleter;
   private final WorkspaceMembershipReader workspaceMembershipReader;
   private final WorkspaceMembershipWriter workspaceMembershipWriter;
+  private final PendingInvitationRevoker pendingInvitationRevoker;
 
   @Override
   @Transactional(readOnly = true)
@@ -42,14 +45,17 @@ class WorkspaceDepartureImpl implements WorkspaceDeparture {
         workspaceReader.listByMemberUserId(userId).stream()
             .filter(workspace -> ownedIds.contains(workspace.id()))
             .toList();
-    return new WorkspaceDeparturePlan(
-        owned.stream().filter(workspace -> hasOtherMember(workspace.id())).toList(),
-        owned.stream().filter(workspace -> !hasOtherMember(workspace.id())).toList());
+    Map<Boolean, List<WorkspaceDetail>> byOtherMember =
+        owned.stream()
+            .collect(Collectors.partitioningBy(workspace -> hasOtherMember(workspace.id())));
+    return new WorkspaceDeparturePlan(byOtherMember.get(true), byOtherMember.get(false));
   }
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void departAll(UUID userId, Set<UUID> confirmedWorkspaceIds) {
+    // 멤버 제거도 초대를 폐기한 뒤 멤버십을 삭제하므로, 서로 기다리지 않도록 같은 순서로 잠급니다.
+    pendingInvitationRevoker.revokeAllPending(userId);
     List<UserWorkspaceMembership> memberships =
         workspaceMembershipWriter.lockUserMemberships(userId);
     List<UUID> ownedIds = ownedWorkspaceIds(memberships);

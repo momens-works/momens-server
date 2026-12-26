@@ -44,8 +44,8 @@ class PushInstallationDirectoryImpl implements PushInstallationDirectory {
 
   @Override
   @Transactional
-  public void deactivateAllByUserId(UUID userId) {
-    pushInstallationRepository.deactivateAllByUserId(userId);
+  public void deleteAllByUserId(UUID userId) {
+    pushInstallationRepository.deleteAllByUserId(userId);
   }
 
   private static InstallationSnapshot toSnapshot(PushInstallation installation) {

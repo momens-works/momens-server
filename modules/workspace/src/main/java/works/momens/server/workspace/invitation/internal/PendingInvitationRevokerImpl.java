@@ -27,4 +27,12 @@ class PendingInvitationRevokerImpl implements PendingInvitationRevoker {
                 revokerUserId,
                 clock.instant()));
   }
+
+  @Override
+  @Transactional
+  public void revokeAllPending(UUID inviteeUserId) {
+    String email = userService.getProfile(inviteeUserId).email();
+    repository.revokeAllPendingByEmail(
+        WorkspaceInvitationWriterImpl.normalizeEmail(email), inviteeUserId, clock.instant());
+  }
 }
