@@ -59,7 +59,7 @@ public interface UserService {
       UUID userId, String name, String jobRole, AvatarPreference avatarPreference);
 
   /**
-   * 모바일 앱 온보딩 완료를 기록합니다. 이미 온보딩을 완료한 사용자는 최초 완료 시각을 유지합니다. 사용자가 존재하지 않으면 {@link
+   * 모바일 앱 온보딩 완료를 기록합니다. 이미 온보딩을 완료한 사용자는 최초 완료 시각을 유지합니다. 사용자가 없거나 탈퇴했으면 {@link
    * UserErrorCode#USER_NOT_FOUND} 오류를 발생시킵니다.
    */
   void completeMobileOnboarding(UUID userId);
