@@ -63,10 +63,11 @@ class SourceConnectionWriterImpl implements SourceConnectionWriter {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void deleteWebhooksAfterCommit(UUID workspaceId) {
-    for (SourceConnection connection :
-        sourceConnectionRepository.findByWorkspaceIdOrderByCreatedAtDesc(workspaceId)) {
+    // 잠그지 않으면 읽은 뒤에 재설정이 등록한 새 webhook이 정리에서 빠집니다.
+    for (SourceConnection connection : sourceConnectionRepository.findAllForUpdate(workspaceId)) {
       String webhookId = figmaWebhookId(connection);
-      if (webhookId != null && connection.getStatus() != SourceConnectionStatus.DISABLED) {
+      // 비활성화할 때 webhook 삭제가 실패했을 수 있어 DISABLED 연결도 정리합니다.
+      if (webhookId != null) {
         figmaWebhookCleaner.deleteAfterCommit(connection.getId(), webhookId);
       }
     }
