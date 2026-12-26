@@ -1,6 +1,8 @@
 package works.momens.server.mobile.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -22,14 +24,11 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Date;
-import java.util.HexFormat;
 import java.util.UUID;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterAll;
@@ -38,14 +37,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.encrypt.AesGcmBytesEncryptor;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import works.momens.server.auth.internal.apple.AppleRefreshTokenStore;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 
 @SpringBootTest
@@ -55,6 +57,8 @@ class MobileAppleLoginIntegrationTest extends AbstractPostgresIntegrationTest {
 
   private static final String CLIENT_ID = "works.momens.test";
   private static final String NONCE = "raw-nonce";
+  private static final String NONCE_SHA256 =
+      "2c5d107938053a2275f022c153c9a71f65ee07754b8bca543ee97a0c3cc66990";
   private static final byte[] TOKEN_KEY = new byte[32];
   private static final RSAKey APPLE_KEY;
   private static final HttpServer APPLE_SERVER;
@@ -76,6 +80,7 @@ class MobileAppleLoginIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private MockMvc mockMvc;
   @Autowired private JdbcTemplate jdbcTemplate;
+  @MockitoSpyBean private AppleRefreshTokenStore appleRefreshTokenStore;
 
   @DynamicPropertySource
   static void appleProperties(DynamicPropertyRegistry registry) throws JOSEException {
@@ -110,7 +115,8 @@ class MobileAppleLoginIntegrationTest extends AbstractPostgresIntegrationTest {
         .andExpect(jsonPath("$.refresh_token").isNotEmpty());
     UUID userId = userIdOf("relogin-sub");
 
-    login("relogin-sub", codeFor("relogin-sub", "second-refresh"), "").andExpect(status().isOk());
+    login("relogin-sub", codeFor("relogin-sub", "second-refresh"), "second login name")
+        .andExpect(status().isOk());
 
     assertThat(userIdOf("relogin-sub")).isEqualTo(userId);
     assertThat(
@@ -146,6 +152,24 @@ class MobileAppleLoginIntegrationTest extends AbstractPostgresIntegrationTest {
         .isZero();
   }
 
+  @Test
+  @DisplayName("Apple refresh token 저장에 실패하면 로그인 요청을 거부하고 모먼스 세션을 발급하지 않는다")
+  void failsLoginWithoutIssuingSessionWhenAppleRefreshTokenIsNotSaved() throws Exception {
+    doThrow(new DataAccessResourceFailureException("save failed"))
+        .when(appleRefreshTokenStore)
+        .save(any(), any());
+
+    login("unsaved-sub", codeFor("unsaved-sub", "unsaved-refresh"), "")
+        .andExpect(status().isInternalServerError());
+
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM refresh_tokens WHERE user_id = ?",
+                Integer.class,
+                userIdOf("unsaved-sub")))
+        .isZero();
+  }
+
   private ResultActions login(String sub, String code, String name) throws Exception {
     return mockMvc.perform(
         post("/api/auth/apple/token")
@@ -154,7 +178,7 @@ class MobileAppleLoginIntegrationTest extends AbstractPostgresIntegrationTest {
                 """
                 {"identity_token":"%s","authorization_code":"%s","nonce":"%s","name":"%s"}\
                 """
-                    .formatted(idToken(sub), code, NONCE, name)));
+                    .formatted(idToken(sub, NONCE_SHA256), code, NONCE, name)));
   }
 
   private UUID userIdOf(String sub) {
@@ -186,17 +210,12 @@ class MobileAppleLoginIntegrationTest extends AbstractPostgresIntegrationTest {
         """
         {"access_token":"access","refresh_token":"%s","id_token":"%s"}\
         """
-            .formatted(subAndRefreshToken[1], idToken(subAndRefreshToken[0])));
+            .formatted(subAndRefreshToken[1], idToken(subAndRefreshToken[0], null)));
   }
 
-  private static String idToken(String sub) {
+  private static String idToken(String sub, String nonce) {
     Instant now = Instant.now();
     try {
-      String hashedNonce =
-          HexFormat.of()
-              .formatHex(
-                  MessageDigest.getInstance("SHA-256")
-                      .digest(NONCE.getBytes(StandardCharsets.UTF_8)));
       SignedJWT jwt =
           new SignedJWT(
               new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(APPLE_KEY.getKeyID()).build(),
@@ -206,13 +225,13 @@ class MobileAppleLoginIntegrationTest extends AbstractPostgresIntegrationTest {
                   .subject(sub)
                   .claim("email", emailOf(sub))
                   .claim("email_verified", true)
-                  .claim("nonce", hashedNonce)
+                  .claim("nonce", nonce)
                   .issueTime(Date.from(now))
                   .expirationTime(Date.from(now.plusSeconds(600)))
                   .build());
       jwt.sign(new RSASSASigner(APPLE_KEY));
       return jwt.serialize();
-    } catch (JOSEException | NoSuchAlgorithmException e) {
+    } catch (JOSEException e) {
       throw new IllegalStateException(e);
     }
   }
