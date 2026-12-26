@@ -22,6 +22,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -135,24 +136,16 @@ class AppleIdentityTokenVerifierTest {
         invalidClaim("email_verified missing", claims -> claims.claim("email_verified", null)));
   }
 
-  @ParameterizedTest
+  @Test
   @DisplayName(
-      "인가 코드 교환으로 발급받은 ID token의 nonce 또는 sub가 앱에서 전달한 identity token과 일치하지 않으면 AUTH_APPLE_TOKEN_INVALID로 거부한다")
-  @MethodSource("mismatchedExchangedClaims")
-  void rejectsMismatchedExchangedToken(UnaryOperator<JWTClaimsSet.Builder> mismatchedClaim)
-      throws Exception {
-    String exchangedToken = identityToken(mismatchedClaim);
+      "인가 코드 교환으로 발급받은 ID token의 sub가 앱에서 전달한 identity token의 sub와 일치하지 않으면 AUTH_APPLE_TOKEN_INVALID로 거부한다")
+  void rejectsExchangedTokenOfAnotherAccount() throws Exception {
+    String exchangedToken = identityToken(claims -> claims.subject("other-sub"));
 
-    assertThatThrownBy(() -> verifier.verifyExchangedToken(exchangedToken, NONCE, "apple-sub"))
+    assertThatThrownBy(() -> verifier.verifyExchangedToken(exchangedToken, "apple-sub"))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID));
-  }
-
-  static Stream<Arguments> mismatchedExchangedClaims() {
-    return Stream.of(
-        invalidClaim("nonce", claims -> claims.claim("nonce", NONCE)),
-        invalidClaim("sub", claims -> claims.subject("other-sub")));
   }
 
   private static Arguments invalidClaim(

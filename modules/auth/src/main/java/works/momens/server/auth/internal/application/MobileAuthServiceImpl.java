@@ -57,8 +57,7 @@ class MobileAuthServiceImpl implements MobileAuthService {
     AppleUserInfo appleUser =
         appleIdentityTokenVerifier.verify(command.identityToken(), command.nonce());
     AppleTokens appleTokens = appleOAuthClient.exchangeCode(command.authorizationCode());
-    appleIdentityTokenVerifier.verifyExchangedToken(
-        appleTokens.idToken(), command.nonce(), appleUser.sub());
+    appleIdentityTokenVerifier.verifyExchangedToken(appleTokens.idToken(), appleUser.sub());
     UserProfile user =
         userService.findOrCreateByIdentity(
             IdentityProvider.APPLE, appleUser.sub(), appleUser.email(), command.name(), null);
