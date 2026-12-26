@@ -52,6 +52,8 @@ class SignalActionServiceImpl implements SignalActionService {
     }
 
     PreparedTaskDraft prepared = prepareDraft(signal);
+    // 모델 응답을 기다리는 동안 멤버십이나 외부 근거 공유가 철회됐을 수 있습니다.
+    loadAuthorized(signalId, userId);
     try {
       return executor.convert(signal, userId, prepared);
     } catch (DataIntegrityViolationException raced) {

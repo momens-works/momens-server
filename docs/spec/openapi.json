@@ -471,6 +471,30 @@
         ],
         "type" : "object"
       },
+      "ConfigureSourceSharingRequest" : {
+        "description" : "공유 여부와 수집 대상 전체 교체",
+        "properties" : {
+          "repository" : {
+            "description" : "GitHub 관리자 권한이 있는 저장소. GitHub 공유 시 필수",
+            "example" : "owner/name",
+            "type" : "string"
+          },
+          "share_with_workspace" : {
+            "description" : "워크스페이스 멤버에게 근거 공유를 허용할지 여부",
+            "example" : false,
+            "type" : "boolean"
+          },
+          "signal_project_id" : {
+            "description" : "공유 시 시그널을 생성할 같은 워크스페이스의 활성 프로젝트",
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "share_with_workspace"
+        ],
+        "type" : "object"
+      },
       "ConfirmedMemoryResponse" : {
         "description" : "확정 메모리",
         "properties" : {
@@ -1935,6 +1959,192 @@
         },
         "required" : [
           "merge_target_memory_id"
+        ],
+        "type" : "object"
+      },
+      "MinsuEvidence" : {
+        "properties" : {
+          "author_name" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "snippet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "source_created_at" : {
+            "format" : "date-time",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "source_ref_id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "source_type" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "source_url" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "title" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "author_name",
+          "snippet",
+          "source_created_at",
+          "source_ref_id",
+          "source_type",
+          "source_url",
+          "title"
+        ],
+        "type" : "object"
+      },
+      "MinsuQueryRequest" : {
+        "description" : "워크스페이스 근거 검색",
+        "properties" : {
+          "query" : {
+            "description" : "질문",
+            "example" : "출시 일정은 언제인가요?",
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "top_k" : {
+            "default" : 10,
+            "description" : "최대 검색 결과 수",
+            "format" : "int32",
+            "maximum" : 50,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "query"
+        ],
+        "type" : "object"
+      },
+      "MinsuQueryResponse" : {
+        "description" : "검색 결과와 인용 근거",
+        "properties" : {
+          "answer" : {
+            "description" : "답변을 생성하지 못했거나 기능을 끈 경우 null입니다.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "evidence" : {
+            "description" : "답변의 인용 번호와 같은 순서로 나열한 근거",
+            "items" : {
+              "$ref" : "#/components/schemas/MinsuEvidence"
+            },
+            "type" : "array"
+          },
+          "query" : {
+            "type" : "string"
+          },
+          "results" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MinsuSearchResult"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "answer",
+          "evidence",
+          "query",
+          "results"
+        ],
+        "type" : "object"
+      },
+      "MinsuSearchResult" : {
+        "properties" : {
+          "document_id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "evidence" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MinsuEvidence"
+            },
+            "type" : "array"
+          },
+          "memory_id" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "memory_type" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "result_type" : {
+            "type" : "string"
+          },
+          "score" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "source_type" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "summary" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "task_id" : {
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "title" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "document_id",
+          "evidence",
+          "memory_id",
+          "memory_type",
+          "result_type",
+          "score",
+          "source_type",
+          "summary",
+          "task_id",
+          "title"
         ],
         "type" : "object"
       },
@@ -20370,6 +20580,345 @@
         ]
       }
     },
+    "/api/source-connections/{connectionId}/sharing" : {
+      "put" : {
+        "description" : "연결을 승인한 관리자 또는 소유자가 공유와 시그널 프로젝트를 설정합니다. GitHub는 저장소 관리자 권한을 확인합니다. 공유를 끄고 저장소를 생략하면 다른 관리자도 외부 호출 없이 철회할 수 있습니다. 변경 시 재동기화를 요청합니다.",
+        "operationId" : "configureSourceSharing",
+        "parameters" : [
+          {
+            "description" : "source 연결 식별자",
+            "in" : "path",
+            "name" : "connectionId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfigureSourceSharingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "example" : {
+                  "message" : "configured"
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/WebMessageResponse"
+                }
+              }
+            },
+            "description" : "공유 설정 저장"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "SOURCE_INVALID_SHARING" : {
+                    "description" : "공유 설정과 저장소 또는 프로젝트를 확인해 주세요.",
+                    "summary" : "SOURCE_INVALID_SHARING",
+                    "value" : {
+                      "error" : {
+                        "code" : "SOURCE_INVALID_SHARING",
+                        "message" : "공유 설정과 저장소 또는 프로젝트를 확인해 주세요."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "SOURCE_CONNECTION_NOT_FOUND" : {
+                    "description" : "소스 연결을 찾을 수 없습니다.",
+                    "summary" : "SOURCE_CONNECTION_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "SOURCE_CONNECTION_NOT_FOUND",
+                        "message" : "소스 연결을 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "WORKSPACE_NOT_FOUND" : {
+                    "description" : "워크스페이스를 찾을 수 없습니다.",
+                    "summary" : "WORKSPACE_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "WORKSPACE_NOT_FOUND",
+                        "message" : "워크스페이스를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  },
+                  "SOURCE_CONNECTION_CHANGED" : {
+                    "description" : "연결이 변경되었습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요.",
+                    "summary" : "SOURCE_CONNECTION_CHANGED",
+                    "value" : {
+                      "error" : {
+                        "code" : "SOURCE_CONNECTION_CHANGED",
+                        "message" : "연결이 변경되었습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "SOURCE_GITHUB_ADMIN_REQUIRED" : {
+                    "description" : "연결된 계정의 저장소 관리자 권한을 확인할 수 없습니다.",
+                    "summary" : "SOURCE_GITHUB_ADMIN_REQUIRED",
+                    "value" : {
+                      "error" : {
+                        "code" : "SOURCE_GITHUB_ADMIN_REQUIRED",
+                        "message" : "연결된 계정의 저장소 관리자 권한을 확인할 수 없습니다."
+                      }
+                    }
+                  },
+                  "SOURCE_REAUTH_REQUIRED" : {
+                    "description" : "현재 관리자의 계정으로 연결을 다시 승인해야 합니다.",
+                    "summary" : "SOURCE_REAUTH_REQUIRED",
+                    "value" : {
+                      "error" : {
+                        "code" : "SOURCE_REAUTH_REQUIRED",
+                        "message" : "현재 관리자의 계정으로 연결을 다시 승인해야 합니다."
+                      }
+                    }
+                  },
+                  "SOURCE_REPOSITORY_IN_USE" : {
+                    "description" : "이미 연결된 저장소입니다.",
+                    "summary" : "SOURCE_REPOSITORY_IN_USE",
+                    "value" : {
+                      "error" : {
+                        "code" : "SOURCE_REPOSITORY_IN_USE",
+                        "message" : "이미 연결된 저장소입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  },
+                  "SOURCE_GITHUB_VERIFICATION_FAILED" : {
+                    "description" : "GitHub 저장소를 확인하지 못했습니다.",
+                    "summary" : "SOURCE_GITHUB_VERIFICATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "SOURCE_GITHUB_VERIFICATION_FAILED",
+                        "message" : "GitHub 저장소를 확인하지 못했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "summary" : "외부 연결의 공유·저장소 설정",
+        "tags" : [
+          "Web"
+        ]
+      }
+    },
     "/api/source-refs/{sourceRefId}/verify" : {
       "post" : {
         "description" : "source-ref를 확인한 것으로 표시하고 검증한 사용자와 시각을 기록합니다. 해당 워크스페이스의 멤버 권한이 필요합니다.",
@@ -28265,6 +28814,331 @@
           }
         },
         "summary" : "워크스페이스 소유권 이전",
+        "tags" : [
+          "Web"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceId}/minsu/query" : {
+      "post" : {
+        "description" : "워크스페이스 멤버가 공유된 자료를 검색합니다. 외부 연결은 활성 상태이고 워크스페이스 공유에 동의한 경우에만 근거로 사용합니다.",
+        "operationId" : "queryMinsu",
+        "parameters" : [
+          {
+            "description" : "워크스페이스 식별자",
+            "in" : "path",
+            "name" : "workspaceId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MinsuQueryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "examples" : {
+                  "empty" : {
+                    "description" : "empty",
+                    "value" : {
+                      "answer" : null,
+                      "evidence" : [ ],
+                      "query" : "출시 일정은 언제인가요?",
+                      "results" : [ ]
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/MinsuQueryResponse"
+                }
+              }
+            },
+            "description" : "검색 완료"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "WORKSPACE_NOT_FOUND" : {
+                    "description" : "워크스페이스를 찾을 수 없습니다.",
+                    "summary" : "WORKSPACE_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "WORKSPACE_NOT_FOUND",
+                        "message" : "워크스페이스를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  },
+                  "MINSU_SEARCH_INVALID_RESPONSE" : {
+                    "description" : "검색 결과를 확인할 수 없습니다.",
+                    "summary" : "MINSU_SEARCH_INVALID_RESPONSE",
+                    "value" : {
+                      "error" : {
+                        "code" : "MINSU_SEARCH_INVALID_RESPONSE",
+                        "message" : "검색 결과를 확인할 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MINSU_SEARCH_UNAVAILABLE" : {
+                    "description" : "현재 검색을 사용할 수 없습니다.",
+                    "summary" : "MINSU_SEARCH_UNAVAILABLE",
+                    "value" : {
+                      "error" : {
+                        "code" : "MINSU_SEARCH_UNAVAILABLE",
+                        "message" : "현재 검색을 사용할 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          },
+          "504" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MINSU_SEARCH_TIMEOUT" : {
+                    "description" : "검색 응답 시간이 초과되었습니다.",
+                    "summary" : "MINSU_SEARCH_TIMEOUT",
+                    "value" : {
+                      "error" : {
+                        "code" : "MINSU_SEARCH_TIMEOUT",
+                        "message" : "검색 응답 시간이 초과되었습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Gateway Timeout"
+          }
+        },
+        "summary" : "민수에게 질문하기",
         "tags" : [
           "Web"
         ]

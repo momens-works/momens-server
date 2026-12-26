@@ -94,6 +94,12 @@ public class FigmaConnectionConfigurator {
             if (current.connection().getMetadata() != null) {
               metadata.putAll(current.connection().getMetadata());
             }
+            if (!teamId.equals(metadata.get("team_id"))
+                || !fileKeys.equals(metadata.get("file_keys"))
+                || current.connection().getStatus() != SourceConnectionStatus.ACTIVE) {
+              SourceSharingConfigurator.clearSharing(
+                  metadata, current.connection().getSourceType());
+            }
             metadata.put("team_id", teamId);
             metadata.put("file_keys", fileKeys);
             metadata.put("webhook_id", webhookId);

@@ -31,12 +31,14 @@ import works.momens.server.minsu.llm.MinsuLlmProperties;
 import works.momens.server.minsu.llm.ModelSelection;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
+import works.momens.server.source.SourceRefReader;
 
 class MinsuContextTest {
 
   private final ApplicationContextRunner contextRunner =
       new ApplicationContextRunner()
           .withConfiguration(AutoConfigurations.of(ConfigurationPropertiesAutoConfiguration.class))
+          .withBean(SourceRefReader.class, () -> mock(SourceRefReader.class))
           .withUserConfiguration(TestApplication.class);
 
   @Test

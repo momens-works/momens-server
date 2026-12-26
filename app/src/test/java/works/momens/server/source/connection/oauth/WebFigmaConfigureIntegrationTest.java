@@ -117,6 +117,22 @@ class WebFigmaConfigureIntegrationTest extends AbstractPostgresIntegrationTest {
         .isEqualTo("ACTIVE");
   }
 
+  @Test
+  @DisplayName("Figma의 수집 대상을 변경하면 이전 대상의 공유 동의와 시그널 지정을 해제한다")
+  void resetsConsentAfterScopeChange() throws Exception {
+    jdbc.update(
+        """
+        UPDATE source_connections SET status='ACTIVE',
+          metadata='{"file_keys":["previous"],"team_id":"team","share_with_workspace":true,"signal_project_id":"p"}'
+        WHERE id=?
+        """,
+        connectionId);
+    mvc.perform(request(connectionId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.metadata.share_with_workspace").doesNotExist())
+        .andExpect(jsonPath("$.metadata.signal_project_id").doesNotExist());
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"member", "outsider"})
   @DisplayName("권한 없는 요청은 provider 호출과 상태 변경 없이 거부한다")

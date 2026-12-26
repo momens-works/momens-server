@@ -3,6 +3,7 @@ package works.momens.server.context.internal;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -10,6 +11,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.context.EntityRelationCommand;
 import works.momens.server.context.EntityRelationWriter;
+import works.momens.server.outbox.OutboxAppender;
 
 /** 중복 연결이 이미 있으면 생성 시각이 가장 최근인 행의 상태로 upsert를 판단합니다. */
 @Service
@@ -17,6 +19,7 @@ import works.momens.server.context.EntityRelationWriter;
 class EntityRelationWriterImpl implements EntityRelationWriter {
 
   private final EntityManager entityManager;
+  private final OutboxAppender outbox;
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
@@ -26,12 +29,16 @@ class EntityRelationWriterImpl implements EntityRelationWriter {
       return existing.id();
     }
     if (existing != null) {
-      entityManager
-          .createNativeQuery(
-              "UPDATE entity_relations SET deleted_at = NULL, updated_at = :now WHERE id = :id")
-          .setParameter("now", Instant.now())
-          .setParameter("id", existing.id())
-          .executeUpdate();
+      int restored =
+          entityManager
+              .createNativeQuery(
+                  "UPDATE entity_relations SET deleted_at = NULL, updated_at = :now WHERE id = :id AND deleted_at IS NOT NULL")
+              .setParameter("now", Instant.now())
+              .setParameter("id", existing.id())
+              .executeUpdate();
+      if (restored > 0) {
+        publish(command.workspaceId(), existing.id(), "entity_relation.linked");
+      }
       return existing.id();
     }
 
@@ -55,13 +62,14 @@ class EntityRelationWriterImpl implements EntityRelationWriter {
         .setParameter("toId", command.toEntityId())
         .setParameter("now", now)
         .executeUpdate();
+    publish(command.workspaceId(), relationId, "entity_relation.linked");
     return relationId;
   }
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public boolean unlink(EntityRelationCommand command) {
-    int updated =
+    List<?> removedIds =
         entityManager
             .createNativeQuery(
                 """
@@ -70,6 +78,7 @@ class EntityRelationWriterImpl implements EntityRelationWriter {
                   AND from_entity_id = :fromId AND relation_type = :relationType
                   AND to_entity_type = :toType AND to_entity_id = :toId
                   AND deleted_at IS NULL
+                RETURNING id
                 """)
             .setParameter("now", Instant.now())
             .setParameter("workspaceId", command.workspaceId())
@@ -78,8 +87,21 @@ class EntityRelationWriterImpl implements EntityRelationWriter {
             .setParameter("relationType", command.relationType().name())
             .setParameter("toType", command.toEntityType().name())
             .setParameter("toId", command.toEntityId())
-            .executeUpdate();
-    return updated > 0;
+            .getResultList();
+    for (Object removedId : removedIds) {
+      publish(command.workspaceId(), (UUID) removedId, "entity_relation.unlinked");
+    }
+    return !removedIds.isEmpty();
+  }
+
+  private void publish(UUID workspaceId, UUID relationId, String eventType) {
+    outbox.appendWithIdempotencyKey(
+        workspaceId,
+        "entity_relation",
+        relationId.toString(),
+        eventType,
+        Map.of(),
+        eventType + ":" + relationId + ":" + UUID.randomUUID());
   }
 
   private ExistingRelation findLatest(EntityRelationCommand command) {

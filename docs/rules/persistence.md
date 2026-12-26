@@ -71,9 +71,9 @@ Flyway의 `flyway_schema_history`와는 별개의 이력이라 한 DB에서 공�
 이 서버가 파일을 갖지 않는 테이블은 **그 테이블에 쓰는 저장소가 DDL을 소유합니다.** 이 서버는 그
 객체들의 파일도 엔티티도 갖지 않습니다.
 
-- worker: `raw_source_events` 등 worker 전용 테이블, `retrieval_documents`, `retrieval_events`
+- worker: `raw_source_events` 등 worker 전용 테이블, `retrieval_documents`, `retrieval_events`, 동기화 진행 상태를 기록하는 `sync_states`
 - `momens-retrieval`: `retrieval_cursors`
-- 쓰는 저장소가 없는 `oauth_*`, `sync_states`는 소유자가 없습니다. 스키마를 바꿔야 하면 소유자를 먼저
+- 쓰는 저장소가 없는 `oauth_*`는 소유자가 없습니다. 스키마를 바꿔야 하면 소유자를 먼저
   정합니다.
 
 동결에 강제 수단은 없습니다. 위반은 다음 배포의 `ddl-auto=validate`가 기동에서 사후에 잡는데,
@@ -131,7 +131,8 @@ MOM-0909에서 기록한 어긋남은 다음과 같습니다. 당시 조사 목�
 - 당시 조사에서는 prod에 있으나 서버 파일이 만들지 않는 컬럼 5개를 기록했습니다 — `entity_relations`의 `metadata`·
   `source_ref_ids`·`weight`, `source_refs.content_hash`, `workspace_members.onboarding_state`.
   매핑하지 않아 `validate` 대상이 아니라는 조사였습니다([MOM-0909 조사 기록](https://github.com/momens-works/momens-server/blob/93a8f733ffdfa5220348be321455ece5dd345d9e/docs/design/prod-schema-ownership-transfer.md#26-미러가-재현하지-않는-prod-컬럼이-5개-있다)).
-  현재 서버 파일의 누락 목록은 아닙니다. `source_refs.content_hash`와 부분 UNIQUE 인덱스는
+  [add_entity_relation_retrieval_columns](../../modules/context/src/main/resources/db/migration/V20261226100000__add_entity_relation_retrieval_columns.sql)는
+  Retrieval이 읽는 `entity_relations` 컬럼 세 개를 생성합니다. `source_refs.content_hash`와 부분 UNIQUE 인덱스는
   [add_source_ref_content_hash](../../modules/source/src/main/resources/db/migration/V20260823100000__add_source_ref_content_hash.sql)가 생성합니다.
 - `tasks.workspace_id`가 서버 파일에서는 `NOT NULL`이지만 레거시(`000006_fe_contract.sql`)에서는
   nullable입니다. 레거시가 백필하고 트리거로 채워 실제 `NULL` 행은 사실상 없고, `validate`도
