@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,7 @@ import works.momens.server.source.connection.oauth.FigmaConnectionConfigurator;
 import works.momens.server.source.connection.oauth.FigmaWebhookCleaner;
 import works.momens.server.workspace.core.WorkspaceWebhookCleaner;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 class SourceConnectionWriterImpl implements SourceConnectionWriter, WorkspaceWebhookCleaner {
@@ -69,6 +71,12 @@ class SourceConnectionWriterImpl implements SourceConnectionWriter, WorkspaceWeb
       String webhookId = figmaWebhookId(connection);
       // 비활성화할 때 webhook 삭제가 실패했을 수 있어 DISABLED 연결도 정리합니다.
       if (webhookId != null) {
+        // 연결도 함께 지워지므로, 정리에 실패한 webhook의 워크스페이스는 이 로그로만 찾을 수 있습니다.
+        log.info(
+            "Figma webhook cleanup scheduled workspaceId={} connectionId={} webhookId={}",
+            workspaceId,
+            connection.getId(),
+            webhookId);
         figmaWebhookCleaner.deleteAfterCommit(connection.getId(), webhookId);
       }
     }
