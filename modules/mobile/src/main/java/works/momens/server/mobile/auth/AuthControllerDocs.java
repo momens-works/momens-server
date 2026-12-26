@@ -47,7 +47,7 @@ interface AuthControllerDocs {
       operationId = "loginWithAppleToken",
       summary = "모바일 Apple 로그인",
       description =
-          "Apple 인증 정보를 검증하고 모먼스 access token과 refresh token을 발급합니다. Apple 계정에 연결된 모먼스 계정이 없으면 신규 계정을 생성합니다. 동일한 이메일을 사용하는 Google 계정이 있더라도 별도의 계정으로 관리합니다.")
+          "Apple 인증 정보를 검증하고 Momens access token과 refresh token을 발급합니다. Apple 계정에 연결된 모먼스 계정이 없으면 신규 계정을 생성합니다. 동일한 이메일을 사용하는 Google 계정이 있더라도 별도의 계정으로 관리합니다.")
   @ApiResponse(
       responseCode = "200",
       description = "토큰 발급 성공",
