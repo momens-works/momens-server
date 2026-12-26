@@ -30,7 +30,7 @@ interface PushDeviceControllerDocs {
       operationId = "unregisterPushDevice",
       summary = "push 설치 해제",
       description =
-          "현재 인증 사용자가 소유한 설치를 비활성화합니다. Android 앱은 로그아웃 직전에 호출합니다. 이미 비활성화됐거나 없는 설치도 204로 멱등"
+          "현재 인증 사용자가 소유한 설치를 비활성화합니다. 로그아웃할 때는 로그아웃 API로 함께 해제할 수 있습니다. 이미 비활성화됐거나 없는 설치도 204로 멱등"
               + " 처리하며, 다른 사용자가 소유한 활성 설치는 해제하지 않습니다.")
   @ApiResponse(responseCode = "204", description = "해제 성공(신규 또는 멱등 replay).")
   @ApiException(CommonErrorCode.class)
