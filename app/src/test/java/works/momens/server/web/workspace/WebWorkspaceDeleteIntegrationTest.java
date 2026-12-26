@@ -34,6 +34,16 @@ import works.momens.server.user.UserService;
 @AutoConfigureMockMvc
 class WebWorkspaceDeleteIntegrationTest extends AbstractPostgresIntegrationTest {
 
+  /** 워크스페이스를 삭제하면 외래 키의 CASCADE로 함께 지워지는 테이블을 {@code deleted}로 구합니다. */
+  private static final String DELETED_TABLES =
+      """
+      WITH RECURSIVE deleted(id) AS (
+        SELECT 'workspaces'::regclass::oid
+        UNION
+        SELECT fk.conrelid FROM pg_constraint fk JOIN deleted ON fk.confrelid = deleted.id
+        WHERE fk.contype = 'f' AND fk.confdeltype = 'c')
+      """;
+
   @Autowired private MockMvc mockMvc;
   @Autowired private AccessTokenTestFactory accessTokens;
   @Autowired private UserService userService;
@@ -198,21 +208,50 @@ class WebWorkspaceDeleteIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
+  @DisplayName("워크스페이스를 삭제해도 남는 테이블은 정해져 있다")
+  void onlyKnownTablesSurviveWorkspaceDeletion() {
+    List<String> survivingTables =
+        jdbcTemplate.queryForList(
+            DELETED_TABLES
+                + """
+                SELECT relname FROM pg_class
+                WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace
+                  AND relname <> 'flyway_schema_history'
+                  AND oid NOT IN (SELECT id FROM deleted)
+                ORDER BY relname
+                """,
+            String.class);
+
+    // outbox_events, push_deliveries, oauth2_authorization에는 삭제한 워크스페이스에서 생긴 행이 남습니다.
+    // 나머지는 워크스페이스에 속하지 않습니다.
+    assertThat(survivingTables)
+        .as("워크스페이스에 속한 테이블이면 함께 삭제되도록 ON DELETE CASCADE 외래 키를 추가하고, 속하지 않는 테이블이면 이 목록에 추가합니다.")
+        .containsExactly(
+            "notification_consumer_offsets",
+            "oauth2_authorization",
+            "oauth2_authorization_consent",
+            "oauth2_registered_client",
+            "outbox_events",
+            "push_deliveries",
+            "push_installations",
+            "refresh_tokens",
+            "signal_consumer_offsets",
+            "user_identities",
+            "users");
+  }
+
+  @Test
   @DisplayName("워크스페이스와 함께 삭제되는 테이블을 참조하는 외래 키는 삭제를 막지 않는다")
   void noForeignKeyBlocksWorkspaceDeletion() {
     List<String> blockingForeignKeys =
         jdbcTemplate.queryForList(
-            """
-            WITH RECURSIVE deleted(id) AS (
-              SELECT 'workspaces'::regclass::oid
-              UNION
-              SELECT fk.conrelid FROM pg_constraint fk JOIN deleted ON fk.confrelid = deleted.id
-              WHERE fk.contype = 'f' AND fk.confdeltype = 'c')
-            SELECT conname FROM pg_constraint
-            WHERE contype = 'f' AND confdeltype NOT IN ('c', 'n')
-              AND confrelid IN (SELECT id FROM deleted)
-            ORDER BY conname
-            """,
+            DELETED_TABLES
+                + """
+                SELECT conname FROM pg_constraint
+                WHERE contype = 'f' AND confdeltype NOT IN ('c', 'n')
+                  AND confrelid IN (SELECT id FROM deleted)
+                ORDER BY conname
+                """,
             String.class);
 
     // 후보와 메모리는 둘 다 워크스페이스를 따라 삭제되므로 이 외래 키는 삭제를 막지 않습니다.
