@@ -8,7 +8,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.onboarding.WorkspaceOnboarding;
-import works.momens.server.source.SourceConnectionWriter;
 import works.momens.server.web.WorkspaceAccessChecker;
 import works.momens.server.workspace.core.CreateWorkspaceCommand;
 import works.momens.server.workspace.core.DeleteWorkspaceCommand;
@@ -39,7 +38,6 @@ class WorkspaceService {
   private final WorkspaceSlugReader workspaceSlugReader;
   private final WorkspaceEditor workspaceEditor;
   private final WorkspaceDeleter workspaceDeleter;
-  private final SourceConnectionWriter sourceConnectionWriter;
   private final WorkspaceAccessChecker workspaceAccessChecker;
   private final WorkspaceOnboarding workspaceOnboarding;
 
@@ -83,7 +81,6 @@ class WorkspaceService {
   public void delete(UUID workspaceId, UUID userId) {
     workspaceAccessChecker.requireWorkspaceExists(workspaceId);
     workspaceAccessChecker.requireRoleAtLeast(workspaceId, userId, WorkspaceRole.OWNER);
-    sourceConnectionWriter.deleteWebhooksAfterCommit(workspaceId);
     workspaceDeleter.delete(new DeleteWorkspaceCommand(workspaceId, userId));
   }
 }

@@ -2,7 +2,7 @@ package works.momens.server.web.workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -14,13 +14,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.onboarding.WorkspaceOnboarding;
-import works.momens.server.source.SourceConnectionWriter;
 import works.momens.server.web.WorkspaceAccessChecker;
 import works.momens.server.workspace.core.DeleteWorkspaceCommand;
 import works.momens.server.workspace.core.UpdateWorkspaceCommand;
@@ -45,7 +43,6 @@ class WorkspaceServiceTest {
   @Mock private WorkspaceMembershipReader workspaceMembershipReader;
   @Mock private WorkspaceEditor workspaceEditor;
   @Mock private WorkspaceDeleter workspaceDeleter;
-  @Mock private SourceConnectionWriter sourceConnectionWriter;
   @Mock private WorkspaceOnboarding workspaceOnboarding;
   private WorkspaceService workspaceService;
 
@@ -57,7 +54,6 @@ class WorkspaceServiceTest {
             workspaceSlugReader,
             workspaceEditor,
             workspaceDeleter,
-            sourceConnectionWriter,
             new WorkspaceAccessChecker(workspaceReader, workspaceMembershipReader),
             workspaceOnboarding);
   }
@@ -162,21 +158,19 @@ class WorkspaceServiceTest {
   }
 
   @Test
-  @DisplayName("owner가 삭제하면 webhook 정리를 먼저 예약한 뒤 워크스페이스를 삭제한다")
-  void deleteSchedulesWebhookCleanupBeforeDeleting() {
+  @DisplayName("owner이면 삭제 요청을 deleter에 전달한다")
+  void deleteDelegatesToDeleterForOwner() {
     when(workspaceReader.findById(WORKSPACE_ID)).thenReturn(Optional.of(detail()));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
         .thenReturn(Optional.of(WorkspaceRole.OWNER));
 
     workspaceService.delete(WORKSPACE_ID, USER_ID);
 
-    InOrder inOrder = inOrder(sourceConnectionWriter, workspaceDeleter);
-    inOrder.verify(sourceConnectionWriter).deleteWebhooksAfterCommit(WORKSPACE_ID);
-    inOrder.verify(workspaceDeleter).delete(new DeleteWorkspaceCommand(WORKSPACE_ID, USER_ID));
+    verify(workspaceDeleter).delete(new DeleteWorkspaceCommand(WORKSPACE_ID, USER_ID));
   }
 
   @Test
-  @DisplayName("admin이 삭제하면 AUTH_FORBIDDEN을 던지고 아무것도 정리하지 않는다")
+  @DisplayName("admin이 삭제하면 AUTH_FORBIDDEN을 던지고 삭제를 시도하지 않는다")
   void deleteThrowsForbiddenWhenCallerIsAdmin() {
     when(workspaceReader.findById(WORKSPACE_ID)).thenReturn(Optional.of(detail()));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
@@ -186,7 +180,7 @@ class WorkspaceServiceTest {
         .isInstanceOf(BusinessException.class)
         .extracting(e -> ((BusinessException) e).getErrorCode())
         .isEqualTo(CommonErrorCode.AUTH_FORBIDDEN);
-    verifyNoInteractions(workspaceDeleter, sourceConnectionWriter);
+    verifyNoInteractions(workspaceDeleter);
   }
 
   private static WorkspaceDetail detail() {
