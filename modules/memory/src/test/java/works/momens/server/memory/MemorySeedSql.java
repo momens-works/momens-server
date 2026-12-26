@@ -8,9 +8,8 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
  *
  * <p>같은 헬퍼가 테스트마다 복제되지 않도록 모듈 루트에 한 벌만 둡니다(project 모듈의 {@code ProjectSeedSql}과 같은 방식).
  *
- * <p>후보·메모리 조회 테스트는 워크스페이스와 사용자 행을 만들지 않습니다. 두 미러가 다른 모듈 테이블로 나가는 FK를 두지 않아 아무 UUID나 그대로 쓸 수 있습니다.
- * 반대로 write 테스트는 {@code review_actions}가 레거시와 같은 FK를 그대로 갖기 때문에 {@link #insertWorkspace}와 {@link
- * #insertUser}로 실제 행을 만들어야 합니다.
+ * <p>후보·메모리는 {@code workspaces}를 FK로 참조하므로 {@link #insertWorkspace}로 실제 행을 먼저 만들어야 합니다. write 테스트는
+ * {@code review_actions}가 사용자도 참조하므로 {@link #insertUser}까지 필요합니다.
  *
  * <p>후보·메모리는 워커와 레거시가 만드는 데이터라 각 테스트가 레거시처럼 네이티브 SQL로 넣습니다.
  */

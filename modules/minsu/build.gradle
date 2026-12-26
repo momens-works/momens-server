@@ -42,6 +42,8 @@ dependencies {
     testImplementation testFixtures(project(':common'))
     // 슬라이스 통합 테스트에서 project/workspace Flyway 체인(users FK)을 만족시키기 위해 필요(signal과 같은 이유).
     testImplementation project(':user')
+    // workspaces를 참조하는 테이블의 테스트 시드에 사용합니다.
+    testImplementation testFixtures(project(':workspace'))
     testImplementation 'io.micrometer:micrometer-observation-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

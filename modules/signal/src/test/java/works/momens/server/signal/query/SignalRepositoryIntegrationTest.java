@@ -12,6 +12,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.workspace.WorkspaceSeedSql;
 
 /**
  * Signal 읽기 모델 검증.
@@ -43,7 +44,7 @@ class SignalRepositoryIntegrationTest extends AbstractPostgresIntegrationTest {
   @DisplayName("Signal 컬럼을 엔티티로 매핑한다")
   void mapsSignalColumns() {
     UUID projectId = UUID.randomUUID();
-    UUID workspaceId = UUID.randomUUID();
+    UUID workspaceId = insertWorkspace();
     Instant occurredAt = Instant.parse("2026-06-28T00:48:00Z");
     UUID id = UUID.randomUUID();
     entityManager
@@ -108,6 +109,10 @@ class SignalRepositoryIntegrationTest extends AbstractPostgresIntegrationTest {
     assertThat(result).extracting(Signal::getId).containsExactly(second, first);
   }
 
+  private UUID insertWorkspace() {
+    return WorkspaceSeedSql.insertWorkspace(entityManager, "ws-" + UUID.randomUUID());
+  }
+
   private void insertAction(UUID signalId) {
     entityManager
         .getEntityManager()
@@ -115,7 +120,7 @@ class SignalRepositoryIntegrationTest extends AbstractPostgresIntegrationTest {
             "INSERT INTO signal_actions (id, workspace_id, signal_id, action_type,"
                 + " processed_by_user_id) VALUES (?1, ?2, ?3, ?4, ?5)")
         .setParameter(1, UUID.randomUUID())
-        .setParameter(2, UUID.randomUUID())
+        .setParameter(2, insertWorkspace())
         .setParameter(3, signalId)
         .setParameter(4, "dismiss")
         .setParameter(5, UUID.randomUUID())
@@ -132,7 +137,7 @@ class SignalRepositoryIntegrationTest extends AbstractPostgresIntegrationTest {
             "INSERT INTO signals (id, workspace_id, project_id, type, title, description,"
                 + " created_at, deleted_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
         .setParameter(1, id)
-        .setParameter(2, UUID.randomUUID())
+        .setParameter(2, insertWorkspace())
         .setParameter(3, projectId)
         .setParameter(4, type)
         .setParameter(5, title)
@@ -152,7 +157,7 @@ class SignalRepositoryIntegrationTest extends AbstractPostgresIntegrationTest {
             "INSERT INTO signals (id, workspace_id, project_id, type, title, description,"
                 + " created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
         .setParameter(1, id)
-        .setParameter(2, UUID.randomUUID())
+        .setParameter(2, insertWorkspace())
         .setParameter(3, projectId)
         .setParameter(4, type)
         .setParameter(5, title)

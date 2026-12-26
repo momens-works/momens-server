@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,7 @@ import works.momens.server.project.core.ProjectReader;
 import works.momens.server.signal.SignalListService;
 import works.momens.server.signal.SignalSummary;
 import works.momens.server.signal.SignalSummaryPage;
+import works.momens.server.workspace.WorkspaceSeedSql;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
@@ -42,11 +44,18 @@ class SignalListServiceImplTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private SignalListService signalListService;
   @Autowired private TestEntityManager entityManager;
+
+  private UUID workspaceId;
+
+  @BeforeEach
+  void insertWorkspace() {
+    workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "ws-" + UUID.randomUUID());
+  }
+
   @MockitoBean private ProjectReader projectReader;
   @MockitoBean private WorkspaceMembershipReader workspaceMembershipReader;
 
   private static final UUID PROJECT_ID = UUID.randomUUID();
-  private static final UUID WORKSPACE_ID = UUID.randomUUID();
   private static final UUID CALLER_ID = UUID.randomUUID();
   // 페이지 동작을 검증하는 테스트는 시드한 Signal을 모두 담도록 넓은 범위를 쓴다.
   private static final Instant WIDE_FROM = Instant.parse("2026-01-01T00:00:00Z");
@@ -66,8 +75,8 @@ class SignalListServiceImplTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("workspace 멤버가 아니면 AUTH_FORBIDDEN을 던진다")
   void throwsForbiddenWhenCallerIsNotMember() {
-    when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(WORKSPACE_ID));
-    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID)).thenReturn(Optional.empty());
+    when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(workspaceId));
+    when(workspaceMembershipReader.roleOf(workspaceId, CALLER_ID)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> signalListService.listUnprocessed(PROJECT_ID, CALLER_ID, null, 5))
         .isInstanceOf(BusinessException.class)
@@ -287,8 +296,8 @@ class SignalListServiceImplTest extends AbstractPostgresIntegrationTest {
   }
 
   private void allowMember() {
-    when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(WORKSPACE_ID));
-    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID))
+    when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(workspaceId));
+    when(workspaceMembershipReader.roleOf(workspaceId, CALLER_ID))
         .thenReturn(Optional.of(WorkspaceRole.MEMBER));
   }
 
@@ -301,7 +310,7 @@ class SignalListServiceImplTest extends AbstractPostgresIntegrationTest {
             "INSERT INTO signals (id, workspace_id, project_id, type, title, description, impact,"
                 + " minsu_suggestion, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)")
         .setParameter(1, id)
-        .setParameter(2, WORKSPACE_ID)
+        .setParameter(2, workspaceId)
         .setParameter(3, PROJECT_ID)
         .setParameter(4, type)
         .setParameter(5, title)
@@ -332,7 +341,7 @@ class SignalListServiceImplTest extends AbstractPostgresIntegrationTest {
             "INSERT INTO signal_actions (id, workspace_id, signal_id, action_type,"
                 + " processed_by_user_id) VALUES (?1, ?2, ?3, ?4, ?5)")
         .setParameter(1, UUID.randomUUID())
-        .setParameter(2, WORKSPACE_ID)
+        .setParameter(2, workspaceId)
         .setParameter(3, signalId)
         .setParameter(4, "dismiss")
         .setParameter(5, UUID.randomUUID())

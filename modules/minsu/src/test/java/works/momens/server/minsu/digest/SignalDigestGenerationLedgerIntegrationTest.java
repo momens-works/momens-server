@@ -21,6 +21,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -33,6 +34,7 @@ import works.momens.server.minsu.llm.LlmConfigStatus;
 import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.minsu.llm.ModelSelection;
 import works.momens.server.minsu.llm.ModelSelectionPolicy;
+import works.momens.server.workspace.WorkspaceSeedSql;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -56,6 +58,7 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
   @Autowired private SignalDigestGenerationRepository repository;
   @Autowired private MinsuLlmTestFixture llm;
   @Autowired private EntityManager entityManager;
+  @Autowired private TestEntityManager testEntityManager;
 
   @Test
   @DisplayName("요약 대상 시간 범위와 워크스페이스가 모두 일치하는 경우에만 요약 문단을 조회할 수 있다")
@@ -272,8 +275,13 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
         input.coveredFrom());
   }
 
-  private static SignalDigestInput input(Instant from, Instant to, String title) {
-    return new SignalDigestInput(UUID.randomUUID(), UUID.randomUUID(), from, to, signals(title));
+  private SignalDigestInput input(Instant from, Instant to, String title) {
+    return new SignalDigestInput(
+        WorkspaceSeedSql.insertWorkspace(testEntityManager, "ws-" + UUID.randomUUID()),
+        UUID.randomUUID(),
+        from,
+        to,
+        signals(title));
   }
 
   private static SignalDigestInput sameRange(SignalDigestInput input, String title) {
