@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -69,7 +70,12 @@ public class AppleIdentityTokenVerifier {
     try {
       return decoder.decode(token);
     } catch (BadJwtException e) {
-      log.warn("apple token rejected: token={} reason={}", tokenType, e.getMessage());
+      // 서명 검증 전에 발생한 예외의 메시지에는 외부에서 전달한 토큰의 값이 포함될 수 있으므로, 미리 정의한 거부 사유만 기록합니다.
+      String reason =
+          e instanceof JwtValidationException
+              ? e.getMessage()
+              : "malformed token or invalid signature";
+      log.warn("apple token rejected: token={} reason={}", tokenType, reason);
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
     } catch (JwtException e) {
       log.warn("apple public key lookup failed: {}", e.getMessage());
