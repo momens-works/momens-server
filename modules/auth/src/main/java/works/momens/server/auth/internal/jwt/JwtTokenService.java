@@ -88,11 +88,13 @@ public class JwtTokenService {
   }
 
   @Transactional
-  public void revoke(String refreshToken) {
+  public Optional<UUID> revoke(String refreshToken) {
     Instant now = clock.instant();
-    findRefreshTokenIfPresent(refreshToken)
+    Optional<RefreshToken> found = findRefreshTokenIfPresent(refreshToken);
+    found
         .filter(current -> current.isActive(now))
         .ifPresent(current -> refreshTokenStore.revoke(current, now));
+    return found.map(RefreshToken::getUserId);
   }
 
   private RefreshToken findRefreshToken(String refreshToken) {

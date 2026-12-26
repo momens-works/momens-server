@@ -37,6 +37,13 @@ file을 표시하고, 목록에 없는 값이 와도 화면이 깨지지 않도�
 앱을 실행할 때 호출해 업데이트가 필요한지 확인합니다. `update_required`가 `true`일 때 사용자에게 업데이트를
 안내하는 방식은 앱에서 결정합니다.
 
+## 로그인
+
+### POST /api/auth/apple/token
+
+- 최초 Apple 인증 요청 시부터 이름과 이메일에 대한 접근 권한을 모두 요청합니다. identity token에 이메일이 포함되어 있지 않으면 `AUTH_APPLE_EMAIL_NOT_VERIFIED`(401) 오류를 반환합니다.
+- Apple은 최초 인증 시에만 사용자 이름을 전달하므로, 앱에서는 모먼스 로그인에 성공할 때까지 이름을 보관해야 합니다. 로그인에 실패하면 Apple 인증부터 다시 진행하고, 새로 발급받은 인증 정보와 기존에 보관한 이름을 함께 전달합니다.
+
 ## 모바일 진입
 
 ### GET /api/mobile/bootstrap
@@ -169,3 +176,10 @@ background/종료 상태의 시스템 표시를 위한 notification과 data payl
 매 전송 직전 설치의 활성 상태·소유자를 다시 확인해 계정 이전 시 이전 사용자의 대기 알림을 취소합니다.
 수신자가 그 사이 workspace 구성원이 아니게 되었으면 대기 알림을 취소합니다.
 동일 사용자의 token 갱신은 최신 token으로 재시도합니다. 운영 한계와 복구는 [운영 준비 대장](../prod-readiness-ledger.md#signal-push-운영)을 따릅니다.
+
+로그아웃할 때 앱은 `POST /api/auth/logout`에 refresh token과 Firebase Installation ID를 함께 보내 세션과 push 연결을 한 번에
+정리합니다. 응답을 받지 못했거나 5xx 응답을 받으면 로그아웃을 완료하지 않고 같은 요청을 다시 보냅니다. 재시도에 refresh token이
+필요하므로 앱에 저장된 토큰은 로그아웃이 성공한 뒤에 지웁니다.
+
+토큰 갱신이 `AUTH_REFRESH_TOKEN_INVALID`로 실패했을 때도 저장된 토큰을 지우기 전에 로그아웃 API를 호출합니다. 만료되었거나 폐기된
+refresh token으로도 push 연결을 해제할 수 있습니다.

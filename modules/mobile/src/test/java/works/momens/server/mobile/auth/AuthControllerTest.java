@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -32,6 +33,7 @@ class AuthControllerTest {
 
   @Autowired private MockMvc mockMvc;
   @MockitoBean private MobileAuthService mobileAuthService;
+  @MockitoBean private LogoutService logoutService;
 
   @Test
   @DisplayName("Google ID 토큰 교환은 access·refresh 토큰을 snake_case로 응답한다")
@@ -96,8 +98,8 @@ class AuthControllerTest {
   }
 
   @Test
-  @DisplayName("로그아웃은 refresh token을 폐기한다")
-  void logoutRevokesRefreshToken() throws Exception {
+  @DisplayName("설치 ID가 없는 로그아웃은 refresh token만 전달한다")
+  void logoutWithoutInstallationId() throws Exception {
     mockMvc
         .perform(
             post("/api/auth/logout")
@@ -107,7 +109,40 @@ class AuthControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.message").value("logged out"));
 
-    verify(mobileAuthService).logout("refresh-token");
+    verify(logoutService).logout("refresh-token", null);
+  }
+
+  @Test
+  @DisplayName("로그아웃은 refresh token과 설치 ID를 함께 전달한다")
+  void logoutWithInstallationId() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/auth/logout")
+                .header(API_VERSION_HEADER, API_VERSION)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"refresh_token\":\"refresh-token\",\"firebase_installation_id\":\"fid\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.message").value("logged out"));
+
+    verify(logoutService).logout("refresh-token", "fid");
+  }
+
+  @Test
+  @Timeout(5)
+  @DisplayName("줄바꿈으로 끝나는 긴 설치 ID도 입력 길이에 비례한 시간 안에 검증한다")
+  void logoutValidatesLongInstallationIdInLinearTime() throws Exception {
+    String installationId = "a".repeat(50_000) + "\\n";
+
+    mockMvc
+        .perform(
+            post("/api/auth/logout")
+                .header(API_VERSION_HEADER, API_VERSION)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"refresh_token\":\"refresh-token\",\"firebase_installation_id\":\"%s\"}"
+                        .formatted(installationId)))
+        .andExpect(status().isOk());
   }
 
   @TestConfiguration

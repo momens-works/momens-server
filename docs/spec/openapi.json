@@ -97,6 +97,55 @@
         ],
         "type" : "object"
       },
+      "AppleTokenRequest" : {
+        "description" : "모바일 Apple 로그인 요청",
+        "properties" : {
+          "authorization_code" : {
+            "description" : "Sign in with Apple 인증 과정에서 발급받은 인가 코드입니다. 한 번만 사용할 수 있습니다.",
+            "example" : "c1a2b3d4e5f6.0.mrtx.AbCd...",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "device" : {
+            "description" : "클라이언트 기기 식별용 표시값",
+            "example" : "iPhone 15 Pro",
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "identity_token" : {
+            "description" : "Sign in with Apple 인증 과정에서 발급받은 identity token",
+            "example" : "eyJraWQiOiJXNldjT0tC...",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Apple에서 전달받은 사용자 이름입니다. 신규 계정 생성 시에만 반영하며, 이름이 없으면 이메일을 이름으로 사용합니다.",
+            "example" : "홍길동",
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "nonce" : {
+            "description" : "Apple 인증을 요청할 때마다 새로 생성하는 nonce의 원본 값입니다. Apple에는 이 값의 SHA-256 해시를 소문자 16진수 문자열로 전달합니다.",
+            "example" : "5f0c2b1e-8d3a-4c57-9b6e-2a7d1f4e8c90",
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "authorization_code",
+          "identity_token",
+          "nonce"
+        ],
+        "type" : "object"
+      },
       "AssigneeResponse" : {
         "description" : "담당자",
         "properties" : {
@@ -1559,6 +1608,15 @@
       "LogoutRequest" : {
         "description" : "로그아웃 요청",
         "properties" : {
+          "firebase_installation_id" : {
+            "description" : "로그아웃하는 기기의 Firebase Installation ID",
+            "example" : "cXyZ1234567890AbCdEfGh",
+            "pattern" : "\\s*\\S[\\s\\S]*",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "refresh_token" : {
             "description" : "폐기할 refresh token",
             "example" : "mF_9.B5f-4.1JqM",
@@ -3910,7 +3968,7 @@
             "example" : "홍길동",
             "maxLength" : 255,
             "minLength" : 0,
-            "pattern" : "(?U).*\\S.*",
+            "pattern" : "(?U)[^\\S\\r\\n]*\\S.*",
             "type" : [
               "string",
               "null"
@@ -5120,6 +5178,303 @@
         ]
       }
     },
+    "/api/auth/apple/token" : {
+      "post" : {
+        "description" : "Apple 인증 정보를 검증하고 Momens access token과 refresh token을 발급합니다. Apple 계정에 연결된 모먼스 계정이 없으면 신규 계정을 생성합니다. 동일한 이메일을 사용하는 Google 계정이 있더라도 별도의 계정으로 관리합니다.",
+        "operationId" : "loginWithAppleToken",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AppleTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "토큰 발급 성공"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_APPLE_EMAIL_NOT_VERIFIED" : {
+                    "description" : "Apple 계정의 이메일 인증이 완료되지 않았습니다.",
+                    "summary" : "AUTH_APPLE_EMAIL_NOT_VERIFIED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_EMAIL_NOT_VERIFIED",
+                        "message" : "Apple 계정의 이메일 인증이 완료되지 않았습니다."
+                      }
+                    }
+                  },
+                  "AUTH_APPLE_TOKEN_INVALID" : {
+                    "description" : "Apple 인증 정보가 유효하지 않습니다.",
+                    "summary" : "AUTH_APPLE_TOKEN_INVALID",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_TOKEN_INVALID",
+                        "message" : "Apple 인증 정보가 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "USER_NOT_FOUND" : {
+                    "description" : "사용자를 찾을 수 없습니다.",
+                    "summary" : "USER_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "USER_NOT_FOUND",
+                        "message" : "사용자를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_APPLE_UNCONFIGURED" : {
+                    "description" : "Apple 로그인 설정이 완료되지 않았습니다.",
+                    "summary" : "AUTH_APPLE_UNCONFIGURED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_UNCONFIGURED",
+                        "message" : "Apple 로그인 설정이 완료되지 않았습니다."
+                      }
+                    }
+                  },
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_APPLE_EXCHANGE_FAILED" : {
+                    "description" : "Apple 서버 요청에 실패했습니다.",
+                    "summary" : "AUTH_APPLE_EXCHANGE_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_EXCHANGE_FAILED",
+                        "message" : "Apple 서버 요청에 실패했습니다."
+                      }
+                    }
+                  },
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "security" : [ ],
+        "summary" : "모바일 Apple 로그인",
+        "tags" : [
+          "Auth"
+        ]
+      }
+    },
     "/api/auth/google/callback" : {
       "get" : {
         "description" : "code를 교환해 WEB 세션 토큰을 발급합니다. 성공: access/refresh HttpOnly 쿠키 설정 후 success-uri로 리다이렉트. 실패: `failure-uri`로 리다이렉트하며 `?error=`에 다음 값 중 하나를 전달합니다. `invalid_state`: state·PKCE 쿠키나 state가 없거나 일치하지 않음, 또는 code 누락. `email_not_verified`: Google 계정 이메일이 검증되지 않음. `google_error`: code 교환 또는 사용자 정보 조회 실패, 또는 사용자 정보에 sub·email·email_verified가 없음. `server_error`: 그 밖의 예기치 못한 오류.",
@@ -5485,7 +5840,7 @@
     },
     "/api/auth/logout" : {
       "post" : {
-        "description" : "Refresh token을 폐기합니다.",
+        "description" : "Refresh token을 폐기하고, Firebase Installation ID를 보내면 그 token의 사용자가 소유한 설치의 push 연결도 함께 해제합니다. 처리 중 하나라도 실패하면 둘 다 반영하지 않습니다. 이미 폐기되었거나 만료된 refresh token으로도 push 연결을 해제하므로 같은 요청을 다시 보낼 수 있습니다. 서버에 기록이 없는 refresh token이면 push 연결을 바꾸지 않고 200으로 응답합니다.",
         "operationId" : "logout",
         "parameters" : [
           {
@@ -8507,7 +8862,7 @@
     },
     "/api/me/push-devices/{firebaseInstallationId}" : {
       "delete" : {
-        "description" : "현재 인증 사용자가 소유한 설치를 비활성화합니다. Android 앱은 로그아웃 직전에 호출합니다. 이미 비활성화됐거나 없는 설치도 204로 멱등 처리하며, 다른 사용자가 소유한 활성 설치는 해제하지 않습니다.",
+        "description" : "현재 인증 사용자가 소유한 설치를 비활성화합니다. 로그아웃할 때는 로그아웃 API로 함께 해제할 수 있습니다. 이미 비활성화됐거나 없는 설치도 204로 멱등 처리하며, 다른 사용자가 소유한 활성 설치는 해제하지 않습니다.",
         "operationId" : "unregisterPushDevice",
         "parameters" : [
           {

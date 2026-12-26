@@ -20,7 +20,7 @@ dependencies {
     // 태스크 관련자료는 context(태스크와 연결된 source_ref 식별자)와 source(원본 정보)를 조합해 구성합니다(MOM-0779).
     implementation project(':context')
     implementation project(':source')
-    // push 설치 등록·해제 HTTP 표면이 notification public API에 위임합니다(MOM-0690).
+    // push 설치 등록·해제 HTTP 표면(MOM-0690)과 로그아웃이 notification public API에 위임합니다.
     implementation project(':notification')
     // 태스크 상세가 draft 생성 상태를 함께 내려줍니다(MOM-0822). 상태를 읽는 쪽이 조합 표면이어야 하는
     // 이유는 task 상세를 소유한 project에서 minsu를 부르면 minsu → project와 맞물려 순환이 되기 때문입니다.

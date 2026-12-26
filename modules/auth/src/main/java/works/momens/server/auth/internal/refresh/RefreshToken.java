@@ -13,7 +13,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import works.momens.server.common.persistence.BaseEntity;
 
-/** 서버 저장형 refresh token 세션 원장(ADR-0005). 원문 token은 저장하지 않고 해시만 저장합니다. */
+/**
+ * 서버 저장형 refresh token 세션 원장(ADR-0005). 원문 token은 저장하지 않고 해시만 저장합니다.
+ *
+ * <p>로그아웃은 폐기되었거나 만료된 행에서도 소유자를 찾아 push 연결을 해제합니다. 행을 지운 token으로는 해제하지 못하고도 성공으로 응답하므로, 만료된 행을 정리할
+ * 때는 이를 고려해 보존 기간을 정합니다.
+ */
 @Getter
 @Entity
 @Table(name = "refresh_tokens")
