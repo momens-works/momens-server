@@ -13,5 +13,5 @@ public record LogoutRequest(
                 "로그아웃하는 기기의 Firebase Installation ID. 보내면 refresh token의 사용자가 소유한 이 설치의 push 연결도 해제합니다.",
             example = "cXyZ1234567890AbCdEfGh",
             nullable = true)
-        @Pattern(regexp = "(?U).*\\S.*")
+        @Pattern(regexp = ".*\\S.*")
         String firebaseInstallationId) {}
