@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.util.List;
 import java.util.Map;
@@ -214,6 +215,30 @@ class SourceConnectionWriterIntegrationTest extends AbstractPostgresIntegrationT
       start.countDown();
     }
     verify(cleaner).delete(id, "wh-1");
+  }
+
+  @Test
+  @DisplayName("워크스페이스를 삭제할 때 비활성화하지 않은 Figma 연결의 webhook만 정리를 예약한다")
+  void schedulesCleanupOnlyForWebhooksStillRegistered() {
+    UUID active = insert("FIGMA", "ACTIVE");
+    UUID error = insert("FIGMA", "ERROR");
+    insert("FIGMA", "DISABLED");
+    insert("GITHUB", "ACTIVE");
+
+    transactions.executeWithoutResult(tx -> writer.deleteWebhooksAfterCommit(workspaceId));
+
+    verify(cleaner).deleteAfterCommit(active, "wh-1");
+    verify(cleaner).deleteAfterCommit(error, "wh-1");
+    verifyNoMoreInteractions(cleaner);
+  }
+
+  @Test
+  @DisplayName("트랜잭션 없이 워크스페이스의 webhook 정리를 예약하면 거부한다")
+  void refusesToScheduleCleanupWithoutTransaction() {
+    insert("FIGMA", "ACTIVE");
+    assertThatThrownBy(() -> writer.deleteWebhooksAfterCommit(workspaceId))
+        .isInstanceOf(IllegalTransactionStateException.class);
+    verifyNoInteractions(cleaner);
   }
 
   private String disableTogether(UUID id, CountDownLatch ready, CountDownLatch start)
