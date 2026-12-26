@@ -10,6 +10,7 @@ import java.security.Principal;
 import java.util.UUID;
 import works.momens.server.common.api.ApiException;
 import works.momens.server.common.api.CommonErrorCode;
+import works.momens.server.web.dto.response.WebMessageResponse;
 import works.momens.server.web.workspace.dto.request.CreateWorkspaceRequest;
 import works.momens.server.web.workspace.dto.request.UpdateWorkspaceRequest;
 import works.momens.server.web.workspace.dto.response.WorkspaceListResponse;
@@ -117,4 +118,21 @@ interface WorkspaceControllerDocs {
       @Parameter(description = "워크스페이스 식별자") UUID workspaceId,
       UpdateWorkspaceRequest request,
       Principal principal);
+
+  @Operation(
+      operationId = "deleteWorkspace",
+      summary = "워크스페이스 삭제",
+      description =
+          "owner가 워크스페이스와 그 안의 데이터를 삭제합니다. 삭제한 데이터는 복구할 수 없습니다."
+              + " 연결된 외부 서비스에는 권한 해제를 요청하지 않습니다.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "삭제 성공",
+      content = @Content(schema = @Schema(implementation = WebMessageResponse.class)))
+  @ApiException(
+      value = WorkspaceErrorCode.class,
+      codes = {"WORKSPACE_NOT_FOUND"})
+  @ApiException(CommonErrorCode.class)
+  WebMessageResponse delete(
+      @Parameter(description = "워크스페이스 식별자") UUID workspaceId, Principal principal);
 }

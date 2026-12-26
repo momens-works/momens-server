@@ -10,11 +10,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.minsu.SignalDigestInput;
 import works.momens.server.minsu.llm.MinsuJson;
+import works.momens.server.workspace.WorkspaceSeedSql;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -28,6 +30,7 @@ class SignalDigestEnrollmentIntegrationTest extends AbstractPostgresIntegrationT
   private static final Instant ENDED_TO = Instant.parse("2000-01-02T21:00:00Z");
 
   @Autowired private SignalDigestGenerationRepository repository;
+  @Autowired private TestEntityManager entityManager;
 
   @Test
   @DisplayName("기능이 비활성화된 경우 생성 요청을 접수해도 요약 문단 행을 생성하지 않는다")
@@ -85,9 +88,9 @@ class SignalDigestEnrollmentIntegrationTest extends AbstractPostgresIntegrationT
         .toList();
   }
 
-  private static SignalDigestInput input(Instant coveredFrom, Instant coveredTo, String title) {
+  private SignalDigestInput input(Instant coveredFrom, Instant coveredTo, String title) {
     return new SignalDigestInput(
-        UUID.randomUUID(),
+        WorkspaceSeedSql.insertWorkspace(entityManager, "ws-" + UUID.randomUUID()),
         UUID.randomUUID(),
         coveredFrom,
         coveredTo,

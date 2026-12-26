@@ -66,9 +66,14 @@ class SignalDigestGenerationLedger {
     return claimed;
   }
 
+  /** 생성하는 동안 워크스페이스가 삭제되면 행도 함께 지워집니다. 예외를 던지면 같은 배치의 나머지 결과도 기록되지 않으므로 무시합니다. */
   @Transactional
   void record(ClaimedGeneration claim, SignalDigestAttempt.Result result) {
-    SignalDigestGeneration digest = repository.lockById(claim.id()).orElseThrow();
+    SignalDigestGeneration digest = repository.lockById(claim.id()).orElse(null);
+    if (digest == null) {
+      log.info("삭제된 요약 문단의 생성 결과를 무시합니다. id={}", claim.id());
+      return;
+    }
     if (!digest.isClaimedBy(claim.claimToken())) {
       log.warn("만료된 claim의 요약 문단 생성 결과를 무시합니다. id={}", claim.id());
       return;

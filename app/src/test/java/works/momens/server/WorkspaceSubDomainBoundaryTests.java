@@ -46,8 +46,9 @@ class WorkspaceSubDomainBoundaryTests {
    * <p>허용되는 의존 방향은 {@code core}에서 {@code membership}으로 향하는 경우와 {@code invitation}에서 {@code core},
    * {@code membership}, {@code email}로 향하는 경우뿐입니다.
    *
-   * <p>{@code core}가 {@code membership}을 참조하는 이유는 두 가지입니다. 워크스페이스를 생성할 때 요청자를 owner 멤버로 등록하고, 사용자가
-   * 속한 워크스페이스를 조회할 때 먼저 멤버십을 확인하기 때문입니다. {@code membership}과 {@code label}은 다른 하위 도메인을 참조하지 않습니다.
+   * <p>{@code core}가 {@code membership}을 참조하는 이유는 세 가지입니다. 워크스페이스를 생성할 때 요청자를 owner 멤버로 등록하고, 사용자가
+   * 속한 워크스페이스를 조회할 때 먼저 멤버십을 확인하고, 워크스페이스를 삭제할 때 owner의 멤버십을 잠그기 때문입니다. {@code membership}과 {@code
+   * label}은 다른 하위 도메인을 참조하지 않습니다.
    */
   @Test
   @DisplayName("workspace 하위 도메인은 허용된 방향으로만 의존한다")

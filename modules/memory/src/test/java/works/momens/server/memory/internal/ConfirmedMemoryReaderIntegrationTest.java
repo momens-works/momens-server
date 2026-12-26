@@ -198,7 +198,7 @@ class ConfirmedMemoryReaderIntegrationTest extends AbstractPostgresIntegrationTe
     private final UUID workspaceId;
 
     private Fixture() {
-      this.workspaceId = UUID.randomUUID();
+      this.workspaceId = MemorySeedSql.insertWorkspace(entityManager);
     }
 
     private UUID insertMemory(String title, String status, Instant createdAt) {

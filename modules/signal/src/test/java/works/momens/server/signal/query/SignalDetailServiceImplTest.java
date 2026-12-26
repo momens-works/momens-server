@@ -25,6 +25,7 @@ import works.momens.server.signal.SignalDetailService;
 import works.momens.server.signal.SignalErrorCode;
 import works.momens.server.source.SourceRefReader;
 import works.momens.server.source.SourceRefView;
+import works.momens.server.workspace.WorkspaceSeedSql;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
@@ -36,13 +37,13 @@ import works.momens.server.workspace.membership.WorkspaceRole;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
 
-  private static final UUID WORKSPACE_ID = UUID.randomUUID();
   private static final UUID PROJECT_ID = UUID.randomUUID();
   private static final UUID CALLER_ID = UUID.randomUUID();
 
   @Autowired private SignalRepository signalRepository;
   @Autowired private SignalEvidenceRepository signalEvidenceRepository;
   @Autowired private TestEntityManager entityManager;
+  private UUID workspaceId;
 
   private final WorkspaceMembershipReader workspaceMembershipReader =
       mock(WorkspaceMembershipReader.class);
@@ -51,6 +52,7 @@ class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
 
   @BeforeEach
   void setUp() {
+    workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "ws-" + UUID.randomUUID());
     signalDetailService =
         new SignalDetailServiceImpl(
             signalRepository, signalEvidenceRepository, workspaceMembershipReader, sourceRefReader);
@@ -81,7 +83,7 @@ class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
   @DisplayName("workspace 멤버가 아니면 AUTH_FORBIDDEN을 던진다")
   void throwsForbiddenWhenNotMember() {
     UUID signalId = insertSignal();
-    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID)).thenReturn(Optional.empty());
+    when(workspaceMembershipReader.roleOf(workspaceId, CALLER_ID)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> signalDetailService.getDetail(signalId, CALLER_ID))
         .isInstanceOf(BusinessException.class)
@@ -100,7 +102,7 @@ class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
     insertEvidence(signalId, ref0, 0, "대상0", "변화0", "영향0");
     insertEvidence(signalId, missing, 2, "대상x", "변화x", "영향x");
 
-    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID))
+    when(workspaceMembershipReader.roleOf(workspaceId, CALLER_ID))
         .thenReturn(Optional.of(WorkspaceRole.MEMBER));
     // missing은 source 원본이 반환되지 않아 제외된다.
     when(sourceRefReader.findByIds(any(), any()))
@@ -143,7 +145,7 @@ class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
     insertEvidence(signalId, high, 0, "대상h", "변화h", "영향h");
     insertEvidence(signalId, low, 0, "대상l", "변화l", "영향l");
 
-    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID))
+    when(workspaceMembershipReader.roleOf(workspaceId, CALLER_ID))
         .thenReturn(Optional.of(WorkspaceRole.MEMBER));
     when(sourceRefReader.findByIds(any(), any()))
         .thenReturn(
@@ -166,7 +168,7 @@ class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
             "INSERT INTO signals (id, workspace_id, project_id, type, title, description)"
                 + " VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
         .setParameter(1, id)
-        .setParameter(2, WORKSPACE_ID)
+        .setParameter(2, workspaceId)
         .setParameter(3, PROJECT_ID)
         .setParameter(4, "risk")
         .setParameter(5, "제목")
@@ -183,7 +185,7 @@ class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
             "INSERT INTO signal_actions (id, workspace_id, signal_id, action_type,"
                 + " processed_by_user_id) VALUES (?1, ?2, ?3, ?4, ?5)")
         .setParameter(1, UUID.randomUUID())
-        .setParameter(2, WORKSPACE_ID)
+        .setParameter(2, workspaceId)
         .setParameter(3, signalId)
         .setParameter(4, "dismiss")
         .setParameter(5, UUID.randomUUID())
@@ -198,7 +200,7 @@ class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
         .createNativeQuery(
             "INSERT INTO signal_evidence (workspace_id, signal_id, source_ref_id, sort_order,"
                 + " target, \"change\", impact) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
-        .setParameter(1, WORKSPACE_ID)
+        .setParameter(1, workspaceId)
         .setParameter(2, signalId)
         .setParameter(3, sourceRefId)
         .setParameter(4, sortOrder)

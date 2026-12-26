@@ -26,6 +26,8 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionSynchronizationUtils;
 import org.springframework.web.client.RestClient;
 import works.momens.server.source.connection.SourceCredential;
 import works.momens.server.source.connection.SourceCredentialRepository;
@@ -46,6 +48,8 @@ class FigmaWebhookCleanerTest {
   private HttpServer server;
   private FigmaWebhookCleaner cleaner;
   private CountDownLatch respond;
+  private final CountDownLatch received = new CountDownLatch(1);
+  private final AtomicReference<Thread> callingThread = new AtomicReference<>();
 
   @BeforeEach
   void setUp() throws Exception {
@@ -57,6 +61,7 @@ class FigmaWebhookCleanerTest {
           calls.incrementAndGet();
           authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
           request.set(exchange.getRequestMethod() + " " + exchange.getRequestURI().getRawPath());
+          received.countDown();
           try {
             respond.await(2, TimeUnit.SECONDS);
             byte[] body = "provider-private-response".getBytes(StandardCharsets.UTF_8);
@@ -80,6 +85,10 @@ class FigmaWebhookCleanerTest {
                 RestClient.builder()
                     .baseUrl("http://localhost:" + server.getAddress().getPort())
                     .requestFactory(factory)
+                    .requestInterceptor((outgoing, body, execution) -> {
+                      callingThread.set(Thread.currentThread());
+                      return execution.execute(outgoing, body);
+                    })
                     .build()));
     stored(encryptor.encrypt("private-access-token"));
   }
@@ -158,6 +167,26 @@ class FigmaWebhookCleanerTest {
     assertThat(output)
         .contains("failureType=DataAccessResourceFailureException")
         .doesNotContain("private-database-details");
+  }
+
+  @Test
+  @DisplayName("commit한 뒤에 미리 읽은 토큰으로 webhook을 삭제하며, DB 커넥션을 쥔 스레드에서 호출하지 않는다")
+  void deletesAfterCommitOnAnotherThreadWithTokenReadBeforehand() throws Exception {
+    TransactionSynchronizationManager.initSynchronization();
+    try {
+      cleaner.deleteAfterCommit(connectionId, "wh-123");
+      when(credentials.findById(connectionId)).thenReturn(Optional.empty());
+      assertThat(calls.get()).isZero();
+
+      TransactionSynchronizationUtils.triggerAfterCommit();
+
+      assertThat(received.await(5, TimeUnit.SECONDS)).isTrue();
+      assertThat(callingThread.get()).isNotEqualTo(Thread.currentThread());
+      assertThat(request.get()).isEqualTo("DELETE /v2/webhooks/wh-123");
+      assertThat(authorization.get()).isEqualTo("Bearer private-access-token");
+    } finally {
+      TransactionSynchronizationManager.clearSynchronization();
+    }
   }
 
   private void stored(byte[] ciphertext) {

@@ -20,6 +20,8 @@ import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.ErrorCode;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.user.UserService;
+import works.momens.server.workspace.core.DeleteWorkspaceCommand;
+import works.momens.server.workspace.core.WorkspaceDeleter;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.ChangeMembershipRoleCommand;
 import works.momens.server.workspace.membership.LeaveWorkspaceCommand;
@@ -28,11 +30,12 @@ import works.momens.server.workspace.membership.RemoveMembershipCommand;
 import works.momens.server.workspace.membership.TransferOwnershipCommand;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 
-/** 소유권 이전과 멤버십 변경이 동시에 진행되더라도 워크스페이스의 owner가 한 명으로 유지되는지 검증합니다. */
+/** 소유권 이전이 멤버십 변경이나 워크스페이스 삭제와 동시에 진행되더라도 owner가 한 명으로 유지되고, owner만 삭제하는지 검증합니다. */
 @SpringBootTest
 class WorkspaceOwnershipConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private WorkspaceMembershipWriter workspaceMembershipWriter;
+  @Autowired private WorkspaceDeleter workspaceDeleter;
   @Autowired private UserService userService;
   @Autowired private JdbcTemplate jdbcTemplate;
   @Autowired private PlatformTransactionManager transactionManager;
@@ -120,6 +123,30 @@ class WorkspaceOwnershipConcurrencyIntegrationTest extends AbstractPostgresInteg
                 UUID.class,
                 workspaceId))
         .containsExactly(owner);
+  }
+
+  @Test
+  @DisplayName("소유권을 이전하는 중에 기존 owner가 삭제하면 이전이 커밋된 뒤 거부되고 워크스페이스가 남는다")
+  void deletionByPreviousOwnerIsForbidden() {
+    ErrorCode rejected =
+        rejectionWhileTransferring(
+            () -> workspaceDeleter.delete(new DeleteWorkspaceCommand(workspaceId, owner)));
+
+    assertThat(rejected).isEqualTo(CommonErrorCode.AUTH_FORBIDDEN);
+    assertOnlyTargetIsOwner();
+  }
+
+  @Test
+  @DisplayName("삭제하는 중에 소유권을 이전하면 삭제가 커밋된 뒤 거부된다")
+  void transferDuringDeletionIsForbidden() {
+    ErrorCode rejected =
+        rejectionWhile(
+            () -> workspaceDeleter.delete(new DeleteWorkspaceCommand(workspaceId, owner)),
+            () ->
+                workspaceMembershipWriter.transferOwnership(
+                    new TransferOwnershipCommand(workspaceId, owner, target)));
+
+    assertThat(rejected).isEqualTo(CommonErrorCode.AUTH_FORBIDDEN);
   }
 
   /** owner에서 target으로의 이전을 커밋하기 전에 concurrent를 실행하고, 잠금을 기다리게 한 뒤 커밋합니다. */

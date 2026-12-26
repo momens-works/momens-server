@@ -139,10 +139,16 @@ class TaskDraftGenerationLedger {
    *
    * <p>claim token이 다르면 그 결과는 stale이므로 버린다. lease가 만료돼 다른 worker가 재claim한 뒤 이전 실행이 뒤늦게 돌아오는 경우이고,
    * at-least-once와 만료 lease를 택한 이상 정상 동작이다.
+   *
+   * <p>생성하는 동안 워크스페이스가 삭제되면 원장도 함께 지워진다. 예외를 던지면 같은 배치의 나머지 결과도 기록되지 않으므로 버리고 돌아간다.
    */
   @Transactional
   public void record(ClaimedGeneration claim, AsyncGenerationResult result) {
-    TaskDraftGeneration generation = repository.lockById(claim.id()).orElseThrow();
+    TaskDraftGeneration generation = repository.lockById(claim.id()).orElse(null);
+    if (generation == null) {
+      log.info("원장이 삭제된 minsu claim 결과 무시 taskId={} outcome={}", claim.taskId(), result.outcome());
+      return;
+    }
     if (!generation.isClaimedBy(claim.claimToken())) {
       observability.recordStaleResult();
       log.warn("만료된 minsu claim 결과 무시 taskId={} outcome={}", claim.taskId(), result.outcome());

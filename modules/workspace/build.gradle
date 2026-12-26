@@ -15,6 +15,8 @@ dependencies {
     implementation project(':common')
     // 초대 흐름이 초대한 사람과 초대 대상 사용자를 조회합니다(MOM-0865).
     implementation project(':user')
+    // 워크스페이스 삭제 이벤트를 삭제와 같은 트랜잭션에 기록합니다.
+    implementation project(':outbox')
 
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-validation'

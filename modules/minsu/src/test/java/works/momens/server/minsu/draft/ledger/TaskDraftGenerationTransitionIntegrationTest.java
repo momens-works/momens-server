@@ -15,6 +15,7 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.workspace.WorkspaceSeedSql;
 
 /**
  * 엔티티 전이가 DB CHECK를 통과하는지 검증한다. 제약을 일부러 위반하는 {@link TaskDraftGenerationRepositoryIntegrationTest}와
@@ -143,7 +144,8 @@ class TaskDraftGenerationTransitionIntegrationTest extends AbstractPostgresInteg
     TaskDraftGeneration saved =
         repository.save(
             TaskDraftGeneration.builder()
-                .workspaceId(UUID.randomUUID())
+                .workspaceId(
+                    WorkspaceSeedSql.insertWorkspace(entityManager, "ws-" + UUID.randomUUID()))
                 .taskId(UUID.randomUUID())
                 .signalTitle("결제 실패율이 올라감")
                 .signalType("risk")

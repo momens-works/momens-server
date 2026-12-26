@@ -16,10 +16,11 @@ import works.momens.server.source.SourceConnectionWriter;
 import works.momens.server.source.SourceErrorCode;
 import works.momens.server.source.connection.oauth.FigmaConnectionConfigurator;
 import works.momens.server.source.connection.oauth.FigmaWebhookCleaner;
+import works.momens.server.workspace.core.WorkspaceWebhookCleaner;
 
 @Service
 @RequiredArgsConstructor
-class SourceConnectionWriterImpl implements SourceConnectionWriter {
+class SourceConnectionWriterImpl implements SourceConnectionWriter, WorkspaceWebhookCleaner {
 
   private final SourceConnectionRepository sourceConnectionRepository;
   private final TransactionTemplate transactionTemplate;
@@ -52,15 +53,24 @@ class SourceConnectionWriterImpl implements SourceConnectionWriter {
           }
           sourceConnectionRepository.disable(
               connectionId, SourceConnectionStatus.DISABLED, Instant.now());
-          if (!"FIGMA".equals(connection.getSourceType()) || connection.getMetadata() == null) {
-            return null;
-          }
-          Object value = connection.getMetadata().get("webhook_id");
-          return value instanceof String id && !id.isBlank() ? id.strip() : null;
+          return figmaWebhookId(connection);
         });
     // commit 실패 시 도달하지 않습니다. HTTP 호출 중에는 DB 행 잠금을 유지하지 않습니다.
     if (webhookId != null) {
       figmaWebhookCleaner.delete(connectionId, webhookId);
+    }
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void deleteAfterCommit(UUID workspaceId) {
+    // 잠그지 않으면 읽은 뒤에 재설정이 등록한 새 webhook이 정리에서 빠집니다.
+    for (SourceConnection connection : sourceConnectionRepository.findAllForUpdate(workspaceId)) {
+      String webhookId = figmaWebhookId(connection);
+      // 비활성화할 때 webhook 삭제가 실패했을 수 있어 DISABLED 연결도 정리합니다.
+      if (webhookId != null) {
+        figmaWebhookCleaner.deleteAfterCommit(connection.getId(), webhookId);
+      }
     }
   }
 
@@ -72,5 +82,13 @@ class SourceConnectionWriterImpl implements SourceConnectionWriter {
           SourceErrorCode.SOURCE_CONNECTION_NOT_FOUND,
           Map.of("source_connection_id", connectionId.toString()));
     }
+  }
+
+  private static String figmaWebhookId(SourceConnection connection) {
+    if (!"FIGMA".equals(connection.getSourceType()) || connection.getMetadata() == null) {
+      return null;
+    }
+    Object value = connection.getMetadata().get("webhook_id");
+    return value instanceof String id && !id.isBlank() ? id.strip() : null;
   }
 }

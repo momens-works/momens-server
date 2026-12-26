@@ -10,7 +10,9 @@ import works.momens.server.common.api.BusinessException;
 import works.momens.server.onboarding.WorkspaceOnboarding;
 import works.momens.server.web.WorkspaceAccessChecker;
 import works.momens.server.workspace.core.CreateWorkspaceCommand;
+import works.momens.server.workspace.core.DeleteWorkspaceCommand;
 import works.momens.server.workspace.core.UpdateWorkspaceCommand;
+import works.momens.server.workspace.core.WorkspaceDeleter;
 import works.momens.server.workspace.core.WorkspaceDetail;
 import works.momens.server.workspace.core.WorkspaceEditor;
 import works.momens.server.workspace.core.WorkspaceErrorCode;
@@ -35,6 +37,7 @@ class WorkspaceService {
   private final WorkspaceReader workspaceReader;
   private final WorkspaceSlugReader workspaceSlugReader;
   private final WorkspaceEditor workspaceEditor;
+  private final WorkspaceDeleter workspaceDeleter;
   private final WorkspaceAccessChecker workspaceAccessChecker;
   private final WorkspaceOnboarding workspaceOnboarding;
 
@@ -72,5 +75,12 @@ class WorkspaceService {
     workspaceAccessChecker.requireWorkspaceExists(workspaceId);
     workspaceAccessChecker.requireRoleAtLeast(workspaceId, userId, WorkspaceRole.ADMIN);
     return workspaceEditor.update(new UpdateWorkspaceCommand(workspaceId, name, description, slug));
+  }
+
+  @Transactional
+  public void delete(UUID workspaceId, UUID userId) {
+    workspaceAccessChecker.requireWorkspaceExists(workspaceId);
+    workspaceAccessChecker.requireRoleAtLeast(workspaceId, userId, WorkspaceRole.OWNER);
+    workspaceDeleter.delete(new DeleteWorkspaceCommand(workspaceId, userId));
   }
 }

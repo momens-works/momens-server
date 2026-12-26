@@ -21,6 +21,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -33,6 +34,7 @@ import works.momens.server.minsu.llm.LlmConfigStatus;
 import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.minsu.llm.ModelSelection;
 import works.momens.server.minsu.llm.ModelSelectionPolicy;
+import works.momens.server.workspace.WorkspaceSeedSql;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -56,6 +58,7 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
   @Autowired private SignalDigestGenerationRepository repository;
   @Autowired private MinsuLlmTestFixture llm;
   @Autowired private EntityManager entityManager;
+  @Autowired private TestEntityManager testEntityManager;
 
   @Test
   @DisplayName("요약 대상 시간 범위와 워크스페이스가 모두 일치하는 경우에만 요약 문단을 조회할 수 있다")
@@ -118,6 +121,29 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
     ledger.record(current, new SignalDigestAttempt.Result("fresh", GenerationOutcome.GENERATED));
 
     assertThat(summaryOf(input)).contains("fresh");
+  }
+
+  @Test
+  @DisplayName("생성 중에 워크스페이스가 삭제된 결과는 무시하고 다음 결과를 이어서 저장한다")
+  void ignoresResultOfDeletedWorkspaceAndStoresTheNext() {
+    SignalDigestInput deleted = input(TODAY_FROM, TODAY_TO, "first");
+    SignalDigestInput remaining = input(TODAY_FROM, TODAY_TO, "second");
+    generator.enroll(deleted);
+    SignalDigestGenerationLedger.ClaimedGeneration deletedClaim = ledger.claimDue(1).get(0);
+    generator.enroll(remaining);
+    SignalDigestGenerationLedger.ClaimedGeneration remainingClaim = ledger.claimDue(1).get(0);
+    entityManager
+        .createNativeQuery("DELETE FROM workspaces WHERE id = :id")
+        .setParameter("id", deleted.workspaceId())
+        .executeUpdate();
+    entityManager.clear();
+
+    for (var claim : List.of(deletedClaim, remainingClaim)) {
+      ledger.record(claim, new SignalDigestAttempt.Result("summary", GenerationOutcome.GENERATED));
+    }
+
+    assertThat(summaryOf(deleted)).isEmpty();
+    assertThat(summaryOf(remaining)).contains("summary");
   }
 
   @Test
@@ -272,8 +298,13 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
         input.coveredFrom());
   }
 
-  private static SignalDigestInput input(Instant from, Instant to, String title) {
-    return new SignalDigestInput(UUID.randomUUID(), UUID.randomUUID(), from, to, signals(title));
+  private SignalDigestInput input(Instant from, Instant to, String title) {
+    return new SignalDigestInput(
+        WorkspaceSeedSql.insertWorkspace(testEntityManager, "ws-" + UUID.randomUUID()),
+        UUID.randomUUID(),
+        from,
+        to,
+        signals(title));
   }
 
   private static SignalDigestInput sameRange(SignalDigestInput input, String title) {

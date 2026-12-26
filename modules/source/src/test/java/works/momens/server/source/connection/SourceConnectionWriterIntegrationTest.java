@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.util.List;
 import java.util.Map;
@@ -28,6 +29,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -38,6 +40,7 @@ import works.momens.server.source.SourceConnectionWriter;
 import works.momens.server.source.SourceErrorCode;
 import works.momens.server.source.connection.oauth.FigmaConnectionConfigurator;
 import works.momens.server.source.connection.oauth.FigmaWebhookCleaner;
+import works.momens.server.workspace.core.WorkspaceWebhookCleaner;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -49,6 +52,7 @@ import works.momens.server.source.connection.oauth.FigmaWebhookCleaner;
 class SourceConnectionWriterIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private SourceConnectionWriter writer;
+  @Autowired private WorkspaceWebhookCleaner webhookCleaner;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private TransactionTemplate transactions;
   @MockitoBean private FigmaWebhookCleaner cleaner;
@@ -214,6 +218,50 @@ class SourceConnectionWriterIntegrationTest extends AbstractPostgresIntegrationT
       start.countDown();
     }
     verify(cleaner).delete(id, "wh-1");
+  }
+
+  @Test
+  @DisplayName("워크스페이스를 삭제할 때 비활성화한 연결을 포함해 모든 Figma 연결의 webhook 정리를 예약한다")
+  void schedulesCleanupForEveryFigmaWebhook() {
+    UUID active = insert("FIGMA", "ACTIVE");
+    UUID error = insert("FIGMA", "ERROR");
+    UUID disabled = insert("FIGMA", "DISABLED");
+    insert("GITHUB", "ACTIVE");
+
+    transactions.executeWithoutResult(tx -> webhookCleaner.deleteAfterCommit(workspaceId));
+
+    verify(cleaner).deleteAfterCommit(active, "wh-1");
+    verify(cleaner).deleteAfterCommit(error, "wh-1");
+    verify(cleaner).deleteAfterCommit(disabled, "wh-1");
+    verifyNoMoreInteractions(cleaner);
+  }
+
+  @Test
+  @DisplayName("webhook 정리를 예약한 뒤에는 워크스페이스 삭제가 끝날 때까지 연결을 변경할 수 없다")
+  void blocksReconfigurationAfterSchedulingCleanup() {
+    UUID id = insert("FIGMA", "ACTIVE");
+    TransactionTemplate other = new TransactionTemplate(transactions.getTransactionManager());
+    other.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+    transactions.executeWithoutResult(tx -> {
+      webhookCleaner.deleteAfterCommit(workspaceId);
+      List<UUID> unlocked =
+          other.execute(inner ->
+              jdbc.queryForList(
+                  "SELECT id FROM source_connections WHERE id = ? FOR UPDATE SKIP LOCKED",
+                  UUID.class,
+                  id));
+      assertThat(unlocked).isEmpty();
+    });
+  }
+
+  @Test
+  @DisplayName("트랜잭션 없이 워크스페이스의 webhook 정리를 예약하면 거부한다")
+  void refusesToScheduleCleanupWithoutTransaction() {
+    insert("FIGMA", "ACTIVE");
+    assertThatThrownBy(() -> webhookCleaner.deleteAfterCommit(workspaceId))
+        .isInstanceOf(IllegalTransactionStateException.class);
+    verifyNoInteractions(cleaner);
   }
 
   private String disableTogether(UUID id, CountDownLatch ready, CountDownLatch start)

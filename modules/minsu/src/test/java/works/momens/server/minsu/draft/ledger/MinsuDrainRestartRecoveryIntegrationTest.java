@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -36,6 +37,7 @@ import works.momens.server.minsu.llm.LlmExecutionProperties;
 import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
+import works.momens.server.workspace.WorkspaceSeedSql;
 
 /**
  * 포화 중 claim이 중단되고 재시작 뒤 lease 만료 원장이 scheduler를 통해 처리되는 연결을 검증한다.
@@ -57,6 +59,7 @@ class MinsuDrainRestartRecoveryIntegrationTest extends AbstractPostgresIntegrati
   @Autowired private TaskDraftGenerationLedger ledger;
   @Autowired private TaskDraftGenerationRepository repository;
   @Autowired private EntityManager entityManager;
+  @Autowired private TestEntityManager testEntityManager;
 
   private final MinsuConfigStatus configStatus = mock(MinsuConfigStatus.class);
   private final AsyncTaskDraftExecutor executor = mock(AsyncTaskDraftExecutor.class);
@@ -169,7 +172,8 @@ class MinsuDrainRestartRecoveryIntegrationTest extends AbstractPostgresIntegrati
     Instant readDeadline = enrolledAt.plus(10, ChronoUnit.MINUTES);
     repository.save(
         TaskDraftGeneration.builder()
-            .workspaceId(UUID.randomUUID())
+            .workspaceId(
+                WorkspaceSeedSql.insertWorkspace(testEntityManager, "ws-" + UUID.randomUUID()))
             .taskId(taskId)
             .signalTitle("결제 실패율이 올라감")
             .signalType("risk")

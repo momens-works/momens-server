@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -39,6 +40,7 @@ import works.momens.server.project.task.TaskDraftApplyResult;
 import works.momens.server.project.task.TaskDraftValues;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
+import works.momens.server.workspace.WorkspaceSeedSql;
 
 /** lease 만료 회수와 백오프 대기를 각각 {@code lease_expires_at}과 {@code next_attempt_at}으로 재현한다. */
 @DataJpaTest
@@ -59,6 +61,7 @@ class TaskDraftGenerationLedgerIntegrationTest extends AbstractPostgresIntegrati
   @Autowired private TaskDraftGenerationLedger ledger;
   @Autowired private TaskDraftGenerationRepository repository;
   @Autowired private EntityManager entityManager;
+  @Autowired private TestEntityManager testEntityManager;
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private FakeTaskDraftApplier applier;
   @Autowired private RecordingOutboxAppender outbox;
@@ -281,6 +284,30 @@ class TaskDraftGenerationLedgerIntegrationTest extends AbstractPostgresIntegrati
         () -> assertThat(reload(taskId).getCompletionReason()).isEqualTo("user_edited"),
         // tasks가 그대로이므로 projection도 바뀔 것이 없다.
         () -> assertThat(outbox.appended()).isEmpty());
+  }
+
+  @Test
+  @DisplayName("생성 중에 워크스페이스가 삭제된 결과는 버리고 다음 결과를 이어서 기록한다")
+  void ignoresResultOfDeletedWorkspaceAndRecordsTheNext() {
+    persistPending();
+    persistPending();
+    List<ClaimedGeneration> claims = ledger.claimDue(10);
+    entityManager
+        .createNativeQuery(
+            "DELETE FROM workspaces WHERE id ="
+                + " (SELECT workspace_id FROM minsu_task_draft_generations WHERE id = :id)")
+        .setParameter("id", claims.getFirst().id())
+        .executeUpdate();
+    entityManager.clear();
+
+    claims.forEach(claim -> ledger.record(claim, result(GenerationOutcome.GENERATED)));
+
+    assertAll(
+        () -> assertThat(repository.findByTaskId(claims.getFirst().taskId())).isEmpty(),
+        () -> assertThat(applier.commands()).hasSize(1),
+        () ->
+            assertThat(reload(claims.getLast().taskId()).getCompletionReason())
+                .isEqualTo("generated"));
   }
 
   @Test
@@ -549,7 +576,8 @@ class TaskDraftGenerationLedgerIntegrationTest extends AbstractPostgresIntegrati
     Instant readDeadline = enrolledAt.plus(10, ChronoUnit.MINUTES);
     repository.save(
         TaskDraftGeneration.builder()
-            .workspaceId(UUID.randomUUID())
+            .workspaceId(
+                WorkspaceSeedSql.insertWorkspace(testEntityManager, "ws-" + UUID.randomUUID()))
             .taskId(taskId)
             .signalTitle("결제 실패율이 올라감")
             .signalType("risk")

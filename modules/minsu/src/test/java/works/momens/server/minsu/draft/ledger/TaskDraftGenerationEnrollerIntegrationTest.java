@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
@@ -27,6 +28,7 @@ import works.momens.server.minsu.llm.LlmExecutionProperties;
 import works.momens.server.minsu.llm.MinsuJson;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
+import works.momens.server.workspace.WorkspaceSeedSql;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -50,11 +52,14 @@ class TaskDraftGenerationEnrollerIntegrationTest extends AbstractPostgresIntegra
       new TaskDraft("결제 실패율 대응", TaskRole.BACKEND, TaskPriority.HIGH);
 
   @Autowired private TaskDraftGenerationRepository repository;
+  @Autowired private TestEntityManager entityManager;
 
   private TaskDraftGenerationEnroller enroller;
+  private UUID workspaceId;
 
   @BeforeEach
   void setUp() {
+    workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "ws-" + UUID.randomUUID());
     enroller =
         new TaskDraftGenerationEnroller(
             repository,
@@ -67,7 +72,6 @@ class TaskDraftGenerationEnrollerIntegrationTest extends AbstractPostgresIntegra
   @DisplayName("convert 시점 snapshot과 baseline을 담은 pending 원장을 적재한다")
   void enrollsPendingLedgerWithSnapshotAndBaseline() {
     UUID taskId = UUID.randomUUID();
-    UUID workspaceId = UUID.randomUUID();
 
     enroller.enroll(enroller.bind(BASELINE, input()), taskId, workspaceId);
 
@@ -95,7 +99,7 @@ class TaskDraftGenerationEnrollerIntegrationTest extends AbstractPostgresIntegra
     UUID taskId = UUID.randomUUID();
     Instant before = repository.currentDatabaseTime();
 
-    enroller.enroll(enroller.bind(BASELINE, input()), taskId, UUID.randomUUID());
+    enroller.enroll(enroller.bind(BASELINE, input()), taskId, workspaceId);
 
     TaskDraftGeneration saved = repository.findByTaskId(taskId).orElseThrow();
     assertAll(
@@ -112,11 +116,11 @@ class TaskDraftGenerationEnrollerIntegrationTest extends AbstractPostgresIntegra
   void wrapsPersistenceFailureInEnrollmentException() {
     UUID taskId = UUID.randomUUID();
     PreparedTaskDraft prepared = enroller.bind(BASELINE, input());
-    enroller.enroll(prepared, taskId, UUID.randomUUID());
+    enroller.enroll(prepared, taskId, workspaceId);
 
     // 상류의 signal_actions UNIQUE(signal_id)가 1차 방어라 실제로는 도달하기 어렵지만, 도달했을 때
     // 호출자의 경합 흡수(DataIntegrityViolationException catch)에 삼켜지지 않아야 한다.
-    assertThatThrownBy(() -> enroller.enroll(prepared, taskId, UUID.randomUUID()))
+    assertThatThrownBy(() -> enroller.enroll(prepared, taskId, workspaceId))
         .isInstanceOf(TaskDraftEnrollmentException.class)
         .hasMessageContaining(taskId.toString());
   }

@@ -135,6 +135,32 @@ class McpGrantWebIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("워크스페이스를 삭제하면 연결이 함께 지워지고 access·refresh를 거부한다")
+  void rejectsConnectionOfDeletedWorkspace() throws Exception {
+    UUID user = user();
+    UUID workspace = workspace(user);
+    jdbc.update("UPDATE workspace_members SET role = 'owner' WHERE workspace_id = ?", workspace);
+    Session session = authorize(user, workspace);
+    Session otherWorkspace = authorize(user, workspace(user));
+    mvc.perform(mcp(session.access())).andExpect(status().isOk());
+
+    mvc.perform(delete("/api/workspaces/" + workspace).cookie(cookie(user)))
+        .andExpect(status().isOk());
+
+    mvc.perform(mcp(session.access())).andExpect(status().isUnauthorized());
+    mvc.perform(refresh(session))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error").value("invalid_grant"));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM mcp_token_families WHERE grant_id = ?",
+                Integer.class,
+                session.grant()))
+        .isZero();
+    mvc.perform(mcp(otherWorkspace.access())).andExpect(status().isOk());
+  }
+
+  @Test
   @DisplayName("비멤버·다른 사용자·다른 워크스페이스는 연결을 조회하거나 폐기할 수 없다")
   void rejectsCrossWorkspaceAndCrossUserAccess() throws Exception {
     UUID owner = user();
