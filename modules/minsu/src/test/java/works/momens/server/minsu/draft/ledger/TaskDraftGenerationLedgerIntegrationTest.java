@@ -287,6 +287,30 @@ class TaskDraftGenerationLedgerIntegrationTest extends AbstractPostgresIntegrati
   }
 
   @Test
+  @DisplayName("생성 중에 워크스페이스가 삭제된 결과는 버리고 다음 결과를 이어서 기록한다")
+  void ignoresResultOfDeletedWorkspaceAndRecordsTheNext() {
+    persistPending();
+    persistPending();
+    List<ClaimedGeneration> claims = ledger.claimDue(10);
+    entityManager
+        .createNativeQuery(
+            "DELETE FROM workspaces WHERE id ="
+                + " (SELECT workspace_id FROM minsu_task_draft_generations WHERE id = :id)")
+        .setParameter("id", claims.getFirst().id())
+        .executeUpdate();
+    entityManager.clear();
+
+    claims.forEach(claim -> ledger.record(claim, result(GenerationOutcome.GENERATED)));
+
+    assertAll(
+        () -> assertThat(repository.findByTaskId(claims.getFirst().taskId())).isEmpty(),
+        () -> assertThat(applier.commands()).hasSize(1),
+        () ->
+            assertThat(reload(claims.getLast().taskId()).getCompletionReason())
+                .isEqualTo("generated"));
+  }
+
+  @Test
   @DisplayName("대상 task가 사라졌으면 task_gone으로 닫고 event를 발행하지 않는다")
   void goneTaskClosesAsTaskGone() {
     UUID taskId = persistPending();
