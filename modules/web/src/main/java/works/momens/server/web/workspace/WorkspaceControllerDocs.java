@@ -123,7 +123,7 @@ interface WorkspaceControllerDocs {
       operationId = "deleteWorkspace",
       summary = "워크스페이스 삭제",
       description =
-          "owner가 워크스페이스와 그 안의 데이터를 모두 삭제합니다. 삭제한 데이터는 복구할 수 없습니다."
+          "owner가 워크스페이스와 그 안의 데이터를 삭제합니다. 삭제한 데이터는 복구할 수 없습니다."
               + " 연결된 외부 서비스에는 권한 해제를 요청하지 않습니다.")
   @ApiResponse(
       responseCode = "200",
