@@ -47,11 +47,6 @@ class MobileAuthServiceImpl implements MobileAuthService {
     return toTokens(jwtTokenService.issueTokenPair(user.id(), ClientType.MOBILE, device));
   }
 
-  /**
-   * Apple 인증 정보가 유효하고 회원 탈퇴에 필요한 Apple refresh token이 안전하게 저장된 경우에만 모먼스 세션을 발급합니다.
-   *
-   * <p>로그인 과정에서 일부 작업이 실패하더라도 동일한 Apple 계정으로 다시 로그인하면 기존 계정을 사용하며, 계정이 중복 생성되지 않습니다.
-   */
   @Override
   public AuthTokens loginWithAppleToken(AppleLoginCommand command) {
     AppleUserInfo appleUser =

@@ -14,6 +14,13 @@ public interface MobileAuthService {
    */
   AuthTokens loginWithGoogleToken(String idToken, String device);
 
+  /**
+   * Apple 인증 정보를 검증하고 MOBILE 세션 토큰을 발급합니다. 유효하지 않은 인증 정보는 {@link
+   * AuthErrorCode#AUTH_APPLE_TOKEN_INVALID}로 거부합니다.
+   *
+   * <p>회원 탈퇴에 필요한 Apple refresh token이 정상적으로 저장된 경우에만 세션을 발급합니다. 로그인 과정에서 일부 작업이 실패하더라도 동일한 Apple
+   * 계정으로 다시 로그인하면 기존 계정을 사용하며, 계정이 중복 생성되지 않습니다.
+   */
   AuthTokens loginWithAppleToken(AppleLoginCommand command);
 
   /** refresh token을 회전합니다. 무효·폐기된 토큰은 {@link AuthErrorCode#AUTH_REFRESH_TOKEN_INVALID}입니다. */
