@@ -30,7 +30,7 @@ import works.momens.server.workspace.membership.RemoveMembershipCommand;
 import works.momens.server.workspace.membership.TransferOwnershipCommand;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 
-/** 소유권 이전과 멤버십 변경이 동시에 진행되더라도 워크스페이스의 owner가 한 명으로 유지되는지 검증합니다. */
+/** 소유권 이전이 멤버십 변경이나 워크스페이스 삭제와 동시에 진행되더라도 owner가 한 명으로 유지되고, owner만 삭제하는지 검증합니다. */
 @SpringBootTest
 class WorkspaceOwnershipConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
 
