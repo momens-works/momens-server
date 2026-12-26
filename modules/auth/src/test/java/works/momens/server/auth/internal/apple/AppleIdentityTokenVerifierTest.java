@@ -39,6 +39,7 @@ class AppleIdentityTokenVerifierTest {
 
   private RSAKey key;
   private HttpServer appleServer;
+  private int keysStatus = 200;
   private AppleIdentityTokenVerifier verifier;
 
   @BeforeEach
@@ -50,7 +51,7 @@ class AppleIdentityTokenVerifierTest {
         "/auth/keys",
         exchange -> {
           exchange.getResponseHeaders().add("Content-Type", "application/json");
-          exchange.sendResponseHeaders(200, jwks.length);
+          exchange.sendResponseHeaders(keysStatus, jwks.length);
           exchange.getResponseBody().write(jwks);
           exchange.close();
         });
@@ -113,6 +114,30 @@ class AppleIdentityTokenVerifierTest {
         invalidClaim("nonce missing", claims -> claims.claim("nonce", null)));
   }
 
+  @Test
+  @DisplayName("Apple 공개 키에 대응하지 않는 키로 서명한 identity token은 AUTH_APPLE_TOKEN_INVALID로 거부한다")
+  void rejectsTokenSignedWithAnotherKey() throws Exception {
+    RSAKey otherKey = new RSAKeyGenerator(2048).keyID(key.getKeyID()).generate();
+    String token = identityToken(otherKey, UnaryOperator.identity());
+
+    assertThatThrownBy(() -> verifier.verify(token, NONCE))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID));
+  }
+
+  @Test
+  @DisplayName("Apple 공개 키 조회에 실패하면 AUTH_APPLE_EXCHANGE_FAILED를 반환한다")
+  void failsWhenAppleKeysAreUnavailable() throws Exception {
+    keysStatus = 503;
+    String token = identityToken(UnaryOperator.identity());
+
+    assertThatThrownBy(() -> verifier.verify(token, NONCE))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_EXCHANGE_FAILED));
+  }
+
   @ParameterizedTest
   @DisplayName("이메일이 없거나 이메일 인증이 완료되지 않았으면 AUTH_APPLE_EMAIL_NOT_VERIFIED로 거부한다")
   @MethodSource("unverifiedEmailClaims")
@@ -154,6 +179,11 @@ class AppleIdentityTokenVerifierTest {
   }
 
   private String identityToken(UnaryOperator<JWTClaimsSet.Builder> customizer) throws Exception {
+    return identityToken(key, customizer);
+  }
+
+  private static String identityToken(
+      RSAKey signingKey, UnaryOperator<JWTClaimsSet.Builder> customizer) throws Exception {
     Instant now = Instant.now();
     JWTClaimsSet.Builder claims =
         new JWTClaimsSet.Builder()
@@ -167,9 +197,9 @@ class AppleIdentityTokenVerifierTest {
             .claim("email_verified", true);
     SignedJWT jwt =
         new SignedJWT(
-            new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(),
+            new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signingKey.getKeyID()).build(),
             customizer.apply(claims).build());
-    jwt.sign(new RSASSASigner(key));
+    jwt.sign(new RSASSASigner(signingKey));
     return jwt.serialize();
   }
 }
