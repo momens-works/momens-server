@@ -10,9 +10,9 @@ import java.util.UUID;
 public interface WorkspaceWebhookCleaner {
 
   /**
-   * 호출자의 트랜잭션이 commit된 뒤 webhook 삭제를 시도합니다. 실패해도 워크스페이스 삭제에는 영향을 주지 않습니다.
+   * 호출자의 트랜잭션이 commit된 뒤 webhook 삭제를 시도합니다. 이 요청이 실패해도 워크스페이스 삭제는 유지됩니다.
    *
-   * <p>정리에 필요한 token이 워크스페이스와 함께 지워지므로 삭제하기 전에 호출해야 합니다.
+   * <p>정리에 필요한 token이 워크스페이스와 함께 지워지므로 삭제하기 전에 호출해야 합니다. token을 읽다가 DB 오류가 나면 호출자의 트랜잭션도 롤백됩니다.
    */
   void deleteAfterCommit(UUID workspaceId);
 }
