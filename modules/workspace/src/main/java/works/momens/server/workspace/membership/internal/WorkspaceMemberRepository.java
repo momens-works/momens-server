@@ -66,6 +66,16 @@ interface WorkspaceMemberRepository extends JpaRepository<WorkspaceMember, Works
       @Param("newRole") String newRole,
       @Param("now") Instant now);
 
+  @Query(
+      value =
+          """
+          SELECT user_id FROM workspace_members
+          WHERE workspace_id = :workspaceId AND user_id = :userId AND role = 'owner'
+          FOR UPDATE
+          """,
+      nativeQuery = true)
+  Optional<UUID> lockOwner(@Param("workspaceId") UUID workspaceId, @Param("userId") UUID userId);
+
   /**
    * owner가 아닌 멤버의 역할을 변경하고 대상 행 수를 반환합니다. 역할이 그대로이면 {@code updated_at}을 유지합니다.
    *

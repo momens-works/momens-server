@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
@@ -110,13 +111,7 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
             WorkspaceRole.ADMIN.value(),
             now);
     if (demoted == 0) {
-      throw new BusinessException(
-          CommonErrorCode.AUTH_FORBIDDEN,
-          Map.of(
-              "workspace_id",
-              workspaceId.toString(),
-              "required_role",
-              WorkspaceRole.OWNER.value()));
+      throw ownerRequired(workspaceId);
     }
     int promoted =
         workspaceMemberRepository.replaceRole(
@@ -130,6 +125,14 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
           workspaceId,
           command.targetUserId(),
           MembershipErrorCode.WORKSPACE_OWNERSHIP_TARGET_NOT_ADMIN);
+    }
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockOwner(UUID workspaceId, UUID ownerUserId) {
+    if (workspaceMemberRepository.lockOwner(workspaceId, ownerUserId).isEmpty()) {
+      throw ownerRequired(workspaceId);
     }
   }
 
@@ -181,5 +184,12 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
           Map.of("workspace_id", workspaceId.toString(), "user_id", targetUserId.toString()));
     }
     return new BusinessException(codeForMember, Map.of("user_id", targetUserId.toString()));
+  }
+
+  private static BusinessException ownerRequired(UUID workspaceId) {
+    return new BusinessException(
+        CommonErrorCode.AUTH_FORBIDDEN,
+        Map.of(
+            "workspace_id", workspaceId.toString(), "required_role", WorkspaceRole.OWNER.value()));
   }
 }
