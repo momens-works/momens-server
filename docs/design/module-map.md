@@ -101,7 +101,8 @@ worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 in
   행의 저장이 실패하면 발급 번호도 함께 되돌립니다.
 - 워크스페이스 삭제는 `workspaces` 행 하나를 지우고, 나머지 데이터는 외래 키의 `ON DELETE CASCADE`로
   함께 지웁니다. 다른 모듈의 삭제 코드는 호출하지 않습니다. `outbox_events`는 삭제 이벤트를 남겨야 하므로
-  외래 키를 두지 않습니다. worker가 소유한 테이블은 이 삭제에 포함되지 않습니다.
+  외래 키를 두지 않습니다. `workspaces`까지 `CASCADE`로 이어지지 않는 테이블은 삭제한 뒤에도 남습니다.
+  이 서버의 `push_deliveries`와 `oauth2_authorization`, worker의 `raw_source_events` 등이 해당합니다.
 - 외부 서비스에 발급된 권한은 해제하지 않고 저장된 토큰만 지웁니다. Figma webhook은 삭제를 commit한 뒤
   `source`가 정리를 시도하며, 정리에 실패해도 워크스페이스 삭제는 유지됩니다.
 
