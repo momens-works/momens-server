@@ -3919,7 +3919,7 @@
             "example" : "홍길동",
             "maxLength" : 255,
             "minLength" : 0,
-            "pattern" : "(?U).*\\S.*",
+            "pattern" : "(?U)[^\\S\\r\\n]*\\S.*",
             "type" : [
               "string",
               "null"
