@@ -34,7 +34,7 @@ public record MobileTaskDetail(
     boolean canDelete,
     long version) {
 
-  public record Assignee(UUID id, String name, String avatarUrl) {}
+  public record Assignee(UUID id, String name, String avatarUrl, boolean deleted) {}
 
   /** 태스크 관련자료 한 건입니다. source_ref에서 조합하는 규칙은 Signal evidence와 같아야 합니다. */
   public record Material(

@@ -233,5 +233,12 @@ class JwtTokenServiceTest {
           .filter(token -> token.isActive(revokedAt))
           .forEach(token -> token.revoke(revokedAt));
     }
+
+    @Override
+    public void revokeAllByUserId(UUID userId, Instant revokedAt) {
+      tokens.values().stream()
+          .filter(token -> token.getUserId().equals(userId))
+          .forEach(token -> token.revoke(revokedAt));
+    }
   }
 }

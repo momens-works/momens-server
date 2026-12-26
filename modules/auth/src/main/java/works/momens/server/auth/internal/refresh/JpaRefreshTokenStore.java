@@ -47,4 +47,9 @@ class JpaRefreshTokenStore implements RefreshTokenStore {
       UUID userId, ClientType clientType, String device, Instant revokedAt) {
     refreshTokenRepository.revokeActiveBySessionScope(userId, clientType, device, revokedAt);
   }
+
+  @Override
+  public void revokeAllByUserId(UUID userId, Instant revokedAt) {
+    refreshTokenRepository.revokeAllByUserId(userId, revokedAt);
+  }
 }

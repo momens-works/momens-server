@@ -83,7 +83,8 @@ class MobileUserControllerTest {
                 "https://cdn.momens.works/avatars/minji.png",
                 AvatarPreference.INITIALS,
                 Instant.now(),
-                Instant.now()));
+                Instant.now(),
+                false));
 
     mockMvc
         .perform(get("/api/mobile/me").principal(principal).header("API-Version", "1"))
@@ -100,7 +101,8 @@ class MobileUserControllerTest {
         avatarUrl,
         AvatarPreference.PHOTO,
         Instant.now(),
-        Instant.now());
+        Instant.now(),
+        false);
   }
 
   @TestConfiguration

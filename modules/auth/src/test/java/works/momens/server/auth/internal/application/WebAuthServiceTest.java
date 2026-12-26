@@ -43,7 +43,8 @@ class WebAuthServiceTest {
             "pic",
             AvatarPreference.PHOTO,
             Instant.now(),
-            Instant.now());
+            Instant.now(),
+            false);
     when(googleOAuthClient.exchangeCode("auth-code", "verifier")).thenReturn("google-access");
     when(googleOAuthClient.fetchUserInfo("google-access"))
         .thenReturn(new GoogleUserInfo("google-sub", "hong@momens.works", "홍길동", "pic"));

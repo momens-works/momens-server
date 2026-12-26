@@ -75,7 +75,7 @@ class TaskControllerTest {
                     "todo",
                     List.of("frontend"),
                     new MobileTaskDetail.Assignee(
-                        assigneeId, "홍길동", "https://lh3.googleusercontent.com/a/gildong"),
+                        assigneeId, "홍길동", "https://lh3.googleusercontent.com/a/gildong", false),
                     "medium",
                     DUE_DATE,
                     "이번 범위의 화면 흐름을 정리한다",

@@ -9,19 +9,24 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 import works.momens.server.common.persistence.BaseEntity;
 import works.momens.server.user.AvatarPreference;
 
+/**
+ * 탈퇴하면 개인정보를 비우고 행은 남깁니다.
+ *
+ * <p>바뀐 컬럼만 UPDATE합니다. 모든 컬럼을 쓰면 탈퇴 전에 읽은 엔티티를 저장할 때 {@code deleted_at}까지 되돌려 CHECK 제약이 막지 못합니다.
+ */
 @Getter
 @Entity
+@DynamicUpdate
 @Table(name = "users")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 class User extends BaseEntity {
 
-  @Column(nullable = false)
   private String email;
 
-  @Column(nullable = false)
   private String name;
 
   @Column(name = "avatar_url")
@@ -36,6 +41,9 @@ class User extends BaseEntity {
 
   @Column(name = "mobile_onboarding_completed_at")
   private Instant mobileOnboardingCompletedAt;
+
+  @Column(name = "deleted_at")
+  private Instant deletedAt;
 
   @Builder
   private User(String email, String name, String avatarUrl, String jobRole) {
@@ -69,6 +77,20 @@ class User extends BaseEntity {
       return;
     }
     this.mobileOnboardingCompletedAt = Instant.now();
+  }
+
+  void delete(Instant deletedAt) {
+    this.email = null;
+    this.name = null;
+    this.avatarUrl = null;
+    this.avatarPreference = AvatarPreference.PHOTO;
+    this.jobRole = null;
+    this.mobileOnboardingCompletedAt = null;
+    this.deletedAt = deletedAt;
+  }
+
+  boolean isDeleted() {
+    return deletedAt != null;
   }
 
   boolean isMobileOnboardingCompleted() {

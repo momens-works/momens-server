@@ -261,9 +261,18 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now),
+                    now,
+                    false),
                 new UserProfile(
-                    bobId, "bob@example.com", "Bob", null, null, AvatarPreference.PHOTO, now, now),
+                    bobId,
+                    "bob@example.com",
+                    "Bob",
+                    null,
+                    null,
+                    AvatarPreference.PHOTO,
+                    now,
+                    now,
+                    false),
                 new UserProfile(
                     unnamedId,
                     "unnamed@example.com",
@@ -272,7 +281,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
 
     assertThat(text(call("get_task", "{\"task\":\"MOM-0991\"}")))
         .contains(
@@ -291,6 +301,23 @@ class McpReadToolServiceTest {
     verify(users).getProfiles(List.of(userId));
     verify(users, times(1)).getProfiles(List.of(userId, bobId, missingId, unnamedId));
     verifyNoMoreInteractions(users);
+  }
+
+  @Test
+  @DisplayName("탈퇴한 사용자가 남긴 활동은 Former User (Deleted)로 표시한다")
+  void labelsActivitiesOfDeletedUsers() {
+    seed();
+    UUID deletedId = UUID.randomUUID();
+    when(updates.listPage(taskId, null, null, 11))
+        .thenReturn(List.of(activity(deletedId, "comment", "Done")));
+    when(users.getProfiles(List.of(deletedId)))
+        .thenReturn(
+            List.of(
+                new UserProfile(
+                    deletedId, null, null, null, null, AvatarPreference.PHOTO, now, now, true)));
+
+    assertThat(text(call("get_task", "{\"task\":\"MOM-0991\"}")))
+        .contains("comment · Former User (Deleted): Done");
   }
 
   @Test
@@ -357,7 +384,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
     call("list_tasks_v2", "{\"assignee\":\"Target\"}");
     verify(tasks).listPage(workspaceId, null, target, false, null, null, null, 21);
     verify(memberships).listPage(workspaceId, now, first.getLast().userId(), 100);
@@ -567,7 +595,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now),
+                    now,
+                    false),
                 new UserProfile(
                     otherUserId,
                     "alice@example.com",
@@ -576,7 +605,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
     JsonNode result = call("list_tasks", "{\"assignee\":\"alice@example.com\"}");
     assertThat(result.path("isError").asBoolean()).isTrue();
     assertThat(text(result)).isEqualTo("This reference matches several members — use their id");
@@ -604,7 +634,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now),
+                    now,
+                    false),
                 new UserProfile(
                     otherUserId,
                     "other@example.com",
@@ -613,7 +644,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
     JsonNode result = call("list_tasks", "{\"assignee\":\"" + reference + "\"}");
     assertThat(result.path("isError").asBoolean()).isTrue();
     assertThat(text(result))
@@ -878,7 +910,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
     when(milestones.listByIds(List.of(projectId), List.of(milestoneId)))
         .thenReturn(
             List.of(

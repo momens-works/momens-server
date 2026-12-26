@@ -15,4 +15,6 @@ public interface RefreshTokenStore {
 
   void revokeActiveBySessionScope(
       UUID userId, ClientType clientType, String device, Instant revokedAt);
+
+  void revokeAllByUserId(UUID userId, Instant revokedAt);
 }

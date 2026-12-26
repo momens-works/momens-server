@@ -5,6 +5,7 @@ package works.momens.server.workspace.membership;
  *
  * <p>멤버십을 변경할 수 있는지에 관한 도메인 규칙은 이 모듈이 소유합니다. 요청자의 역할이 충분한지는 호출하는 쪽에서 먼저 확인합니다.
  */
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -52,6 +53,9 @@ public interface WorkspaceMembershipWriter {
    * <p>{@code ownerUserId}가 owner가 아니면 {@code AUTH_FORBIDDEN}을 던집니다.
    */
   void lockOwner(UUID workspaceId, UUID ownerUserId);
+
+  /** 역할이 바뀌지 않도록 사용자의 모든 멤버십을 호출자 트랜잭션이 끝날 때까지 잠그고 반환합니다. */
+  List<UserWorkspaceMembership> lockUserMemberships(UUID userId);
 
   /**
    * 멤버를 워크스페이스에서 제거합니다.
