@@ -9,18 +9,12 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.DynamicUpdate;
 import works.momens.server.common.persistence.BaseEntity;
 import works.momens.server.user.AvatarPreference;
 
-/**
- * 탈퇴하면 개인정보를 비우고 행은 남깁니다.
- *
- * <p>바뀐 컬럼만 UPDATE합니다. 모든 컬럼을 쓰면 탈퇴 전에 읽은 엔티티를 저장할 때 {@code deleted_at}까지 되돌려 CHECK 제약이 막지 못합니다.
- */
+/** 탈퇴하면 개인정보를 비우고 행은 남깁니다. */
 @Getter
 @Entity
-@DynamicUpdate
 @Table(name = "users")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 class User extends BaseEntity {
