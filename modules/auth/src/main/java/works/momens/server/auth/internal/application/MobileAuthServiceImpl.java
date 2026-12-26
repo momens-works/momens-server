@@ -2,8 +2,14 @@ package works.momens.server.auth.internal.application;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import works.momens.server.auth.AppleLoginCommand;
 import works.momens.server.auth.AuthTokens;
 import works.momens.server.auth.MobileAuthService;
+import works.momens.server.auth.internal.apple.AppleIdentityTokenVerifier;
+import works.momens.server.auth.internal.apple.AppleOAuthClient;
+import works.momens.server.auth.internal.apple.AppleRefreshTokenStore;
+import works.momens.server.auth.internal.apple.AppleTokens;
+import works.momens.server.auth.internal.apple.AppleUserInfo;
 import works.momens.server.auth.internal.google.GoogleIdTokenVerifier;
 import works.momens.server.auth.internal.google.GoogleUserInfo;
 import works.momens.server.auth.internal.jwt.JwtTokenService;
@@ -18,6 +24,9 @@ import works.momens.server.user.UserService;
 class MobileAuthServiceImpl implements MobileAuthService {
 
   private final GoogleIdTokenVerifier googleIdTokenVerifier;
+  private final AppleIdentityTokenVerifier appleIdentityTokenVerifier;
+  private final AppleOAuthClient appleOAuthClient;
+  private final AppleRefreshTokenStore appleRefreshTokenStore;
   private final UserService userService;
   private final JwtTokenService jwtTokenService;
 
@@ -36,6 +45,19 @@ class MobileAuthServiceImpl implements MobileAuthService {
             googleUser.name(),
             googleUser.picture());
     return toTokens(jwtTokenService.issueTokenPair(user.id(), ClientType.MOBILE, device));
+  }
+
+  @Override
+  public AuthTokens loginWithAppleToken(AppleLoginCommand command) {
+    AppleUserInfo appleUser =
+        appleIdentityTokenVerifier.verify(command.identityToken(), command.nonce());
+    AppleTokens appleTokens = appleOAuthClient.exchangeCode(command.authorizationCode());
+    appleIdentityTokenVerifier.verifyExchangedToken(appleTokens.idToken(), appleUser.sub());
+    UserProfile user =
+        userService.findOrCreateByIdentity(
+            IdentityProvider.APPLE, appleUser.sub(), appleUser.email(), command.name(), null);
+    appleRefreshTokenStore.save(user.id(), appleTokens.refreshToken());
+    return toTokens(jwtTokenService.issueTokenPair(user.id(), ClientType.MOBILE, command.device()));
   }
 
   @Override
