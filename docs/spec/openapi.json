@@ -1562,7 +1562,7 @@
           "firebase_installation_id" : {
             "description" : "로그아웃하는 기기의 Firebase Installation ID",
             "example" : "cXyZ1234567890AbCdEfGh",
-            "pattern" : ".*\\S.*",
+            "pattern" : "\\s*\\S[\\s\\S]*",
             "type" : [
               "string",
               "null"
