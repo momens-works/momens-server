@@ -171,5 +171,8 @@ background/종료 상태의 시스템 표시를 위한 notification과 data payl
 동일 사용자의 token 갱신은 최신 token으로 재시도합니다. 운영 한계와 복구는 [운영 준비 대장](../prod-readiness-ledger.md#signal-push-운영)을 따릅니다.
 
 로그아웃할 때 앱은 `POST /api/auth/logout`에 refresh token과 Firebase Installation ID를 함께 보내 세션과 push 연결을 한 번에
-정리합니다. 요청이 실패하거나 응답을 받지 못하면 로그아웃을 완료하지 않고 같은 요청을 다시 보냅니다. 재시도에 refresh token이
+정리합니다. 응답을 받지 못했거나 5xx 응답을 받으면 로그아웃을 완료하지 않고 같은 요청을 다시 보냅니다. 재시도에 refresh token이
 필요하므로 앱에 저장된 토큰은 로그아웃이 성공한 뒤에 지웁니다.
+
+토큰 갱신이 `AUTH_REFRESH_TOKEN_INVALID`로 실패했을 때도 저장된 토큰을 지우기 전에 로그아웃 API를 호출합니다. 만료되었거나 폐기된
+refresh token으로도 push 연결을 해제할 수 있습니다.
