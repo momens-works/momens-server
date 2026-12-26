@@ -39,6 +39,11 @@ public class AccessTokenTestFactory {
     return jwtTokenService.issueTokenPair(userId, ClientType.WEB, null).refreshToken();
   }
 
+  /** 모바일 로그인과 같은 범위(MOBILE)로 발급한 refresh token 원문. */
+  public String issueMobileRefreshToken(UUID userId) {
+    return jwtTokenService.issueTokenPair(userId, ClientType.MOBILE, null).refreshToken();
+  }
+
   /** 서명은 올바르나 이미 만료된 access token. */
   public String issueExpiredAccessToken(UUID userId) {
     Instant expiredAt = Clock.systemUTC().instant().minusSeconds(3600);
