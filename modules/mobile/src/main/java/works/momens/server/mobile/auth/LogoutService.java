@@ -15,7 +15,7 @@ class LogoutService {
   private final MobileAuthService mobileAuthService;
   private final PushDeviceRegistrar pushDeviceRegistrar;
 
-  /** 세션 폐기와 push 해제 중 하나만 반영된 상태가 남지 않도록 한 트랜잭션으로 묶습니다. */
+  /** push 해제에 실패했는데 세션만 폐기되지 않도록 한 트랜잭션으로 묶습니다. */
   @Transactional
   public void logout(String refreshToken, String firebaseInstallationId) {
     Optional<UUID> userId = mobileAuthService.logout(refreshToken);
