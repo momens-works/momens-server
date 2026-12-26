@@ -1,5 +1,7 @@
 package works.momens.server.auth.internal.application;
 
+import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import works.momens.server.auth.AuthTokens;
@@ -44,8 +46,8 @@ class MobileAuthServiceImpl implements MobileAuthService {
   }
 
   @Override
-  public void logout(String refreshToken) {
-    jwtTokenService.revoke(refreshToken);
+  public Optional<UUID> logout(String refreshToken) {
+    return jwtTokenService.revoke(refreshToken);
   }
 
   private static AuthTokens toTokens(TokenPair tokenPair) {

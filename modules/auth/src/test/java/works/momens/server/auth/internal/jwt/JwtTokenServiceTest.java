@@ -133,21 +133,22 @@ class JwtTokenServiceTest {
   }
 
   @Test
-  @DisplayName("이미 폐기됐거나 없거나 비어 있는 refresh token을 폐기해도 예외 없이 무시한다")
-  void revokeTreatsMissingOrInactiveRefreshTokenAsNoOp() {
+  @DisplayName("refresh token을 폐기하면 이미 폐기된 토큰도 소유자를 반환하고 없거나 비어 있으면 빈 값을 반환한다")
+  void revokeReturnsOwnerOnlyForStoredRefreshToken() {
     JwtConfig config = new JwtConfig(properties(SECRET));
     InMemoryRefreshTokenStore store = new InMemoryRefreshTokenStore();
     JwtTokenService service =
         new JwtTokenService(
             config.accessTokenEncoder(), properties(SECRET), Clock.systemUTC(), store);
-    TokenPair tokenPair = service.issueTokenPair(UUID.randomUUID(), ClientType.MOBILE, "iPhone");
+    UUID userId = UUID.randomUUID();
+    TokenPair tokenPair = service.issueTokenPair(userId, ClientType.MOBILE, "iPhone");
 
-    service.revoke(tokenPair.refreshToken());
+    assertThat(service.revoke(tokenPair.refreshToken())).contains(userId);
 
-    service.revoke(tokenPair.refreshToken());
-    service.revoke(null);
-    service.revoke("   ");
-    service.revoke("missing-refresh-token");
+    assertThat(service.revoke(tokenPair.refreshToken())).contains(userId);
+    assertThat(service.revoke(null)).isEmpty();
+    assertThat(service.revoke("   ")).isEmpty();
+    assertThat(service.revoke("missing-refresh-token")).isEmpty();
   }
 
   @Test

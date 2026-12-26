@@ -20,6 +20,7 @@ import works.momens.server.mobile.auth.dto.response.TokenResponse;
 class AuthController implements AuthControllerDocs {
 
   private final MobileAuthService mobileAuthService;
+  private final LogoutService logoutService;
 
   @Override
   @PostMapping(path = "/google/token", version = "1")
@@ -36,7 +37,7 @@ class AuthController implements AuthControllerDocs {
   @Override
   @PostMapping(path = "/logout", version = "1")
   public AuthMessageResponse logout(@Valid @RequestBody LogoutRequest request) {
-    mobileAuthService.logout(request.refreshToken());
+    logoutService.logout(request.refreshToken(), request.firebaseInstallationId());
     return new AuthMessageResponse("logged out");
   }
 
