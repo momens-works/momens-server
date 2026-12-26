@@ -12,6 +12,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
@@ -19,6 +20,7 @@ import works.momens.server.context.EntityRelationCommand;
 import works.momens.server.context.EntityRelationWriter;
 import works.momens.server.context.EntityType;
 import works.momens.server.context.RelationType;
+import works.momens.server.outbox.OutboxAppender;
 import works.momens.server.workspace.WorkspaceSeedSql;
 
 @DataJpaTest
@@ -28,6 +30,7 @@ import works.momens.server.workspace.WorkspaceSeedSql;
 class EntityRelationWriterIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private EntityRelationWriter entityRelationWriter;
+  @MockitoBean private OutboxAppender outbox;
   @Autowired private TestEntityManager entityManager;
 
   private final UUID fromId = UUID.randomUUID();
@@ -46,6 +49,24 @@ class EntityRelationWriterIntegrationTest extends AbstractPostgresIntegrationTes
 
     assertThat(relationIds()).containsExactly(relationId);
     assertThat(deletedAt(relationId)).isNull();
+  }
+
+  @Test
+  @DisplayName("연결은 검색 서버가 읽는 레거시 가중치와 근거 목록 및 메타데이터를 저장할 수 있다")
+  void supportsRetrievalColumns() {
+    UUID id = entityRelationWriter.link(command());
+    int changed =
+        entityManager
+            .getEntityManager()
+            .createNativeQuery(
+                """
+                UPDATE entity_relations SET weight=0.5,source_ref_ids=ARRAY[cast(:ref AS uuid)],metadata='{}'::jsonb
+                WHERE id=:id
+                """)
+            .setParameter("id", id)
+            .setParameter("ref", UUID.randomUUID())
+            .executeUpdate();
+    assertThat(changed).isOne();
   }
 
   @Test

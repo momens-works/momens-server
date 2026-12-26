@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import works.momens.server.auth.AccessTokenTestFactory;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.signal.SignalReader;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 
@@ -37,6 +40,84 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private AccessTokenTestFactory accessTokens;
   @Autowired private UserService userService;
   @Autowired private JdbcTemplate jdbcTemplate;
+  @Autowired private SignalReader signalReader;
+
+  @Test
+  @DisplayName("worker 시그널은 현재 프로젝트의 모든 근거가 공유된 동안에만 조회하고 전환할 수 있다")
+  void workerSignalRequiresCurrentSharing() throws Exception {
+    UUID user = userService.findOrCreate("signals-revoke@momens.works", "김철수", null).id();
+    UUID workspace = insertWorkspace("signals-revoke");
+    addMember(workspace, user, "owner");
+    UUID project = insertProject(workspace, user, "signals-revoke");
+    UUID signal = insertSignal(workspace, project, "risk", "비공개 내용", null, null);
+    UUID connection = UUID.randomUUID();
+    UUID ref = insertSourceRef(workspace, "NOTION", "출시", "출시", "출시", "https://example.com");
+    jdbcTemplate.update(
+        "UPDATE signals SET metadata=jsonb_build_object('producer','momens-worker') WHERE id=?",
+        signal);
+    jdbcTemplate.update(
+        """
+        INSERT INTO source_connections(id,workspace_id,source_type,status,metadata)
+        VALUES (?,?,'NOTION','ACTIVE',jsonb_build_object('share_with_workspace',true,'signal_project_id',?::text))
+        """,
+        connection,
+        workspace,
+        project);
+    jdbcTemplate.update(
+        "UPDATE source_refs SET source_connection_id=? WHERE id=?", connection, ref);
+    assertThat(signalReader.findLive(signal)).isEmpty();
+    insertEvidence(workspace, signal, ref, 0, "출시", "변경", "지연");
+    String token = "Bearer " + accessTokens.issueAccessToken(user);
+    var list =
+        get("/api/mobile/projects/{projectId}/signals", project)
+            .header("Authorization", token)
+            .header("API-Version", "1");
+    var detail =
+        get("/api/mobile/signals/{signalId}", signal)
+            .header("Authorization", token)
+            .header("API-Version", "1");
+    mockMvc
+        .perform(list)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.signals.length()").value(1));
+    mockMvc.perform(detail).andExpect(status().isOk());
+    assertThat(signalReader.findDraftEvidence(signal)).hasSize(1);
+    jdbcTemplate.update("UPDATE projects SET status='archived' WHERE id=?", project);
+    assertThat(signalReader.findLive(signal)).isEmpty();
+    jdbcTemplate.update("UPDATE projects SET status='active' WHERE id=?", project);
+    jdbcTemplate.update(
+        "UPDATE source_connections SET metadata=metadata-'signal_project_id' WHERE id=?",
+        connection);
+    assertThat(signalReader.findLive(signal)).isEmpty();
+    jdbcTemplate.update(
+        "UPDATE source_connections SET metadata=metadata||jsonb_build_object('signal_project_id',?::text) WHERE id=?",
+        project,
+        connection);
+    assertThat(signalReader.findLive(signal)).isPresent();
+    UUID other = UUID.randomUUID();
+    insertEvidence(workspace, signal, other, 1, "누락", "변경", "지연");
+    assertThat(signalReader.findLive(signal)).isEmpty();
+    jdbcTemplate.update(
+        "DELETE FROM signal_evidence WHERE signal_id=? AND source_ref_id=?", signal, other);
+    jdbcTemplate.update(
+        "UPDATE source_connections SET metadata=metadata-'share_with_workspace' WHERE id=?",
+        connection);
+    mockMvc.perform(list).andExpect(status().isOk()).andExpect(jsonPath("$.signals").isEmpty());
+    mockMvc.perform(detail).andExpect(status().isNotFound());
+    mockMvc
+        .perform(
+            post("/api/mobile/signals/{signalId}/actions/convert-to-task", signal)
+                .header("Authorization", token)
+                .header("API-Version", "1"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.error.code").value("SIGNAL_NOT_FOUND"));
+    assertThat(signalReader.findLiveByIds(workspace, List.of(signal))).isEmpty();
+    assertThat(signalReader.findDraftEvidence(signal)).isEmpty();
+    assertThat(
+            signalReader.findLiveByCreatedRange(
+                project, Instant.EPOCH, Instant.now().plusSeconds(10)))
+        .isEmpty();
+  }
 
   @Test
   @DisplayName("workspace 멤버에게 미처리 Signal 목록을 반환한다")

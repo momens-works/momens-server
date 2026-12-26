@@ -16,6 +16,7 @@ dependencies {
     // draft 반영과 outbox 발행에 사용합니다(ADR-0015). project 타입은 role·priority 계약에도 사용합니다.
     implementation project(':project')
     implementation project(':outbox')
+    implementation project(':source')
 
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-validation'

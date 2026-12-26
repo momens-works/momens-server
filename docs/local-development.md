@@ -41,7 +41,7 @@ application-prod.yml
 - `management.endpoints.web.exposure`
 - `momens.auth`
 - `momens.cors`
-- `momens.retrieval`
+- `momens.minsu.query`
 
 ## 민감 정보 관리
 
@@ -126,6 +126,40 @@ local 기본값은 FE 개발 서버의 `http://localhost:5173`이며 다른 포�
 dev·prod에는 실제 웹 origin을 반드시 주입해야 합니다. 경로·query·fragment가 없는 HTTPS 주소를
 사용하며, HTTP loopback은 local/test 프로필에서만 허용합니다. dev/prod가 함께 활성화되면
 HTTPS가 필요합니다. 명시한 포트는 1~65535여야 합니다. OAuth consent URI 설정과는 독립적입니다.
+
+## 외부 자료 공유와 민수 검색
+
+같은 PostgreSQL DB에 서버 Flyway를 먼저 적용하고 worker의 마이그레이션과 Retrieval의
+커서·실패 기록 테이블을 준비합니다. `MOMENS_MINSU_QUERY_RETRIEVAL_URL`에 내부 Retrieval의
+HTTP 주소(예시 `http://127.0.0.1:8081`)를 지정합니다. 이 주소에는 질문과 사용자·워크스페이스
+식별자가 전달되므로 신뢰하는 내부 서비스만 사용합니다. 주소를 비워 두면 검색은 503을 반환합니다.
+`MOMENS_MINSU_QUERY_TIMEOUT` 기본값은 3초입니다.
+
+두 요청 모두 로그인한 사용자의 액세스 토큰과 `API-Version: 1` 헤더를 사용합니다.
+
+1. 외부 연결을 승인한 관리자 또는 소유자가 활성 연결에
+   `PUT /api/source-connections/{connectionId}/sharing`으로 설정을 보냅니다.
+   예를 들어 GitHub에서 `{"share_with_workspace":true,"repository":"owner/name"}`은
+   저장소 하나를 검증하고 워크스페이스 공유를 켭니다. GitHub 이외의 연결은 `repository`를 생략합니다.
+   공유 시 같은 워크스페이스의 활성 프로젝트 UUID를 `signal_project_id`에 지정할 수 있습니다.
+   생략하면 시그널 대상 지정을 해제합니다. 설정이 바뀌면 worker에 재동기화를 요청합니다.
+2. 멤버가 `POST /api/workspaces/{workspaceId}/minsu/query`로
+   `{"query":"출시 일정은 언제인가요?","top_k":10}`을 보내 `results`와 `evidence`를 확인합니다.
+   답변 생성은 기본적으로 꺼져 있습니다. `MOMENS_MINSU_QUERY_ANSWER_ENABLED=true`이고 공통 LLM 설정이
+   유효하면 질문과 상위 근거 최대 10개의 제목·발췌문을 모델에 보냅니다. 생성 실패나 인용 번호 오류가
+   있어도 검색 결과는 유지하고 `answer`에 null을 반환합니다.
+
+GitHub 연결은 기존 OAuth 범위(`read:user`)를 사용합니다. 해당 토큰으로
+`api.github.com`에서 저장소 이름과 `permissions.admin=true`가 확인되어야 합니다.
+다른 연결이 이미 사용 중인 저장소나 제공자가 권한 정보를 반환하지 않는 저장소는 지정할 수 없습니다.
+`{"share_with_workspace":false,"repository":"owner/name"}`은 저장소 권한을 검증하고
+비공개 수집만 지정합니다. OAuth 재승인 시 공유·시그널 대상·GitHub 저장소 설정이 초기화됩니다.
+Figma의 팀이나 허용 파일을 바꾸거나 비활성 연결을 다시 켜면 공유와 시그널 대상을 다시 지정합니다.
+
+관리자 또는 소유자는 `{"share_with_workspace":false}`로 토큰이나 외부 호출 없이 공유와
+시그널 대상, GitHub 저장소 지정을 해제할 수 있습니다. 철회 직후부터 민수는 이전 색인에 남은
+근거도 제외합니다. 이 자료로 worker가 만든 시그널은 목록과 상세에서 숨기고 태스크 전환도 막습니다.
+연결 자체를 중단하려면 별도로 연결을 비활성화합니다.
 
 ## Figma 연결 설정 (MOM-1016)
 

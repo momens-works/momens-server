@@ -51,6 +51,9 @@ class SignalReaderImpl implements SignalReader {
   @Override
   @Transactional(readOnly = true)
   public List<DraftEvidence> findDraftEvidence(UUID signalId) {
+    if (signalRepository.findByIdAndDeletedAtIsNull(signalId).isEmpty()) {
+      return List.of();
+    }
     return signalEvidenceRepository
         .findDraftEvidence(signalId, PageRequest.ofSize(MAX_DRAFT_EVIDENCE_COUNT))
         .stream()
