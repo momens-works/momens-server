@@ -16,10 +16,11 @@ import works.momens.server.source.SourceConnectionWriter;
 import works.momens.server.source.SourceErrorCode;
 import works.momens.server.source.connection.oauth.FigmaConnectionConfigurator;
 import works.momens.server.source.connection.oauth.FigmaWebhookCleaner;
+import works.momens.server.workspace.core.WorkspaceWebhookCleaner;
 
 @Service
 @RequiredArgsConstructor
-class SourceConnectionWriterImpl implements SourceConnectionWriter {
+class SourceConnectionWriterImpl implements SourceConnectionWriter, WorkspaceWebhookCleaner {
 
   private final SourceConnectionRepository sourceConnectionRepository;
   private final TransactionTemplate transactionTemplate;
@@ -62,7 +63,7 @@ class SourceConnectionWriterImpl implements SourceConnectionWriter {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public void deleteWebhooksAfterCommit(UUID workspaceId) {
+  public void deleteAfterCommit(UUID workspaceId) {
     // 잠그지 않으면 읽은 뒤에 재설정이 등록한 새 webhook이 정리에서 빠집니다.
     for (SourceConnection connection : sourceConnectionRepository.findAllForUpdate(workspaceId)) {
       String webhookId = figmaWebhookId(connection);

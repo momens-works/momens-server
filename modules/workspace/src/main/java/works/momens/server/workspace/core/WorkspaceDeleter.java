@@ -5,7 +5,7 @@ package works.momens.server.workspace.core;
  *
  * <p>워크스페이스에 속한 데이터는 {@code workspaces}를 참조하는 외래 키의 {@code ON DELETE CASCADE}로 함께 지워집니다.
  *
- * <p>외부 서비스에 등록한 webhook은 지우지 않으므로 호출하는 쪽에서 {@code SourceConnectionWriter}로 정리합니다.
+ * <p>외부 서비스에 등록한 webhook은 commit한 뒤 {@link WorkspaceWebhookCleaner}가 정리를 시도합니다.
  */
 public interface WorkspaceDeleter {
 

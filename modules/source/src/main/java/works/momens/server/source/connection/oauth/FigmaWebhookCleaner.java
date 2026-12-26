@@ -28,7 +28,12 @@ public class FigmaWebhookCleaner {
     }
   }
 
-  /** 연결과 token이 같은 트랜잭션에서 지워질 때 사용합니다. token을 먼저 읽고 commit한 뒤에 HTTP를 호출합니다. */
+  /**
+   * 연결과 token이 같은 트랜잭션에서 지워질 때 사용합니다. token을 먼저 읽고 commit한 뒤에 HTTP를 호출합니다.
+   *
+   * <p>{@code afterCommit}이 끝나야 DB 커넥션이 반환되므로 HTTP는 별도 스레드에서 호출합니다. 호출 중에 서버가 종료되면 webhook이 남을 수
+   * 있습니다.
+   */
   public void deleteAfterCommit(UUID connectionId, String webhookId) {
     String token = findToken(connectionId, webhookId);
     if (token == null) {
@@ -38,7 +43,7 @@ public class FigmaWebhookCleaner {
         new TransactionSynchronization() {
           @Override
           public void afterCommit() {
-            deleteWithToken(connectionId, webhookId, token);
+            Thread.startVirtualThread(() -> deleteWithToken(connectionId, webhookId, token));
           }
         });
   }

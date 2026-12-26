@@ -48,6 +48,8 @@ class FigmaWebhookCleanerTest {
   private HttpServer server;
   private FigmaWebhookCleaner cleaner;
   private CountDownLatch respond;
+  private final CountDownLatch received = new CountDownLatch(1);
+  private final AtomicReference<Thread> callingThread = new AtomicReference<>();
 
   @BeforeEach
   void setUp() throws Exception {
@@ -59,6 +61,7 @@ class FigmaWebhookCleanerTest {
           calls.incrementAndGet();
           authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
           request.set(exchange.getRequestMethod() + " " + exchange.getRequestURI().getRawPath());
+          received.countDown();
           try {
             respond.await(2, TimeUnit.SECONDS);
             byte[] body = "provider-private-response".getBytes(StandardCharsets.UTF_8);
@@ -82,6 +85,10 @@ class FigmaWebhookCleanerTest {
                 RestClient.builder()
                     .baseUrl("http://localhost:" + server.getAddress().getPort())
                     .requestFactory(factory)
+                    .requestInterceptor((outgoing, body, execution) -> {
+                      callingThread.set(Thread.currentThread());
+                      return execution.execute(outgoing, body);
+                    })
                     .build()));
     stored(encryptor.encrypt("private-access-token"));
   }
@@ -163,8 +170,8 @@ class FigmaWebhookCleanerTest {
   }
 
   @Test
-  @DisplayName("commit한 뒤에 미리 읽은 토큰으로 webhook을 삭제한다")
-  void deletesAfterCommitWithTokenReadBeforehand() {
+  @DisplayName("commit한 뒤에 미리 읽은 토큰으로 webhook을 삭제하며, DB 커넥션을 쥔 스레드에서 호출하지 않는다")
+  void deletesAfterCommitOnAnotherThreadWithTokenReadBeforehand() throws Exception {
     TransactionSynchronizationManager.initSynchronization();
     try {
       cleaner.deleteAfterCommit(connectionId, "wh-123");
@@ -173,6 +180,8 @@ class FigmaWebhookCleanerTest {
 
       TransactionSynchronizationUtils.triggerAfterCommit();
 
+      assertThat(received.await(5, TimeUnit.SECONDS)).isTrue();
+      assertThat(callingThread.get()).isNotEqualTo(Thread.currentThread());
       assertThat(request.get()).isEqualTo("DELETE /v2/webhooks/wh-123");
       assertThat(authorization.get()).isEqualTo("Bearer private-access-token");
     } finally {

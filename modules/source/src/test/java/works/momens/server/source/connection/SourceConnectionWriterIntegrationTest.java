@@ -40,6 +40,7 @@ import works.momens.server.source.SourceConnectionWriter;
 import works.momens.server.source.SourceErrorCode;
 import works.momens.server.source.connection.oauth.FigmaConnectionConfigurator;
 import works.momens.server.source.connection.oauth.FigmaWebhookCleaner;
+import works.momens.server.workspace.core.WorkspaceWebhookCleaner;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -51,6 +52,7 @@ import works.momens.server.source.connection.oauth.FigmaWebhookCleaner;
 class SourceConnectionWriterIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private SourceConnectionWriter writer;
+  @Autowired private WorkspaceWebhookCleaner webhookCleaner;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private TransactionTemplate transactions;
   @MockitoBean private FigmaWebhookCleaner cleaner;
@@ -226,7 +228,7 @@ class SourceConnectionWriterIntegrationTest extends AbstractPostgresIntegrationT
     UUID disabled = insert("FIGMA", "DISABLED");
     insert("GITHUB", "ACTIVE");
 
-    transactions.executeWithoutResult(tx -> writer.deleteWebhooksAfterCommit(workspaceId));
+    transactions.executeWithoutResult(tx -> webhookCleaner.deleteAfterCommit(workspaceId));
 
     verify(cleaner).deleteAfterCommit(active, "wh-1");
     verify(cleaner).deleteAfterCommit(error, "wh-1");
@@ -242,7 +244,7 @@ class SourceConnectionWriterIntegrationTest extends AbstractPostgresIntegrationT
     other.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 
     transactions.executeWithoutResult(tx -> {
-      writer.deleteWebhooksAfterCommit(workspaceId);
+      webhookCleaner.deleteAfterCommit(workspaceId);
       List<UUID> unlocked =
           other.execute(inner ->
               jdbc.queryForList(
@@ -257,7 +259,7 @@ class SourceConnectionWriterIntegrationTest extends AbstractPostgresIntegrationT
   @DisplayName("트랜잭션 없이 워크스페이스의 webhook 정리를 예약하면 거부한다")
   void refusesToScheduleCleanupWithoutTransaction() {
     insert("FIGMA", "ACTIVE");
-    assertThatThrownBy(() -> writer.deleteWebhooksAfterCommit(workspaceId))
+    assertThatThrownBy(() -> webhookCleaner.deleteAfterCommit(workspaceId))
         .isInstanceOf(IllegalTransactionStateException.class);
     verifyNoInteractions(cleaner);
   }
