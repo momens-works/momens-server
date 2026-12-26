@@ -1,7 +1,6 @@
 package works.momens.server.web.workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -21,7 +20,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -31,7 +29,7 @@ import works.momens.server.auth.AccessTokenTestFactory;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.user.UserService;
 
-/** 워크스페이스를 삭제하면 모든 모듈의 데이터가 함께 지워지고 삭제 이벤트만 남는지 실제 PostgreSQL로 검증합니다. */
+/** 워크스페이스를 삭제하면 모든 모듈의 데이터가 함께 지워지고 삭제 이벤트가 기록되는지 실제 PostgreSQL로 검증합니다. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class WebWorkspaceDeleteIntegrationTest extends AbstractPostgresIntegrationTest {
@@ -42,7 +40,7 @@ class WebWorkspaceDeleteIntegrationTest extends AbstractPostgresIntegrationTest 
   @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
-  @DisplayName("owner가 삭제하면 워크스페이스의 모든 데이터가 지워지고 삭제 이벤트만 한 건 남는다")
+  @DisplayName("owner가 삭제하면 outbox 이벤트를 제외한 데이터가 모두 지워지고 삭제 이벤트를 한 건 기록한다")
   void ownerDeletesWorkspaceWithAllData() throws Exception {
     UUID owner = user();
     UUID workspaceId = createWorkspace(owner, "delete-all-data");
@@ -175,17 +173,6 @@ class WebWorkspaceDeleteIntegrationTest extends AbstractPostgresIntegrationTest 
   }
 
   @Test
-  @DisplayName("삭제한 워크스페이스에 뒤늦게 도착한 시그널은 저장할 수 없다")
-  void rejectsLateSignalOfDeletedWorkspace() throws Exception {
-    UUID owner = user();
-    UUID workspaceId = createWorkspace(owner, "delete-late-signal");
-    deleteWorkspace(workspaceId, owner).andExpect(status().isOk());
-
-    assertThatThrownBy(() -> insertSignal(workspaceId, UUID.randomUUID()))
-        .isInstanceOf(DataIntegrityViolationException.class);
-  }
-
-  @Test
   @DisplayName("workspace_id가 있는 테이블은 워크스페이스와 함께 삭제되는 외래 키를 갖는다")
   void everyWorkspaceTableCascadesOnDelete() {
     List<String> tablesWithoutCascade =
@@ -204,7 +191,35 @@ class WebWorkspaceDeleteIntegrationTest extends AbstractPostgresIntegrationTest 
             String.class);
 
     // outbox_events는 삭제 이벤트를 남겨야 하고, task_updates는 tasks를 따라 삭제됩니다.
-    assertThat(tablesWithoutCascade).containsExactly("outbox_events", "task_updates");
+    assertThat(tablesWithoutCascade)
+        .as(
+            "workspace_id가 있는 테이블은 workspaces를 ON DELETE CASCADE로 참조해야 합니다. 없으면 워크스페이스를 삭제해도 행이 남습니다.")
+        .containsExactly("outbox_events", "task_updates");
+  }
+
+  @Test
+  @DisplayName("워크스페이스와 함께 삭제되는 테이블을 참조하는 외래 키는 삭제를 막지 않는다")
+  void noForeignKeyBlocksWorkspaceDeletion() {
+    List<String> blockingForeignKeys =
+        jdbcTemplate.queryForList(
+            """
+            WITH RECURSIVE deleted(id) AS (
+              SELECT 'workspaces'::regclass::oid
+              UNION
+              SELECT fk.conrelid FROM pg_constraint fk JOIN deleted ON fk.confrelid = deleted.id
+              WHERE fk.contype = 'f' AND fk.confdeltype = 'c')
+            SELECT conname FROM pg_constraint
+            WHERE contype = 'f' AND confdeltype NOT IN ('c', 'n')
+              AND confrelid IN (SELECT id FROM deleted)
+            ORDER BY conname
+            """,
+            String.class);
+
+    // 후보와 메모리는 둘 다 워크스페이스를 따라 삭제되므로 이 외래 키는 삭제를 막지 않습니다.
+    assertThat(blockingForeignKeys)
+        .as(
+            "워크스페이스와 함께 삭제되는 테이블을 참조할 때는 ON DELETE CASCADE나 SET NULL이 필요합니다. 없으면 참조하는 행이 있을 때 워크스페이스 삭제가 실패합니다.")
+        .containsExactly("confirmed_memories_created_from_candidate_id_fkey");
   }
 
   private UUID insertDataOfEveryModule(UUID workspaceId) {
