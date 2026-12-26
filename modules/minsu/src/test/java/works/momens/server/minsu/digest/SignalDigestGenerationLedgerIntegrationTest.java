@@ -124,6 +124,29 @@ class SignalDigestGenerationLedgerIntegrationTest extends AbstractPostgresIntegr
   }
 
   @Test
+  @DisplayName("생성 중에 워크스페이스가 삭제된 결과는 무시하고 다음 결과를 이어서 저장한다")
+  void ignoresResultOfDeletedWorkspaceAndStoresTheNext() {
+    SignalDigestInput deleted = input(TODAY_FROM, TODAY_TO, "first");
+    SignalDigestInput remaining = input(TODAY_FROM, TODAY_TO, "second");
+    generator.enroll(deleted);
+    SignalDigestGenerationLedger.ClaimedGeneration deletedClaim = ledger.claimDue(1).get(0);
+    generator.enroll(remaining);
+    SignalDigestGenerationLedger.ClaimedGeneration remainingClaim = ledger.claimDue(1).get(0);
+    entityManager
+        .createNativeQuery("DELETE FROM workspaces WHERE id = :id")
+        .setParameter("id", deleted.workspaceId())
+        .executeUpdate();
+    entityManager.clear();
+
+    for (var claim : List.of(deletedClaim, remainingClaim)) {
+      ledger.record(claim, new SignalDigestAttempt.Result("summary", GenerationOutcome.GENERATED));
+    }
+
+    assertThat(summaryOf(deleted)).isEmpty();
+    assertThat(summaryOf(remaining)).contains("summary");
+  }
+
+  @Test
   @DisplayName("요약 대상 시간 범위가 종료되면 요약 문단을 생성하지 않고 `deadline_exceeded`로 종료한다")
   void closesEndedRangeWithoutGenerating() {
     SignalDigestInput input = input(PAST_FROM, PAST_TO, "first");
