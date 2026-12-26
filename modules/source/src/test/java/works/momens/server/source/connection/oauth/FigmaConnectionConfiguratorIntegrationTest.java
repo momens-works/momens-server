@@ -276,6 +276,15 @@ class FigmaConnectionConfiguratorIntegrationTest extends AbstractPostgresIntegra
   }
 
   @Test
+  @DisplayName("외부 호출 중 워크스페이스가 삭제되면 이번 요청의 webhook을 삭제한다")
+  void deletesNewWebhookWhenWorkspaceIsDeleted() {
+    duringCreate.set(() -> jdbc.update("DELETE FROM workspaces WHERE id=?", workspaceId));
+    assertThatThrownBy(this::configure)
+        .hasFieldOrPropertyWithValue("errorCode", SourceErrorCode.SOURCE_CONNECTION_NOT_FOUND);
+    assertThat(deletes).containsExactly("new-1");
+  }
+
+  @Test
   @DisplayName("외부 호출 중 credential 교체도 충돌로 처리한다")
   void detectsCredentialReplacement() {
     duringCreate.set(() ->
