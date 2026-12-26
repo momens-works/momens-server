@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Import;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.minsu.DraftStatus;
+import works.momens.server.workspace.WorkspaceSeedSql;
 
 /** 읽기 시점 deadline 투영을 실제 PostgreSQL로 검증한다. 소비자의 읽기 순서와 동시성은 app 통합 테스트에서 검증한다. */
 @DataJpaTest
@@ -88,7 +89,8 @@ class TaskDraftStatusReaderIntegrationTest extends AbstractPostgresIntegrationTe
     TaskDraftGeneration saved =
         repository.save(
             TaskDraftGeneration.builder()
-                .workspaceId(UUID.randomUUID())
+                .workspaceId(
+                    WorkspaceSeedSql.insertWorkspace(entityManager, "ws-" + UUID.randomUUID()))
                 .taskId(taskId)
                 .signalTitle("결제 실패율이 올라감")
                 .signalType("risk")

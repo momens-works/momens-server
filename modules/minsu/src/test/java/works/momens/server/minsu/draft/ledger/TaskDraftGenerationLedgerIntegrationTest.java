@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -39,6 +40,7 @@ import works.momens.server.project.task.TaskDraftApplyResult;
 import works.momens.server.project.task.TaskDraftValues;
 import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
+import works.momens.server.workspace.WorkspaceSeedSql;
 
 /** lease 만료 회수와 백오프 대기를 각각 {@code lease_expires_at}과 {@code next_attempt_at}으로 재현한다. */
 @DataJpaTest
@@ -59,6 +61,7 @@ class TaskDraftGenerationLedgerIntegrationTest extends AbstractPostgresIntegrati
   @Autowired private TaskDraftGenerationLedger ledger;
   @Autowired private TaskDraftGenerationRepository repository;
   @Autowired private EntityManager entityManager;
+  @Autowired private TestEntityManager testEntityManager;
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private FakeTaskDraftApplier applier;
   @Autowired private RecordingOutboxAppender outbox;
@@ -549,7 +552,8 @@ class TaskDraftGenerationLedgerIntegrationTest extends AbstractPostgresIntegrati
     Instant readDeadline = enrolledAt.plus(10, ChronoUnit.MINUTES);
     repository.save(
         TaskDraftGeneration.builder()
-            .workspaceId(UUID.randomUUID())
+            .workspaceId(
+                WorkspaceSeedSql.insertWorkspace(testEntityManager, "ws-" + UUID.randomUUID()))
             .taskId(taskId)
             .signalTitle("결제 실패율이 올라감")
             .signalType("risk")
