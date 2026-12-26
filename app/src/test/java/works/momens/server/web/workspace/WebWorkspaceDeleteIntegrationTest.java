@@ -227,6 +227,7 @@ class WebWorkspaceDeleteIntegrationTest extends AbstractPostgresIntegrationTest 
     assertThat(survivingTables)
         .as("워크스페이스에 속한 테이블이면 함께 삭제되도록 ON DELETE CASCADE 외래 키를 추가하고, 속하지 않는 테이블이면 이 목록에 추가합니다.")
         .containsExactly(
+            "apple_refresh_tokens",
             "notification_consumer_offsets",
             "oauth2_authorization",
             "oauth2_authorization_consent",
