@@ -61,9 +61,9 @@ interface AuthControllerDocs {
       operationId = "logout",
       summary = "로그아웃",
       description =
-          "Refresh token을 폐기하고, Firebase Installation ID를 보내면 그 설치의 push 연결도 함께 해제합니다. 둘 중 하나라도 실패하면"
-              + " 모두 반영하지 않으므로 같은 요청으로 재시도합니다. 이미 폐기되었거나 만료된 refresh token으로도 push 연결을 해제하며,"
-              + " 서버에 기록이 없는 refresh token이면 push 연결을 바꾸지 않고 200으로 응답합니다.")
+          "Refresh token을 폐기하고, Firebase Installation ID를 보내면 그 token의 사용자가 소유한 설치의 push 연결도 함께 해제합니다."
+              + " 둘 중 하나만 반영되는 경우는 없습니다. 이미 폐기되었거나 만료된 refresh token으로도 push 연결을 해제하므로 같은 요청을"
+              + " 다시 보낼 수 있습니다. 서버에 기록이 없는 refresh token이면 push 연결을 바꾸지 않고 200으로 응답합니다.")
   @ApiResponse(
       responseCode = "200",
       description = "로그아웃 성공",

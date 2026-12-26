@@ -9,8 +9,7 @@ public record LogoutRequest(
     @NotBlank @Schema(description = "폐기할 refresh token", example = "mF_9.B5f-4.1JqM")
         String refreshToken,
     @Schema(
-            description =
-                "로그아웃하는 기기의 Firebase Installation ID. 보내면 refresh token의 사용자가 소유한 이 설치의 push 연결도 해제합니다.",
+            description = "로그아웃하는 기기의 Firebase Installation ID",
             example = "cXyZ1234567890AbCdEfGh",
             nullable = true)
         @Pattern(regexp = ".*\\S.*")

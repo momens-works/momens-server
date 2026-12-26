@@ -87,7 +87,6 @@ public class JwtTokenService {
     return issueTokenPair(current.getUserId(), current.getClientType(), current.getDevice());
   }
 
-  /** 저장된 토큰이면 이미 폐기되었거나 만료되었어도 소유자의 userId를 반환합니다. */
   @Transactional
   public Optional<UUID> revoke(String refreshToken) {
     Instant now = clock.instant();
