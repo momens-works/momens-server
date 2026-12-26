@@ -9,7 +9,7 @@ import works.momens.server.user.AvatarPreference;
 public record UpdateMeRequest(
     @Schema(description = "이름", example = "홍길동", maxLength = 255, nullable = true)
         @Size(max = 255)
-        @Pattern(regexp = "(?U).*\\S.*")
+        @Pattern(regexp = "(?U)[^\\S\\r\\n]*\\S.*")
         String name,
     @Schema(description = "직무", example = "Engineer", maxLength = 255, nullable = true)
         @Size(max = 255)
