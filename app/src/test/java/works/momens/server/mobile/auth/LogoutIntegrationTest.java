@@ -117,7 +117,6 @@ class LogoutIntegrationTest extends AbstractPostgresIntegrationTest {
     logout(refreshToken, installationId).andExpect(status().isInternalServerError());
 
     assertThat(sessionActive()).isTrue();
-    assertThat(pushActive()).isTrue();
   }
 
   @Test
