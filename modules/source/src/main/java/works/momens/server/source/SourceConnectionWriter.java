@@ -14,4 +14,11 @@ public interface SourceConnectionWriter {
 
   /** 비활성화를 commit한 뒤 Figma webhook 삭제를 시도합니다. 외부 transaction 안에서는 호출할 수 없습니다. */
   void disable(UUID workspaceId, UUID connectionId);
+
+  /**
+   * 워크스페이스를 삭제하는 트랜잭션에서 호출하면, commit한 뒤 그 워크스페이스의 Figma webhook 삭제를 시도합니다.
+   *
+   * <p>삭제하면 저장된 token도 지워지므로 워크스페이스를 지우기 전에 호출해야 합니다.
+   */
+  void deleteWebhooksAfterCommit(UUID workspaceId);
 }

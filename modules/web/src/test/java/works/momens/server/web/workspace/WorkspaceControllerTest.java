@@ -1,7 +1,9 @@
 package works.momens.server.web.workspace;
 
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -257,6 +259,20 @@ class WorkspaceControllerTest {
                 .content("{}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.slug").value("momens"));
+  }
+
+  @Test
+  @DisplayName("삭제는 요청자를 서비스에 전달하고 deleted 메시지로 응답한다")
+  void deleteReturnsDeletedMessage() throws Exception {
+    mockMvc
+        .perform(
+            delete("/api/workspaces/{workspaceId}", WORKSPACE_ID)
+                .principal(principal)
+                .header("API-Version", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.message").value("deleted"));
+
+    verify(workspaceService).delete(WORKSPACE_ID, USER_ID);
   }
 
   @TestConfiguration

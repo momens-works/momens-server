@@ -99,6 +99,11 @@ worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 in
   같은 트랜잭션으로 묶어 전체 실패 시 함께 롤백합니다.
 - 라벨 발급은 단일 문장(UPSERT)으로 호출자 트랜잭션에 참여합니다(MANDATORY). 라벨을 사용하는
   행의 저장이 실패하면 발급 번호도 함께 되돌립니다.
+- 워크스페이스 삭제는 `workspaces` 행 하나를 지우고, 나머지 데이터는 외래 키의 `ON DELETE CASCADE`로
+  함께 지웁니다. 다른 모듈의 삭제 코드를 호출하지 않으므로, `workspace_id`를 갖는 테이블을 추가할 때는
+  이 외래 키가 필요합니다. `outbox_events`는 삭제 이벤트를 남겨야 하므로 외래 키를 두지 않습니다.
+- 외부 서비스에 발급된 권한은 해제하지 않고 저장된 토큰만 지웁니다. Figma webhook은 삭제를 commit한 뒤
+  `source`가 정리를 시도하며, 정리에 실패해도 워크스페이스 삭제는 유지됩니다.
 
 ## project 하위 경계
 
@@ -156,7 +161,7 @@ append-only outbox 발행 로그 공용 모듈이다(ADR-0008).
 
 사용자 확정 액션과 outbox 발행은 같은 트랜잭션에 속한다. 멱등키는 서버가 생성하며
 모바일 클라이언트에 `Idempotency-Key`를 요구하지 않는다.
-Signal·task 생성과 Signal 처리의 기본 이벤트 계약은 다음과 같다. `aggregate_id`는 해당 Signal 또는 task의 ID다.
+Signal·task 생성, Signal 처리, 워크스페이스 삭제의 기본 이벤트 계약은 다음과 같다. `aggregate_id`는 해당 Signal, task 또는 워크스페이스의 ID다.
 
 | event_type | issued_by | aggregate_type | payload |
 | --- | --- | --- | --- |
@@ -164,6 +169,7 @@ Signal·task 생성과 Signal 처리의 기본 이벤트 계약은 다음과 같
 | `task.created` | api-server | task | `{ "origin_type": "manual\|signal", "origin_signal_id": null\|"<signal_id>" }` |
 | `signal.converted_to_task` | api-server | signal | `{ "task_id": "<task_id>" }` |
 | `signal.dismissed` | api-server | signal | `{}` |
+| `workspace.deleted` | api-server | workspace | `{}` |
 
 비동기 draft가 실제로 바뀔 때만 task 변경·원장 종료와 같은 트랜잭션에 `task.draft_generated`를 남긴다.
 aggregate는 `task`, aggregate_id는 task ID, payload는 `{}`, 멱등키는
