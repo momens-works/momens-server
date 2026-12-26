@@ -16,7 +16,7 @@ public interface WorkspaceDeparture {
    * confirmedWorkspaceIds}에 없으면 {@link WorkspaceErrorCode#WORKSPACE_DELETION_NOT_CONFIRMED} 오류를
    * 발생시킵니다. {@code confirmedWorkspaceIds}에만 있는 워크스페이스는 삭제하지 않습니다.
    *
-   * <p>사용자의 이메일로 보낸 초대도 폐기하므로 이메일을 지우기 전에 호출해야 합니다.
+   * <p>사용자의 이메일로 보낸 대기 중인 초대도 멤버 여부와 관계없이 모두 폐기하므로 이메일을 지우기 전에 호출해야 합니다.
    */
   void departAll(UUID userId, Set<UUID> confirmedWorkspaceIds);
 }

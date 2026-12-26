@@ -42,6 +42,7 @@ import works.momens.server.user.UserService;
 import works.momens.server.workspace.core.WorkspaceErrorCode;
 import works.momens.server.workspace.membership.AddMembershipCommand;
 import works.momens.server.workspace.membership.MembershipErrorCode;
+import works.momens.server.workspace.membership.RemoveMembershipCommand;
 import works.momens.server.workspace.membership.TransferOwnershipCommand;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 import works.momens.server.workspace.membership.WorkspaceRole;
@@ -87,12 +88,7 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
                 soleWorkspace))
         .isOne();
     assertThat(count("SELECT count(*) FROM workspace_members WHERE user_id = ?", userId)).isZero();
-    assertThat(
-            jdbcTemplate.queryForObject(
-                "SELECT status FROM workspace_invitations WHERE id = ?",
-                String.class,
-                invitationId))
-        .isEqualTo("revoked");
+    assertThat(invitationStatus(invitationId)).isEqualTo("revoked");
     assertThat(
             jdbcTemplate.queryForMap("SELECT assignee_id, status FROM tasks WHERE id = ?", taskId))
         .containsEntry("assignee_id", userId)
@@ -198,6 +194,39 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
                     + " AND event_type = 'workspace.deleted'",
                 soleWorkspace))
         .isOne();
+  }
+
+  @Test
+  @DisplayName("아직 가입하지 않은 워크스페이스에서 받은 초대도 폐기하고 다른 사람의 초대는 그대로 둔다")
+  void revokesInvitationsOfUnjoinedWorkspaces() {
+    UUID userId = user();
+    UUID unjoinedWorkspace = workspace(user());
+    UUID invitationId = pendingInvitation(unjoinedWorkspace, userId);
+    UUID othersInvitationId = pendingInvitation(unjoinedWorkspace, user());
+
+    accountDeletion.delete(userId, Set.of());
+
+    assertThat(invitationStatus(invitationId)).isEqualTo("revoked");
+    assertThat(invitationStatus(othersInvitationId)).isEqualTo("pending");
+  }
+
+  @Test
+  @DisplayName("관리자가 멤버에서 제거하는 중이면 제거가 커밋된 뒤 탈퇴를 처리한다")
+  void deletesAccountAfterConcurrentRemoval() throws Exception {
+    UUID owner = user();
+    UUID userId = user();
+    UUID teamWorkspace = workspace(owner);
+    addMember(teamWorkspace, userId, "member");
+    pendingInvitation(teamWorkspace, userId);
+
+    runWhile(
+            () ->
+                workspaceMembershipWriter.remove(
+                    new RemoveMembershipCommand(teamWorkspace, owner, userId)),
+            () -> accountDeletion.delete(userId, Set.of()))
+        .get(10, TimeUnit.SECONDS);
+
+    assertThat(userService.getProfile(userId).deleted()).isTrue();
   }
 
   @Test
@@ -307,7 +336,7 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
         new String[] {
           "SELECT count(*) FROM user_identities WHERE user_id = ?",
           "SELECT count(*) FROM refresh_tokens WHERE user_id = ? AND revoked_at IS NULL",
-          "SELECT count(*) FROM push_installations WHERE user_id = ? AND active",
+          "SELECT count(*) FROM push_installations WHERE user_id = ?",
           "SELECT count(*) FROM push_deliveries WHERE target_user_id = ?",
           "SELECT count(*) FROM mcp_grants WHERE user_id = ? AND revoked_at IS NULL",
           "SELECT count(*) FROM oauth2_authorization WHERE principal_name = ?::text",
@@ -384,26 +413,28 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
         new AddMembershipCommand(workspaceId, userId, WorkspaceRole.MEMBER));
   }
 
-  /** first를 커밋하기 전에 concurrent를 실행하고, 잠금을 기다리게 한 뒤 커밋해 concurrent가 실패한 원인을 반환합니다. */
   private Throwable failureWhile(Runnable first, Runnable concurrent) {
+    try {
+      runWhile(first, concurrent).get(10, TimeUnit.SECONDS);
+    } catch (ExecutionException e) {
+      return e.getCause();
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
+    throw new AssertionError("동시 요청이 거부되지 않았습니다");
+  }
+
+  /** first를 커밋하기 전에 concurrent를 실행하고, 잠금을 기다리게 한 뒤 커밋해 concurrent의 결과를 반환합니다. */
+  private Future<?> runWhile(Runnable first, Runnable concurrent) {
     try (var executor = Executors.newSingleThreadExecutor()) {
-      Future<?> waiting =
-          new TransactionTemplate(transactionManager)
-              .execute(status -> {
-                first.run();
-                status.flush();
-                Future<?> submitted = executor.submit(concurrent);
-                awaitLockWaiter();
-                return submitted;
-              });
-      try {
-        waiting.get(10, TimeUnit.SECONDS);
-      } catch (ExecutionException e) {
-        return e.getCause();
-      } catch (Exception e) {
-        throw new IllegalStateException(e);
-      }
-      throw new AssertionError("동시 요청이 거부되지 않았습니다");
+      return new TransactionTemplate(transactionManager)
+          .execute(status -> {
+            first.run();
+            status.flush();
+            Future<?> submitted = executor.submit(concurrent);
+            awaitLockWaiter();
+            return submitted;
+          });
     }
   }
 
@@ -505,6 +536,11 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
         projectId,
         assigneeId);
     return taskId;
+  }
+
+  private String invitationStatus(UUID invitationId) {
+    return jdbcTemplate.queryForObject(
+        "SELECT status FROM workspace_invitations WHERE id = ?", String.class, invitationId);
   }
 
   private boolean workspaceExists(UUID workspaceId) {

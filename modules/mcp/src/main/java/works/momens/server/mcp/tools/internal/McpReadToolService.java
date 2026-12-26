@@ -389,11 +389,12 @@ class McpReadToolService {
                 .orElse("");
     String assigneeName =
         task.assigneeId() == null
-                || memberships.roleOf(context.workspaceId(), task.assigneeId()).isEmpty()
             ? ""
             : users.getProfiles(List.of(task.assigneeId())).stream()
-                .filter(profile -> profile.id().equals(task.assigneeId()))
-                .map(UserProfile::name)
+                .filter(profile ->
+                    profile.deleted()
+                        || memberships.roleOf(context.workspaceId(), profile.id()).isPresent())
+                .map(McpReadToolService::displayName)
                 .findFirst()
                 .orElse("");
     List<TaskUpdateDetail> activities = updates.listPage(task.id(), null, null, 11);
@@ -451,10 +452,11 @@ class McpReadToolService {
         : users.getProfiles(ids).stream()
             .filter(profile ->
                 profile.deleted() || (profile.name() != null && !profile.name().isBlank()))
-            .collect(
-                Collectors.toMap(
-                    UserProfile::id,
-                    profile -> profile.deleted() ? "Former User (Deleted)" : profile.name()));
+            .collect(Collectors.toMap(UserProfile::id, McpReadToolService::displayName));
+  }
+
+  private static String displayName(UserProfile profile) {
+    return profile.deleted() ? "Former User (Deleted)" : profile.name();
   }
 
   private String activityPage(

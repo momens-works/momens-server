@@ -321,6 +321,45 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("탈퇴한 담당자는 Former User (Deleted)로 표시한다")
+  void labelsDeletedAssignee() {
+    seed();
+    UUID deletedId = UUID.randomUUID();
+    when(tasks.findSnapshotByLabel(workspaceId, "MOM-0991"))
+        .thenReturn(
+            Optional.of(
+                new TaskSnapshot(
+                    taskId,
+                    workspaceId,
+                    projectId,
+                    null,
+                    "MOM-0991",
+                    "Read tools",
+                    null,
+                    "todo",
+                    "medium",
+                    List.of(),
+                    deletedId,
+                    List.of(),
+                    null,
+                    null,
+                    now,
+                    now,
+                    0L,
+                    "manual",
+                    null)));
+    when(memberships.roleOf(workspaceId, deletedId)).thenReturn(Optional.empty());
+    when(users.getProfiles(List.of(deletedId)))
+        .thenReturn(
+            List.of(
+                new UserProfile(
+                    deletedId, null, null, null, null, AvatarPreference.PHOTO, now, now, true)));
+
+    assertThat(text(call("get_task", "{\"task\":\"MOM-0991\"}")))
+        .contains("assignee: Former User (Deleted)");
+  }
+
+  @Test
   @DisplayName("작성자 id가 없는 활동은 Unknown author로 표시하고 작성자를 조회하지 않는다")
   void preservesActivitiesWithoutAuthorIdsAndSkipsAuthorLookup() {
     seed();
