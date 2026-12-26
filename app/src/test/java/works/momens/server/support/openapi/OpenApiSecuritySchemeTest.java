@@ -68,7 +68,6 @@ class OpenApiSecuritySchemeTest extends AbstractPostgresIntegrationTest {
   void exemptsPublicAuthEndpointsFromSecurity() throws Exception {
     JsonNode paths = apiDocs().path("paths");
 
-    // 공개 엔드포인트는 모바일 인증, 웹 인증 및 모바일 앱 업데이트 확인 API로 구성됩니다.
     Map<String, String> publicEndpoints =
         Map.of(
             "/api/auth/google/token", "post",

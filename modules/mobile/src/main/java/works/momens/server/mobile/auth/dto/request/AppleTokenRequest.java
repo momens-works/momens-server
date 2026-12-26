@@ -13,13 +13,13 @@ public record AppleTokenRequest(
         String identityToken,
     @NotBlank
         @Schema(
-            description =
-                "Sign in with Apple 인증 과정에서 발급받은 인가 코드입니다. 인가 코드는 한 번만 사용할 수 있으므로, 로그인에 실패하면 Apple 인증을 다시 진행하여 새로운 인가 코드를 발급받아야 합니다.",
+            description = "Sign in with Apple 인증 과정에서 발급받은 인가 코드입니다. 한 번만 사용할 수 있습니다.",
             example = "c1a2b3d4e5f6.0.mrtx.AbCd...")
         String authorizationCode,
     @NotBlank
         @Schema(
-            description = "Apple 인증 요청 시 생성한 nonce의 원본 값(해시 적용 전)",
+            description =
+                "Apple 인증을 요청할 때마다 새로 생성하는 nonce의 원본 값입니다. Apple에는 이 값의 SHA-256 해시를 소문자 16진수 문자열로 전달합니다.",
             example = "5f0c2b1e-8d3a-4c57-9b6e-2a7d1f4e8c90")
         String nonce,
     @Size(max = 255)
