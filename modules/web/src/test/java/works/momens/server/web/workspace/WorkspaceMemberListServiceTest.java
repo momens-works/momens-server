@@ -107,6 +107,6 @@ class WorkspaceMemberListServiceTest {
   }
 
   private static UserProfile profile(UUID id, String email, String name) {
-    return new UserProfile(id, email, name, null, null, AvatarPreference.PHOTO, NOW, NOW);
+    return new UserProfile(id, email, name, null, null, AvatarPreference.PHOTO, NOW, NOW, false);
   }
 }

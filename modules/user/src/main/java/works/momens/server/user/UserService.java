@@ -42,13 +42,19 @@ public interface UserService {
    */
   Optional<UserProfile> findByEmail(String email);
 
-  /** 사용자 프로필 조회. 없으면 {@link UserErrorCode#USER_NOT_FOUND}. */
+  /** 사용자 프로필 조회. 탈퇴한 사용자도 반환합니다. 없으면 {@link UserErrorCode#USER_NOT_FOUND}. */
   UserProfile getProfile(UUID userId);
 
-  /** 없는 id는 결과에서 생략하며 반환 순서는 보장하지 않습니다. 순서가 필요하면 호출자가 정렬합니다. */
+  /**
+   * 호출자의 트랜잭션이 끝날 때까지 사용자가 탈퇴하지 못하게 합니다. 탈퇴해도 {@code users} 행은 남아 외래 키로는 막을 수 없으므로, 사용자를 새로 연결하기 전에
+   * 호출합니다. 없거나 탈퇴했으면 {@link UserErrorCode#USER_NOT_FOUND}.
+   */
+  void preventDeletion(UUID userId);
+
+  /** 탈퇴한 사용자도 반환합니다. 없는 id는 결과에서 생략하며 반환 순서는 보장하지 않습니다. 순서가 필요하면 호출자가 정렬합니다. */
   List<UserProfile> getProfiles(Collection<UUID> userIds);
 
-  /** 프로필 부분 수정. {@code null} 필드는 변경하지 않습니다. 없으면 {@link UserErrorCode#USER_NOT_FOUND}. */
+  /** 프로필 부분 수정. {@code null} 필드는 변경하지 않습니다. 없거나 탈퇴했으면 {@link UserErrorCode#USER_NOT_FOUND}. */
   UserProfile updateProfile(
       UUID userId, String name, String jobRole, AvatarPreference avatarPreference);
 

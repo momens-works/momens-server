@@ -10,6 +10,7 @@ COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
 COPY app/build.gradle ./app/
 COPY common/build.gradle ./common/
+COPY modules/accountdeletion/build.gradle ./modules/accountdeletion/
 COPY modules/auth/build.gradle ./modules/auth/
 COPY modules/context/build.gradle ./modules/context/
 COPY modules/memory/build.gradle ./modules/memory/

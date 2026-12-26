@@ -63,7 +63,7 @@ class ProjectTaskControllerTest {
                             taskId,
                             "투두 태스크",
                             List.of("frontend"),
-                            new MobileTaskCard.Assignee(ASSIGNEE_ID, "홍길동"),
+                            new MobileTaskCard.Assignee(ASSIGNEE_ID, "홍길동", false),
                             "low",
                             LocalDate.of(2026, 9, 25),
                             2))),

@@ -545,6 +545,7 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
                 null,
                 AvatarPreference.PHOTO,
                 Instant.now(),
-                Instant.now()));
+                Instant.now(),
+                false));
   }
 }

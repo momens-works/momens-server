@@ -52,6 +52,8 @@ import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 @RequiredArgsConstructor
 class ProjectTaskService {
 
+  private static final String DELETED_USER_NAME = "탈퇴한 사용자";
+
   private final ProjectReader projectReader;
   private final WorkspaceMembershipReader workspaceMembershipReader;
   private final TaskReader taskReader;
@@ -226,7 +228,8 @@ class ProjectTaskService {
     // assignee_id는 users FK(ON DELETE SET NULL)라 값이 있으면 항상 해석된다. 불변식이 깨지면 조용히
     // 담당자 없음으로 만들지 않고 getProfile의 USER_NOT_FOUND로 크게 실패한다.
     UserProfile profile = userService.getProfile(assigneeId);
-    return new MobileTaskDetail.Assignee(profile.id(), profile.name(), profile.visibleAvatarUrl());
+    return new MobileTaskDetail.Assignee(
+        profile.id(), assigneeName(profile), profile.visibleAvatarUrl(), profile.deleted());
   }
 
   private UUID requireProjectMember(UUID projectId, UUID userId) {
@@ -263,6 +266,10 @@ class ProjectTaskService {
             .collect(Collectors.toMap(UserProfile::id, Function.identity()));
   }
 
+  private static String assigneeName(UserProfile profile) {
+    return profile.deleted() ? DELETED_USER_NAME : profile.name();
+  }
+
   private static MobileTaskCard toCard(
       BoardTask task, int materialCount, Map<UUID, UserProfile> assignees) {
     UserProfile assignee = task.assigneeId() == null ? null : assignees.get(task.assigneeId());
@@ -270,7 +277,10 @@ class ProjectTaskService {
         task.id(),
         task.title(),
         task.roles(),
-        assignee == null ? null : new MobileTaskCard.Assignee(assignee.id(), assignee.name()),
+        assignee == null
+            ? null
+            : new MobileTaskCard.Assignee(
+                assignee.id(), assigneeName(assignee), assignee.deleted()),
         MobileTaskPriority.key(task.priority()),
         task.dueDate(),
         materialCount);

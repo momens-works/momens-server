@@ -205,7 +205,8 @@ class ProjectTaskServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     CREATED_AT,
-                    CREATED_AT)));
+                    CREATED_AT,
+                    false)));
 
     List<MobileTaskCard> cards =
         cardsOf(
@@ -215,8 +216,8 @@ class ProjectTaskServiceTest {
     assertThat(cards)
         .extracting(MobileTaskCard::assignee, MobileTaskCard::dueDate)
         .containsExactly(
-            tuple(new MobileTaskCard.Assignee(assigneeId, "홍길동"), DUE_DATE),
-            tuple(new MobileTaskCard.Assignee(assigneeId, "홍길동"), null),
+            tuple(new MobileTaskCard.Assignee(assigneeId, "홍길동", false), DUE_DATE),
+            tuple(new MobileTaskCard.Assignee(assigneeId, "홍길동", false), null),
             tuple(null, null));
   }
 
@@ -411,7 +412,7 @@ class ProjectTaskServiceTest {
     assertThat(result.assignee())
         .isEqualTo(
             new MobileTaskDetail.Assignee(
-                assigneeId, "홍길동", "https://lh3.googleusercontent.com/a/gildong"));
+                assigneeId, "홍길동", "https://lh3.googleusercontent.com/a/gildong", false));
     assertThat(result.priority()).isEqualTo("urgent");
     assertThat(result.dueDate()).isEqualTo(DUE_DATE);
     assertThat(result.purpose()).isEqualTo("화면 흐름 정리");
@@ -441,11 +442,61 @@ class ProjectTaskServiceTest {
                 "https://lh3.googleusercontent.com/a/gildong",
                 AvatarPreference.INITIALS,
                 null,
-                null));
+                null,
+                false));
 
     MobileTaskDetail result = projectTaskService.getTaskDetail(TASK_ID, CALLER_ID).detail();
 
-    assertThat(result.assignee()).isEqualTo(new MobileTaskDetail.Assignee(assigneeId, "홍길동", null));
+    assertThat(result.assignee())
+        .isEqualTo(new MobileTaskDetail.Assignee(assigneeId, "홍길동", null, false));
+  }
+
+  @Test
+  @DisplayName("담당자가 탈퇴했으면 상세에 탈퇴한 사용자로 표시한다")
+  void getTaskDetailMarksDeletedAssignee() {
+    UUID assigneeId = UUID.randomUUID();
+    when(taskReader.findScope(TASK_ID))
+        .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
+    when(taskReader.findDetail(TASK_ID))
+        .thenReturn(Optional.of(detail(assigneeId, null, List.of())));
+    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID))
+        .thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(userService.getProfile(assigneeId)).thenReturn(deletedProfile(assigneeId));
+
+    MobileTaskDetail result = projectTaskService.getTaskDetail(TASK_ID, CALLER_ID).detail();
+
+    assertThat(result.assignee())
+        .isEqualTo(new MobileTaskDetail.Assignee(assigneeId, "탈퇴한 사용자", null, true));
+  }
+
+  @Test
+  @DisplayName("담당자가 탈퇴했으면 보드 카드에 탈퇴한 사용자로 표시한다")
+  void getBoardMarksDeletedAssignee() {
+    stubMember();
+    UUID assigneeId = UUID.randomUUID();
+    when(taskReader.listTasksByStatus(eq(PROJECT_ID), any()))
+        .thenReturn(
+            List.of(
+                new BoardTask(
+                    UUID.randomUUID(),
+                    "태스크",
+                    "todo",
+                    "medium",
+                    List.of("pm"),
+                    assigneeId,
+                    null,
+                    CREATED_AT)));
+    when(userService.getProfiles(List.of(assigneeId)))
+        .thenReturn(List.of(deletedProfile(assigneeId)));
+
+    List<MobileTaskCard> cards =
+        cardsOf(
+            projectTaskService.getBoard(PROJECT_ID, CALLER_ID, MobileTaskFilter.none()),
+            MobileTaskStatus.TODO);
+
+    assertThat(cards)
+        .extracting(MobileTaskCard::assignee)
+        .containsExactly(new MobileTaskCard.Assignee(assigneeId, "탈퇴한 사용자", true));
   }
 
   @Test
@@ -701,6 +752,11 @@ class ProjectTaskServiceTest {
         .tasks();
   }
 
+  private static UserProfile deletedProfile(UUID id) {
+    return new UserProfile(
+        id, null, null, null, null, AvatarPreference.PHOTO, CREATED_AT, CREATED_AT, true);
+  }
+
   private static UserProfile profile(UUID id, String name) {
     return new UserProfile(
         id,
@@ -710,7 +766,8 @@ class ProjectTaskServiceTest {
         "https://lh3.googleusercontent.com/a/gildong",
         AvatarPreference.PHOTO,
         null,
-        null);
+        null,
+        false);
   }
 
   private void stubMember() {

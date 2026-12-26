@@ -23,6 +23,7 @@ dependencies {
     implementation project(':outbox')
     implementation project(':notification')
     implementation project(':onboarding')
+    implementation project(':accountdeletion')
     implementation project(':mobile')
     implementation project(':mcp')
     implementation project(':minsu')

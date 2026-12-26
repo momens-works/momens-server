@@ -52,7 +52,7 @@ Gradle 논리 경로는 `:user`, `:auth`처럼 평면으로 유지합니다.
 - workflow는 1차 모듈 경계로 삼지 않습니다. 필요한 경우 각 모듈의 public API만 조합하는 얇은 orchestration module로 구성하며, orchestration module은 도메인 정책을 소유하지 않습니다.
 - `common`은 여러 모듈이 필요로 하는 최소한의 기반 타입과 보조 기능을 담습니다. 재사용 여부나 상태 유무만으로 `common` 배치를 결정하지 않습니다.
 - HTTP 엔드포인트는 각 클라이언트별 모듈(`web`, `mobile`, `mcp`)이 소유하며, 엔드포인트의 배치는 이 기준으로 검토하지 않습니다. 해당 모듈이 자체 도메인을 함께 소유한다면 그 도메인은 검토 대상입니다(`mcp`의 MCP 권한 도메인).
-- orchestration module(`onboarding`)과 실행 및 조립 모듈(`app`)에는 이 기준을 적용하지 않습니다. 도메인 모델을 소유하지 않기 때문입니다.
+- orchestration module(`onboarding`, `accountdeletion`)과 실행 및 조립 모듈(`app`)에는 이 기준을 적용하지 않습니다. 도메인 모델을 소유하지 않기 때문입니다.
 - 모듈별로 담당 영역을 나누지 않습니다. 모듈의 책임과 경계는 [모듈 맵](../design/module-map.md)에서,
   변경 영향을 검토할 때 필요한 의존 관계는 각 모듈의 `build.gradle`에서 확인합니다.
 

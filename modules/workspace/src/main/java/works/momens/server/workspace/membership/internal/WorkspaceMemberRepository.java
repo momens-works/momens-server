@@ -1,11 +1,13 @@
 package works.momens.server.workspace.membership.internal;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -24,6 +26,9 @@ interface WorkspaceMemberRepository extends JpaRepository<WorkspaceMember, Works
   List<WorkspaceMember> findByWorkspaceIdOrderByCreatedAtAscUserIdAsc(UUID workspaceId);
 
   List<WorkspaceMember> findByUserId(UUID userId);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  List<WorkspaceMember> findByUserIdOrderByWorkspaceIdAsc(UUID userId);
 
   /**
    * 사용자가 아직 워크스페이스 멤버가 아닌 경우에만 멤버십을 추가하고, 실제로 추가된 행 수를 반환합니다.

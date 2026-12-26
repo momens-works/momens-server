@@ -449,8 +449,12 @@ class McpReadToolService {
     return ids.isEmpty()
         ? Map.of()
         : users.getProfiles(ids).stream()
-            .filter(profile -> profile.name() != null && !profile.name().isBlank())
-            .collect(Collectors.toMap(UserProfile::id, UserProfile::name));
+            .filter(profile ->
+                profile.deleted() || (profile.name() != null && !profile.name().isBlank()))
+            .collect(
+                Collectors.toMap(
+                    UserProfile::id,
+                    profile -> profile.deleted() ? "Former User (Deleted)" : profile.name()));
   }
 
   private String activityPage(

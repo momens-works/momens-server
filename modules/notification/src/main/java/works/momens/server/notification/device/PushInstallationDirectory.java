@@ -21,5 +21,7 @@ public interface PushInstallationDirectory {
    */
   void deactivateIfTokenMatches(UUID installationId, String claimedToken);
 
+  void deactivateAllByUserId(UUID userId);
+
   record InstallationSnapshot(UUID id, UUID userId, String fcmRegistrationToken, boolean active) {}
 }

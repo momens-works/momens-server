@@ -2,6 +2,7 @@ package works.momens.server.workspace.membership.internal;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,6 +22,7 @@ import works.momens.server.workspace.membership.MembershipErrorCode;
 import works.momens.server.workspace.membership.PendingInvitationRevoker;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
 import works.momens.server.workspace.membership.TransferOwnershipCommand;
+import works.momens.server.workspace.membership.UserWorkspaceMembership;
 import works.momens.server.workspace.membership.WorkspaceMembershipDetail;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 import works.momens.server.workspace.membership.WorkspaceRole;
@@ -55,6 +57,7 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
           MembershipErrorCode.WORKSPACE_MEMBER_ROLE_CONFLICT,
           Map.of("user_id", invitee.id().toString()));
     }
+    userService.preventDeletion(invitee.id());
     workspaceMemberRepository.insertIfAbsent(
         command.workspaceId(), invitee.id(), command.role().value(), clock.instant());
   }
@@ -62,6 +65,7 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
   @Override
   @Transactional
   public Optional<WorkspaceMembershipDetail> addIfAbsent(AddMembershipCommand command) {
+    userService.preventDeletion(command.userId());
     int inserted =
         workspaceMemberRepository.insertIfAbsent(
             command.workspaceId(), command.userId(), command.role().value(), clock.instant());
@@ -134,6 +138,14 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
     if (workspaceMemberRepository.lockOwner(workspaceId, ownerUserId).isEmpty()) {
       throw ownerRequired(workspaceId);
     }
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<UserWorkspaceMembership> lockUserMemberships(UUID userId) {
+    return workspaceMemberRepository.findByUserIdOrderByWorkspaceIdAsc(userId).stream()
+        .map(member -> new UserWorkspaceMembership(member.getWorkspaceId(), member.getRole()))
+        .toList();
   }
 
   @Override

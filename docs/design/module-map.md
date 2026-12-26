@@ -11,7 +11,7 @@
 | --- | --- |
 | `app` | 실행·조립, 스케줄링 인프라 활성화, 전체 컨텍스트·Modulith 검증 |
 | `common` | 영속성 베이스·공유 확장·테스트 fixture·dev 도구 게이트. 도메인 helper는 두지 않음 |
-| `user` | 사용자·로그인 수단·프로필. 사용자와 로그인 수단을 함께 생성. 사용자별 모바일 앱 온보딩 완료 시각을 기록합니다. |
+| `user` | 사용자·로그인 수단·프로필. 사용자와 로그인 수단을 함께 생성. 사용자별 모바일 앱 온보딩 완료 시각을 기록합니다. 탈퇴한 사용자는 다른 기록이 참조하므로 행을 남기고 개인정보와 로그인 수단만 지웁니다. |
 | `auth` | 로그인·세션·JWT·보안 체인과 쿠키·리다이렉트 정책. 회원 탈퇴 시 Apple 토큰을 폐기할 수 있도록 Apple refresh token을 암호화하여 보관합니다. |
 | `mcp` | MCP OAuth protocol·grant·token·transport·도구 |
 | `workspace` | 워크스페이스·멤버십·초대·RBAC·라벨 발급 |
@@ -25,6 +25,7 @@
 | `source` | 외부 연결·provider OAuth·자격 증명·source-ref |
 | `context` | 엔티티 연결의 읽기·쓰기. 본문 hydrate와 리소스 인가는 호출자가 수행 |
 | `onboarding` | workspace·project·memory를 조합하는 초기 데이터 생성 트랜잭션 |
+| `accountdeletion` | user·auth·workspace·mcp·notification을 조합하는 회원 탈퇴 트랜잭션 |
 | `minsu` | task draft 생성·시그널 요약 문단 생성·공통 LLM 호출 경계 |
 
 `retrieval`은 이 서버의 Gradle 모듈이 아니다. 서버는 도메인 변경과 outbox를 원자적으로 기록하고,
@@ -48,6 +49,9 @@ worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 in
   `web`이 소유한다([ADR-0024](../adr/0024-mcp-grant-web-surface.md)).
 - `onboarding`은 자체 테이블 없이 workspace·project·memory public API를 한 트랜잭션으로 묶는다.
   이를 workspace에 두면 역방향 의존이 생긴다.
+- `accountdeletion`은 자체 테이블 없이 탈퇴의 실행 순서와 트랜잭션을 소유한다. 무엇을 지울지는 각 모듈이
+  정한다. 하나라도 실패하면 모두 되돌려야 하므로 커밋한 뒤 처리되는 이벤트 대신 public API를 직접 호출한다.
+  이를 user에 두면 역방향 의존이 생긴다.
 - Signal convert는 트랜잭션 밖에서 `minsu.prepare`, 안에서 `minsu.enroll`을 호출한다.
   minsu는 `TaskDraftApplier`와 outbox로 결과를 원자 반영한다. `project → minsu`는 순환이므로
   두 원장을 읽는 조합은 표면이 맡는다([Minsu 생성·반영 경계](#minsu-생성반영-경계)).
@@ -97,6 +101,8 @@ worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 in
   `WorkspaceLabelSequence`)를 소유합니다. 저장 책임의 분리가 트랜잭션 분리를 뜻하지는 않습니다.
   워크스페이스 생성은 owner 멤버십을 함께 저장하고, onboarding은 초기 프로젝트·메모리까지
   같은 트랜잭션으로 묶어 전체 실패 시 함께 롤백합니다.
+- 탈퇴해도 `users` 행이 남아 외래 키로는 탈퇴한 사용자의 멤버십 추가를 막지 못합니다. 그래서 멤버십을 추가할
+  때 `user`의 public API로 사용자를 잠그고 탈퇴 여부를 확인합니다.
 - 라벨 발급은 단일 문장(UPSERT)으로 호출자 트랜잭션에 참여합니다(MANDATORY). 라벨을 사용하는
   행의 저장이 실패하면 발급 번호도 함께 되돌립니다.
 - 워크스페이스 삭제는 `workspaces` 행 하나를 지우고, 나머지 데이터는 외래 키의 `ON DELETE CASCADE`로

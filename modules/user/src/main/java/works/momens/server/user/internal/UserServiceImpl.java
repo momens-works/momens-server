@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.user.AvatarPreference;
@@ -58,7 +59,7 @@ class UserServiceImpl implements UserService {
   }
 
   private UserProfile refreshProfile(UUID userId, String email, String avatarUrl) {
-    User user = userRepository.findById(userId).orElseThrow(() -> notFound(userId));
+    User user = getActiveForUpdate(userId);
     return refreshAndReturn(user, email, avatarUrl);
   }
 
@@ -121,7 +122,7 @@ class UserServiceImpl implements UserService {
   @Transactional
   public UserProfile updateProfile(
       UUID userId, String name, String jobRole, AvatarPreference avatarPreference) {
-    User user = userRepository.findById(userId).orElseThrow(() -> notFound(userId));
+    User user = getActiveForUpdate(userId);
     user.updateProfile(name, jobRole, avatarPreference);
     return toProfile(user);
   }
@@ -129,7 +130,7 @@ class UserServiceImpl implements UserService {
   @Override
   @Transactional
   public void completeMobileOnboarding(UUID userId) {
-    userRepository.findById(userId).orElseThrow(() -> notFound(userId)).completeMobileOnboarding();
+    getActiveForUpdate(userId).completeMobileOnboarding();
   }
 
   @Override
@@ -139,6 +140,16 @@ class UserServiceImpl implements UserService {
         .findById(userId)
         .orElseThrow(() -> notFound(userId))
         .isMobileOnboardingCompleted();
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void preventDeletion(UUID userId) {
+    userRepository.lockActiveForShare(userId).orElseThrow(() -> notFound(userId));
+  }
+
+  private User getActiveForUpdate(UUID userId) {
+    return userRepository.findByIdAndDeletedAtIsNull(userId).orElseThrow(() -> notFound(userId));
   }
 
   private static BusinessException notFound(UUID userId) {
@@ -155,6 +166,7 @@ class UserServiceImpl implements UserService {
         user.getAvatarUrl(),
         user.getAvatarPreference(),
         user.getCreatedAt(),
-        user.getUpdatedAt());
+        user.getUpdatedAt(),
+        user.isDeleted());
   }
 }

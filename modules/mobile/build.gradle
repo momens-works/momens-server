@@ -27,6 +27,8 @@ dependencies {
     implementation project(':minsu')
     // 모바일 인증 표면(MOM-0852)이 auth의 MobileAuthService public API에 위임합니다.
     implementation project(':auth')
+    // 회원 탈퇴 HTTP 표면이 accountdeletion public API에 위임합니다.
+    implementation project(':accountdeletion')
 
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     // 조합 서비스의 @Transactional(readOnly). 이 모듈은 엔티티가 없어 data-jpa 대신 tx만 둡니다.

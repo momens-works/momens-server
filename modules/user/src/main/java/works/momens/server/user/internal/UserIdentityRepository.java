@@ -13,6 +13,8 @@ interface UserIdentityRepository extends JpaRepository<UserIdentity, UUID> {
   Optional<UserIdentity> findByProviderAndProviderUserId(
       IdentityProvider provider, String providerUserId);
 
+  void deleteByUserId(UUID userId);
+
   /**
    * 로그인 수단을 추가합니다. 이미 존재하는 경우에는 아무 작업도 수행하지 않습니다.
    *

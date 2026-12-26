@@ -10,6 +10,7 @@ import java.security.Principal;
 import java.util.UUID;
 import works.momens.server.common.api.ApiException;
 import works.momens.server.common.api.CommonErrorCode;
+import works.momens.server.user.UserErrorCode;
 import works.momens.server.web.dto.response.WebMessageResponse;
 import works.momens.server.web.workspace.dto.request.CreateWorkspaceRequest;
 import works.momens.server.web.workspace.dto.request.UpdateWorkspaceRequest;
@@ -94,6 +95,9 @@ interface WorkspaceControllerDocs {
         "WORKSPACE_RESERVED_SLUG",
         "WORKSPACE_SLUG_ALREADY_EXISTS"
       })
+  @ApiException(
+      value = UserErrorCode.class,
+      codes = {"USER_NOT_FOUND"})
   @ApiException(CommonErrorCode.class)
   WorkspaceResponse createWorkspace(CreateWorkspaceRequest request, Principal principal);
 

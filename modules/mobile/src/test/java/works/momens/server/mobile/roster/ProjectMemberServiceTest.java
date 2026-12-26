@@ -144,6 +144,7 @@ class ProjectMemberServiceTest {
         avatarUrl,
         AvatarPreference.PHOTO,
         Instant.now(),
-        Instant.now());
+        Instant.now(),
+        false);
   }
 }

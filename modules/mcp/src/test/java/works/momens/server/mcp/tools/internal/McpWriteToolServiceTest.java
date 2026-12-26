@@ -441,7 +441,8 @@ class McpWriteToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now),
+                    now,
+                    false),
                 new UserProfile(
                     otherUserId,
                     "alice@example.com",
@@ -450,7 +451,8 @@ class McpWriteToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
     JsonNode result =
         call("update_task", "{\"task\":\"MOM-0993\",\"assignee\":\"alice@example.com\"}");
     assertThat(result.path("isError").asBoolean()).isTrue();
@@ -695,7 +697,8 @@ class McpWriteToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
   }
 
   private TaskSnapshot task() {
