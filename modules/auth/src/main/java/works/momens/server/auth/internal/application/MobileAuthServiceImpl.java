@@ -7,9 +7,9 @@ import org.springframework.stereotype.Service;
 import works.momens.server.auth.AppleLoginCommand;
 import works.momens.server.auth.AuthTokens;
 import works.momens.server.auth.MobileAuthService;
-import works.momens.server.auth.internal.apple.AppleIdentityTokenVerifier;
 import works.momens.server.auth.internal.apple.AppleOAuthClient;
 import works.momens.server.auth.internal.apple.AppleRefreshTokenStore;
+import works.momens.server.auth.internal.apple.AppleTokenVerifier;
 import works.momens.server.auth.internal.apple.AppleTokens;
 import works.momens.server.auth.internal.apple.AppleUserInfo;
 import works.momens.server.auth.internal.google.GoogleIdTokenVerifier;
@@ -26,7 +26,7 @@ import works.momens.server.user.UserService;
 class MobileAuthServiceImpl implements MobileAuthService {
 
   private final GoogleIdTokenVerifier googleIdTokenVerifier;
-  private final AppleIdentityTokenVerifier appleIdentityTokenVerifier;
+  private final AppleTokenVerifier appleTokenVerifier;
   private final AppleOAuthClient appleOAuthClient;
   private final AppleRefreshTokenStore appleRefreshTokenStore;
   private final UserService userService;
@@ -51,10 +51,9 @@ class MobileAuthServiceImpl implements MobileAuthService {
 
   @Override
   public AuthTokens loginWithAppleToken(AppleLoginCommand command) {
-    AppleUserInfo appleUser =
-        appleIdentityTokenVerifier.verify(command.identityToken(), command.nonce());
+    AppleUserInfo appleUser = appleTokenVerifier.verify(command.identityToken(), command.nonce());
     AppleTokens appleTokens = appleOAuthClient.exchangeCode(command.authorizationCode());
-    appleIdentityTokenVerifier.verifyExchangedToken(appleTokens.idToken(), appleUser.sub());
+    appleTokenVerifier.verifyExchangedToken(appleTokens.idToken(), appleUser.sub());
     UserProfile user =
         userService.findOrCreateByIdentity(
             IdentityProvider.APPLE, appleUser.sub(), appleUser.email(), command.name(), null);

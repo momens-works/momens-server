@@ -72,6 +72,7 @@ class OpenApiSecuritySchemeTest extends AbstractPostgresIntegrationTest {
         Map.of(
             "/api/auth/google/token", "post",
             "/api/auth/apple/token", "post",
+            "/api/auth/apple/notifications", "post",
             "/api/auth/refresh", "post",
             "/api/auth/logout", "post",
             "/api/auth/google/login", "get",

@@ -1,6 +1,8 @@
 package works.momens.server.auth.internal.apple;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
 import javax.crypto.spec.SecretKeySpec;
@@ -51,6 +53,17 @@ public class AppleRefreshTokenStore {
         .sql(UPSERT)
         .param("userId", userId)
         .param("refreshTokenEnc", encryptor.encrypt(refreshToken.getBytes(StandardCharsets.UTF_8)))
+        .update();
+  }
+
+  /** 지정한 시각까지 저장된 Apple refresh token만 삭제합니다. 알림 수신이 지연되더라도 알림 발생 이후 다시 로그인하여 저장한 토큰은 유지합니다. */
+  public void deleteSavedUntil(UUID userId, Instant savedUntil) {
+    jdbcClient
+        .sql(
+            "DELETE FROM apple_refresh_tokens"
+                + " WHERE user_id = :userId AND updated_at <= :savedUntil")
+        .param("userId", userId)
+        .param("savedUntil", Timestamp.from(savedUntil))
         .update();
   }
 

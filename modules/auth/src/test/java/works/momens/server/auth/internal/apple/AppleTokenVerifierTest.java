@@ -10,6 +10,7 @@ import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jose.util.JSONObjectUtils;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
@@ -17,6 +18,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Map;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -30,7 +32,7 @@ import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.internal.config.AppleProperties;
 import works.momens.server.common.api.BusinessException;
 
-class AppleIdentityTokenVerifierTest {
+class AppleTokenVerifierTest {
 
   private static final String CLIENT_ID = "works.momens.test";
   private static final String NONCE = "raw-nonce";
@@ -40,7 +42,7 @@ class AppleIdentityTokenVerifierTest {
   private RSAKey key;
   private HttpServer appleServer;
   private int keysStatus = 200;
-  private AppleIdentityTokenVerifier verifier;
+  private AppleTokenVerifier verifier;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -57,7 +59,7 @@ class AppleIdentityTokenVerifierTest {
         });
     appleServer.start();
     verifier =
-        new AppleIdentityTokenVerifier(
+        new AppleTokenVerifier(
             new AppleProperties(
                 CLIENT_ID,
                 "team-id",
@@ -173,6 +175,40 @@ class AppleIdentityTokenVerifierTest {
             e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID));
   }
 
+  @ParameterizedTest
+  @DisplayName("지원하는 알림 형식에 관계없이 동일한 내용의 알림은 같은 의미로 해석한다")
+  @MethodSource("accountDeletedEvents")
+  void readsSameNotificationFromEveryKnownFormat(Object events) throws Exception {
+    String payload =
+        sign(
+            key,
+            new JWTClaimsSet.Builder()
+                .issuer("https://appleid.apple.com")
+                .audience(CLIENT_ID)
+                .issueTime(new Date())
+                .claim("events", events)
+                .build());
+
+    assertThat(verifier.verifyNotification(payload))
+        .isEqualTo(
+            new AppleAccountNotification("apple-sub", Instant.parse("2026-12-27T09:00:00Z"), true));
+  }
+
+  static Stream<Arguments> accountDeletedEvents() {
+    long seconds = Instant.parse("2026-12-27T09:00:00Z").getEpochSecond();
+    return Stream.of(
+        argumentSet("documented format", events("account-deleted", seconds)),
+        argumentSet(
+            "events as JSON string",
+            JSONObjectUtils.toJSONString(events("account-deleted", seconds))),
+        argumentSet("event_time in milliseconds", events("account-deleted", seconds * 1000)),
+        argumentSet("account-delete type", events("account-delete", seconds)));
+  }
+
+  private static Map<String, Object> events(String type, long eventTime) {
+    return Map.of("type", type, "sub", "apple-sub", "event_time", eventTime);
+  }
+
   private static Arguments invalidClaim(
       String name, UnaryOperator<JWTClaimsSet.Builder> invalidClaim) {
     return argumentSet(name, invalidClaim);
@@ -195,10 +231,13 @@ class AppleIdentityTokenVerifierTest {
             .claim("nonce", NONCE_SHA256)
             .claim("email", "user@example.com")
             .claim("email_verified", true);
+    return sign(signingKey, customizer.apply(claims).build());
+  }
+
+  private static String sign(RSAKey signingKey, JWTClaimsSet claims) throws Exception {
     SignedJWT jwt =
         new SignedJWT(
-            new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signingKey.getKeyID()).build(),
-            customizer.apply(claims).build());
+            new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signingKey.getKeyID()).build(), claims);
     jwt.sign(new RSASSASigner(signingKey));
     return jwt.serialize();
   }

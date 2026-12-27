@@ -12,7 +12,7 @@
 | `app` | 실행·조립, 스케줄링 인프라 활성화, 전체 컨텍스트·Modulith 검증 |
 | `common` | 영속성 베이스·공유 확장·테스트 fixture·dev 도구 게이트. 도메인 helper는 두지 않음 |
 | `user` | 사용자·로그인 수단·프로필. 사용자와 로그인 수단을 함께 생성. 사용자별 모바일 앱 온보딩 완료 시각을 기록합니다. 탈퇴한 사용자는 다른 기록이 참조하므로 행을 남기고 개인정보와 로그인 수단만 지웁니다. |
-| `auth` | 로그인·세션·JWT·보안 체인과 쿠키·리다이렉트 정책. 회원 탈퇴 시 Apple 토큰을 폐기할 수 있도록 Apple refresh token을 암호화하여 보관합니다. |
+| `auth` | 로그인·세션·JWT·보안 체인과 쿠키·리다이렉트 정책. 회원 탈퇴 시 Apple 토큰을 폐기할 수 있도록 Apple refresh token을 암호화하여 보관합니다. Apple 계정의 연결 해제 및 삭제 알림을 처리하고 이에 따른 세션 종료를 담당합니다. |
 | `mcp` | MCP OAuth protocol·grant·token·transport·도구 |
 | `workspace` | 워크스페이스·멤버십·초대·RBAC·라벨 발급 |
 | `project` | 프로젝트·마일스톤·작업·작업 업데이트·decision·blocker |
@@ -41,6 +41,7 @@ worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 in
   public API를 사용한다. 도메인 엔티티·repository를 표면에 두지 않는다.
 - 인증 표면은 `auth`가 완성한 인증 결과·쿠키 헤더·리다이렉트를 전달한다. 프로필 정책은 `user`다.
   dev 테스트 도구인 `auth.dev` 토큰 발급과 `signal.dev` Signal 생성은 capability 내부에 남는 예외다.
+  Apple 계정 변경 알림은 클라이언트별 인증 흐름과 독립적으로 처리해야 하므로, 알림 수신 API는 `auth` 모듈에서 직접 제공한다.
 - `mobile.appupdate`는 영속성 없는 앱 호환 정책이므로 `mobile`이 직접 소유한다.
 - `web`·`mobile`은 화면/자원별 nested 모듈을 둔다. 같은 패키지 전용 타입은 package-private,
   둘 이상이 공유하거나 외부에 필요한 계약만 root에 둔다. Java 접근 제어는 서브패키지까지 확장되지 않는다.

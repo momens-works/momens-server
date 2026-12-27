@@ -272,6 +272,15 @@ class JwtTokenServiceTest {
     }
 
     @Override
+    public void revokeAuthenticatedUntil(
+        UUID userId, Instant authenticatedUntil, Instant revokedAt) {
+      tokens.values().stream()
+          .filter(token -> token.getUserId().equals(userId))
+          .filter(token -> !token.getAuthenticatedAt().isAfter(authenticatedUntil))
+          .forEach(token -> token.revoke(revokedAt));
+    }
+
+    @Override
     public void revokeAllByUserId(UUID userId, Instant revokedAt) {
       tokens.values().stream()
           .filter(token -> token.getUserId().equals(userId))

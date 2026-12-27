@@ -65,6 +65,11 @@ class JpaRefreshTokenStore implements RefreshTokenStore {
   }
 
   @Override
+  public void revokeAuthenticatedUntil(UUID userId, Instant authenticatedUntil, Instant revokedAt) {
+    refreshTokenRepository.revokeAuthenticatedUntil(userId, authenticatedUntil, revokedAt);
+  }
+
+  @Override
   public void revokeAllByUserId(UUID userId, Instant revokedAt) {
     refreshTokenRepository.revokeAllByUserId(userId, revokedAt);
   }

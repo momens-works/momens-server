@@ -142,6 +142,21 @@
         ],
         "type" : "object"
       },
+      "AppleAccountNotificationRequest" : {
+        "description" : "Apple 계정 변경 알림 요청",
+        "properties" : {
+          "payload" : {
+            "description" : "Apple이 서명한 JWT입니다. 알림 유형, 알림 발생 시각, Apple 사용자 식별자를 포함합니다.",
+            "example" : "eyJraWQiOiJXNldjT0tC...",
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "payload"
+        ],
+        "type" : "object"
+      },
       "AppleTokenRequest" : {
         "description" : "모바일 Apple 로그인 요청",
         "properties" : {
@@ -5316,6 +5331,286 @@
         "summary" : "MCP OAuth protected resource metadata",
         "tags" : [
           "McpOAuth"
+        ]
+      }
+    },
+    "/api/auth/apple/notifications" : {
+      "post" : {
+        "description" : "Apple 서버에서 계정 변경 알림을 전달하기 위해 호출하는 API입니다. 사용자가 Apple 계정과 모먼스의 연결을 해제하거나 Apple 계정을 삭제하면, 알림 발생 시각까지 로그인한 모든 세션의 토큰 재발급을 차단하고 해당 시각까지 저장된 Apple refresh token을 삭제합니다. 이미 발급된 access token은 만료될 때까지 사용할 수 있습니다. 이메일 전달 설정 변경 알림이거나 연결된 모먼스 계정이 없는 경우에는 데이터를 변경하지 않고 HTTP 200으로 응답합니다.",
+        "operationId" : "receiveAppleAccountNotification",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AppleAccountNotificationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "알림 처리가 완료되었거나 별도의 처리가 필요하지 않음"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
+                  "AUTH_APPLE_TOKEN_INVALID" : {
+                    "description" : "Apple 인증 정보가 유효하지 않습니다.",
+                    "summary" : "AUTH_APPLE_TOKEN_INVALID",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_TOKEN_INVALID",
+                        "message" : "Apple 인증 정보가 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_APPLE_UNCONFIGURED" : {
+                    "description" : "Apple 로그인 설정이 완료되지 않았습니다.",
+                    "summary" : "AUTH_APPLE_UNCONFIGURED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_UNCONFIGURED",
+                        "message" : "Apple 로그인 설정이 완료되지 않았습니다."
+                      }
+                    }
+                  },
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_APPLE_EXCHANGE_FAILED" : {
+                    "description" : "Apple 서버 요청에 실패했습니다.",
+                    "summary" : "AUTH_APPLE_EXCHANGE_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_EXCHANGE_FAILED",
+                        "message" : "Apple 서버 요청에 실패했습니다."
+                      }
+                    }
+                  },
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Apple 계정 변경 알림 수신",
+        "tags" : [
+          "Auth"
         ]
       }
     },
