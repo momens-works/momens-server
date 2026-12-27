@@ -23,13 +23,13 @@ import works.momens.server.common.api.BusinessException;
 
 @Slf4j
 @Service
-public class AppleIdentityTokenVerifier {
+public class AppleTokenVerifier {
 
   private static final String ISSUER = "https://appleid.apple.com";
 
   private final JwtDecoder decoder;
 
-  AppleIdentityTokenVerifier(AppleProperties properties) {
+  AppleTokenVerifier(AppleProperties properties) {
     this.decoder = properties.isConfigured() ? appleJwtDecoder(properties) : null;
   }
 
@@ -61,6 +61,10 @@ public class AppleIdentityTokenVerifier {
       log.warn("apple token rejected: token=exchanged reason=sub mismatch");
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
     }
+  }
+
+  public AppleAccountNotification verifyNotification(String payload) {
+    return AppleAccountNotification.from(decode("notification", payload));
   }
 
   private Jwt decode(String tokenType, String token) {

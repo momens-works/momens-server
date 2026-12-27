@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -29,11 +30,14 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Date;
+import java.util.Map;
 import java.util.UUID;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -53,7 +57,7 @@ import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 @SpringBootTest
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-class MobileAppleLoginIntegrationTest extends AbstractPostgresIntegrationTest {
+class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
 
   private static final String CLIENT_ID = "works.momens.test";
   private static final String NONCE = "raw-nonce";
@@ -74,7 +78,7 @@ class MobileAppleLoginIntegrationTest extends AbstractPostgresIntegrationTest {
     APPLE_SERVER.createContext(
         "/auth/keys",
         exchange -> respond(exchange, new JWKSet(APPLE_KEY.toPublicJWK()).toString()));
-    APPLE_SERVER.createContext("/auth/token", MobileAppleLoginIntegrationTest::exchangeCode);
+    APPLE_SERVER.createContext("/auth/token", AppleAccountIntegrationTest::exchangeCode);
     APPLE_SERVER.start();
   }
 
@@ -170,6 +174,108 @@ class MobileAppleLoginIntegrationTest extends AbstractPostgresIntegrationTest {
         .isZero();
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"consent-revoked", "account-deleted"})
+  @DisplayName(
+      "연결 해제 또는 계정 삭제 알림을 중복 수신하더라도 해당 사용자의 세션 종료와 Apple refresh token 삭제 결과는 동일하며 다른 사용자에게는 영향을 주지 않는다")
+  void endsSessionsAndDeletesAppleTokenOfNotifiedUserOnly(String type) throws Exception {
+    String sub = type + "-sub";
+    String otherSub = type + "-other-sub";
+    String refreshToken = loginAndGetRefreshToken(sub);
+    String otherRefreshToken = loginAndGetRefreshToken(otherSub);
+    String payload = notification(APPLE_KEY, type, sub, Instant.now().plusSeconds(1));
+
+    notifyAccountChange(payload).andExpect(status().isOk());
+    notifyAccountChange(payload).andExpect(status().isOk());
+
+    refresh(refreshToken)
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_REFRESH_TOKEN_INVALID"));
+    assertThat(countAppleTokens(sub)).isZero();
+    refresh(otherRefreshToken).andExpect(status().isOk());
+    assertThat(countAppleTokens(otherSub)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("알림 수신이 지연되더라도 알림 발생 전에 로그인한 세션은 토큰 재발급 여부와 관계없이 종료하고 알림 발생 이후 로그인한 세션은 유지한다")
+  void lateNotificationKeepsSessionStartedAfterEvent() throws Exception {
+    String oldSession = loginAndGetRefreshToken("late-sub");
+    jdbcTemplate.update(
+        "UPDATE refresh_tokens SET authenticated_at = authenticated_at - INTERVAL '1 hour'"
+            + " WHERE user_id = ?",
+        userIdOf("late-sub"));
+    String refreshedOldSession = refreshTokenOf(refresh(oldSession));
+    String newSession = loginAndGetRefreshToken("late-sub");
+
+    notifyAccountChange(
+            notification(
+                APPLE_KEY, "consent-revoked", "late-sub", Instant.now().minusSeconds(1800)))
+        .andExpect(status().isOk());
+
+    refresh(refreshedOldSession).andExpect(status().isUnauthorized());
+    refresh(newSession).andExpect(status().isOk());
+    assertThat(countAppleTokens("late-sub")).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("서명이 유효하지 않은 알림은 HTTP 401 AUTH_APPLE_TOKEN_INVALID로 거부하고 기존 세션은 유지한다")
+  void rejectsNotificationSignedWithAnotherKey() throws Exception {
+    String refreshToken = loginAndGetRefreshToken("forged-sub");
+    RSAKey otherKey = new RSAKeyGenerator(2048).keyID(APPLE_KEY.getKeyID()).generate();
+
+    notifyAccountChange(
+            notification(otherKey, "consent-revoked", "forged-sub", Instant.now().plusSeconds(1)))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_APPLE_TOKEN_INVALID"));
+
+    refresh(refreshToken).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("이메일 전달 설정 변경 알림과 연결된 사용자가 없는 알림은 HTTP 200으로 응답하고 기존 세션은 유지한다")
+  void acceptsNotificationsThatDoNotEndAnySession() throws Exception {
+    String refreshToken = loginAndGetRefreshToken("email-sub");
+    Instant eventTime = Instant.now().plusSeconds(1);
+
+    notifyAccountChange(notification(APPLE_KEY, "email-disabled", "email-sub", eventTime))
+        .andExpect(status().isOk());
+    notifyAccountChange(notification(APPLE_KEY, "consent-revoked", "unknown-sub", eventTime))
+        .andExpect(status().isOk());
+
+    refresh(refreshToken).andExpect(status().isOk());
+  }
+
+  private String loginAndGetRefreshToken(String sub) throws Exception {
+    return refreshTokenOf(login(sub, codeFor(sub, "apple-refresh"), ""));
+  }
+
+  private static String refreshTokenOf(ResultActions result) throws Exception {
+    return JsonPath.read(
+        result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
+        "$.refresh_token");
+  }
+
+  private ResultActions refresh(String refreshToken) throws Exception {
+    return mockMvc.perform(
+        post("/api/auth/refresh")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"refresh_token\":\"%s\"}".formatted(refreshToken)));
+  }
+
+  private ResultActions notifyAccountChange(String payload) throws Exception {
+    return mockMvc.perform(
+        post("/api/auth/apple/notifications")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"payload\":\"%s\"}".formatted(payload)));
+  }
+
+  private Integer countAppleTokens(String sub) {
+    return jdbcTemplate.queryForObject(
+        "SELECT count(*) FROM apple_refresh_tokens WHERE user_id = ?",
+        Integer.class,
+        userIdOf(sub));
+  }
+
   private ResultActions login(String sub, String code, String name) throws Exception {
     return mockMvc.perform(
         post("/api/auth/apple/token")
@@ -215,21 +321,39 @@ class MobileAppleLoginIntegrationTest extends AbstractPostgresIntegrationTest {
 
   private static String idToken(String sub, String nonce) {
     Instant now = Instant.now();
+    return sign(
+        APPLE_KEY,
+        new JWTClaimsSet.Builder()
+            .issuer("https://appleid.apple.com")
+            .audience(CLIENT_ID)
+            .subject(sub)
+            .claim("email", emailOf(sub))
+            .claim("email_verified", true)
+            .claim("nonce", nonce)
+            .issueTime(Date.from(now))
+            .expirationTime(Date.from(now.plusSeconds(600)))
+            .build());
+  }
+
+  private static String notification(RSAKey key, String type, String sub, Instant eventTime) {
+    return sign(
+        key,
+        new JWTClaimsSet.Builder()
+            .issuer("https://appleid.apple.com")
+            .audience(CLIENT_ID)
+            .issueTime(new Date())
+            .claim(
+                "events",
+                Map.of("type", type, "sub", sub, "event_time", eventTime.getEpochSecond()))
+            .build());
+  }
+
+  private static String sign(RSAKey key, JWTClaimsSet claims) {
     try {
       SignedJWT jwt =
           new SignedJWT(
-              new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(APPLE_KEY.getKeyID()).build(),
-              new JWTClaimsSet.Builder()
-                  .issuer("https://appleid.apple.com")
-                  .audience(CLIENT_ID)
-                  .subject(sub)
-                  .claim("email", emailOf(sub))
-                  .claim("email_verified", true)
-                  .claim("nonce", nonce)
-                  .issueTime(Date.from(now))
-                  .expirationTime(Date.from(now.plusSeconds(600)))
-                  .build());
-      jwt.sign(new RSASSASigner(APPLE_KEY));
+              new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
+      jwt.sign(new RSASSASigner(key));
       return jwt.serialize();
     } catch (JOSEException e) {
       throw new IllegalStateException(e);

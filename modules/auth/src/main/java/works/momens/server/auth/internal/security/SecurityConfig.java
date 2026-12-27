@@ -34,6 +34,7 @@ class SecurityConfig {
     "/api/health",
     "/api/auth/google/token",
     "/api/auth/apple/token",
+    "/api/auth/apple/notifications",
     "/api/auth/google/login",
     "/api/auth/google/callback",
     "/api/auth/refresh",

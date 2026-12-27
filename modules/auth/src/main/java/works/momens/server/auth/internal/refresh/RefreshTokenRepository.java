@@ -43,6 +43,20 @@ interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
       UPDATE RefreshToken token
          SET token.revokedAt = :revokedAt
        WHERE token.userId = :userId
+         AND token.authenticatedAt <= :authenticatedUntil
+         AND token.revokedAt IS NULL
+      """)
+  void revokeAuthenticatedUntil(
+      @Param("userId") UUID userId,
+      @Param("authenticatedUntil") Instant authenticatedUntil,
+      @Param("revokedAt") Instant revokedAt);
+
+  @Modifying(flushAutomatically = true)
+  @Query(
+      """
+      UPDATE RefreshToken token
+         SET token.revokedAt = :revokedAt
+       WHERE token.userId = :userId
          AND token.revokedAt IS NULL
       """)
   void revokeAllByUserId(@Param("userId") UUID userId, @Param("revokedAt") Instant revokedAt);

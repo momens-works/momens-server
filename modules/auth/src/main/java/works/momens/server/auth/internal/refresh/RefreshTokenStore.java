@@ -29,5 +29,8 @@ public interface RefreshTokenStore {
       Instant authenticatedAt,
       Instant revokedAt);
 
+  /** 지정한 시각까지 로그인한 모든 세션의 refresh token을 폐기합니다. 해당 시각 이후에 토큰을 재발급받았더라도 기존 로그인 세션은 폐기 대상에 포함됩니다. */
+  void revokeAuthenticatedUntil(UUID userId, Instant authenticatedUntil, Instant revokedAt);
+
   void revokeAllByUserId(UUID userId, Instant revokedAt);
 }
