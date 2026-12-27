@@ -2,6 +2,7 @@ package works.momens.server.auth.internal.application;
 
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.auth.internal.apple.AppleAccountNotification;
@@ -11,6 +12,7 @@ import works.momens.server.auth.internal.refresh.RefreshTokenStore;
 import works.momens.server.user.IdentityProvider;
 import works.momens.server.user.UserService;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AppleAccountNotificationService {
@@ -40,6 +42,10 @@ public class AppleAccountNotificationService {
           refreshTokenStore.revokeAuthenticatedUntil(
               user.id(), notification.eventTime(), clock.instant());
           appleRefreshTokenStore.deleteSavedUntil(user.id(), notification.eventTime());
+          log.info(
+              "apple account sessions revoked userId={} eventTime={}",
+              user.id(),
+              notification.eventTime());
         });
   }
 }
