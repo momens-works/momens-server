@@ -5320,6 +5320,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_APPLE_EMAIL_NOT_VERIFIED" : {
                     "description" : "Apple 계정의 이메일 인증이 완료되지 않았습니다.",
                     "summary" : "AUTH_APPLE_EMAIL_NOT_VERIFIED",
@@ -5703,6 +5713,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_GOOGLE_EMAIL_NOT_VERIFIED" : {
                     "description" : "Google 계정 이메일이 검증되지 않았습니다.",
                     "summary" : "AUTH_GOOGLE_EMAIL_NOT_VERIFIED",
@@ -5980,6 +6000,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -6227,6 +6257,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -6496,6 +6536,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -6755,6 +6805,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -7013,6 +7073,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -7277,6 +7347,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_DEV_TOKEN_SECRET_INVALID" : {
                     "description" : "dev 토큰 시크릿이 유효하지 않습니다.",
                     "summary" : "AUTH_DEV_TOKEN_SECRET_INVALID",
@@ -7618,6 +7698,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -7894,6 +7984,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -8492,6 +8592,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -8746,6 +8856,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -8994,6 +9114,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -9240,6 +9370,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -9486,6 +9626,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -9771,6 +9921,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -10036,6 +10196,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -10320,6 +10490,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -10594,6 +10774,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -10878,6 +11068,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -11161,6 +11361,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -11437,6 +11647,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -11711,6 +11931,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -11977,6 +12207,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -12251,6 +12491,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -12517,6 +12767,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -12773,6 +13033,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -13043,6 +13313,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -13280,6 +13560,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -13526,6 +13816,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -13775,6 +14075,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -14061,6 +14371,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -14290,6 +14610,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -14546,6 +14876,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -14832,6 +15172,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -15097,6 +15447,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -15373,6 +15733,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -15718,6 +16088,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -15982,6 +16362,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -16238,6 +16628,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -16504,6 +16904,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -16770,6 +17180,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -17040,6 +17460,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -17294,6 +17724,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -17561,6 +18001,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -17847,6 +18297,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -18116,6 +18576,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -18351,6 +18821,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -18466,6 +18946,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -18597,6 +19087,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -18765,6 +19265,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -19031,6 +19541,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -19315,6 +19835,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -19591,6 +20121,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -19847,6 +20387,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -20111,6 +20661,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -20543,6 +21103,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -20855,6 +21425,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -21174,6 +21754,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -21430,6 +22020,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -21696,6 +22296,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -21950,6 +22560,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -22214,6 +22834,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -22499,6 +23129,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -22755,6 +23395,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -23021,6 +23671,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -23305,6 +23965,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -23581,6 +24251,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -23847,6 +24527,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -24113,6 +24803,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -24377,6 +25077,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -24643,6 +25353,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -24889,6 +25609,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -25153,6 +25883,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -25418,6 +26158,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -25664,6 +26414,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -25918,6 +26678,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -26202,6 +26972,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -26468,6 +27248,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -26742,6 +27532,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -27038,6 +27838,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -27354,6 +28164,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -27640,6 +28460,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -27928,6 +28758,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -28061,6 +28901,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -28196,6 +29046,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -28452,6 +29312,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -28738,6 +29608,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -29042,6 +29922,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -29328,6 +30218,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -29614,6 +30514,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -29870,6 +30780,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -30126,6 +31046,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -30401,6 +31331,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",

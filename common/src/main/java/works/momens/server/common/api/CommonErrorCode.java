@@ -9,6 +9,7 @@ public enum CommonErrorCode implements ErrorCode {
   COMMON_VALIDATION_FAILED(400, "요청 값이 유효하지 않습니다."),
   AUTH_UNAUTHORIZED(401, "인증이 필요합니다."),
   AUTH_INVALID_TOKEN(401, "토큰이 유효하지 않습니다."),
+  AUTH_ACCOUNT_DELETED(401, "삭제된 계정입니다."),
   AUTH_FORBIDDEN(403, "권한이 없습니다."),
   COMMON_NOT_FOUND(404, "요청한 리소스를 찾을 수 없습니다."),
   COMMON_METHOD_NOT_ALLOWED(405, "허용되지 않은 HTTP 메서드입니다."),

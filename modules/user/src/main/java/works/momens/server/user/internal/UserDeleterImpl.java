@@ -1,15 +1,14 @@
 package works.momens.server.user.internal;
 
 import java.time.Clock;
-import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.user.UserDeleter;
-import works.momens.server.user.UserErrorCode;
 
 @Service
 @RequiredArgsConstructor
@@ -35,8 +34,6 @@ class UserDeleterImpl implements UserDeleter {
   private User getForUpdate(UUID userId) {
     return userRepository
         .findByIdAndDeletedAtIsNull(userId)
-        .orElseThrow(() ->
-            new BusinessException(
-                UserErrorCode.USER_NOT_FOUND, Map.of("user_id", userId.toString())));
+        .orElseThrow(() -> new BusinessException(CommonErrorCode.AUTH_ACCOUNT_DELETED));
   }
 }

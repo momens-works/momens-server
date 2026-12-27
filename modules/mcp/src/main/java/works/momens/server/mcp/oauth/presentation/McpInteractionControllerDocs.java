@@ -18,7 +18,7 @@ import works.momens.server.user.UserErrorCode;
 interface McpInteractionControllerDocs {
   @ApiException(
       value = CommonErrorCode.class,
-      codes = {"AUTH_UNAUTHORIZED", "AUTH_INVALID_TOKEN"})
+      codes = {"AUTH_UNAUTHORIZED", "AUTH_INVALID_TOKEN", "AUTH_ACCOUNT_DELETED"})
   @Operation(operationId = "getMcpInteraction", summary = "MCP 동의 요청 조회")
   @ApiResponse(
       responseCode = "200",
@@ -44,7 +44,7 @@ interface McpInteractionControllerDocs {
 
   @ApiException(
       value = CommonErrorCode.class,
-      codes = {"AUTH_UNAUTHORIZED", "AUTH_INVALID_TOKEN"})
+      codes = {"AUTH_UNAUTHORIZED", "AUTH_INVALID_TOKEN", "AUTH_ACCOUNT_DELETED"})
   @ApiException(
       value = UserErrorCode.class,
       codes = {"USER_NOT_FOUND"})
@@ -88,7 +88,7 @@ interface McpInteractionControllerDocs {
 
   @ApiException(
       value = CommonErrorCode.class,
-      codes = {"AUTH_UNAUTHORIZED", "AUTH_INVALID_TOKEN"})
+      codes = {"AUTH_UNAUTHORIZED", "AUTH_INVALID_TOKEN", "AUTH_ACCOUNT_DELETED"})
   @ApiException(
       value = UserErrorCode.class,
       codes = {"USER_NOT_FOUND"})

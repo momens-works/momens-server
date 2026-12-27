@@ -24,6 +24,7 @@ import works.momens.server.auth.AccessTokenTestFactory;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.notification.PushDeviceRegistrar;
 import works.momens.server.notification.PushInstallationPlatform;
+import works.momens.server.user.UserService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -32,6 +33,7 @@ class LogoutIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private MockMvc mockMvc;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private AccessTokenTestFactory tokens;
+  @Autowired private UserService userService;
   @MockitoSpyBean private PushDeviceRegistrar pushDeviceRegistrar;
 
   private UUID userId;
@@ -40,7 +42,8 @@ class LogoutIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    userId = UUID.randomUUID();
+    userId =
+        userService.findOrCreate("logout-" + UUID.randomUUID() + "@momens.works", "홍길동", null).id();
     installationId = "fid-" + UUID.randomUUID();
     refreshToken = tokens.issueMobileRefreshToken(userId);
     register(userId);

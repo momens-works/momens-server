@@ -17,6 +17,7 @@ import works.momens.server.auth.internal.application.WebAuthService;
 import works.momens.server.auth.internal.config.AuthProperties;
 import works.momens.server.auth.internal.jwt.TokenPair;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.ErrorCode;
 
 /**
@@ -88,7 +89,8 @@ class WebAuthSessionImpl implements WebAuthSession {
     } catch (BusinessException e) {
       // 쿠키 없이 온 실패는 지울 것이 없고, 늦게 도착하면 다른 탭에서 새로 로그인한 쿠키를 지울 수 있어 그대로 던집니다.
       if (refreshToken.isPresent()
-          && e.getErrorCode() == AuthErrorCode.AUTH_REFRESH_TOKEN_INVALID) {
+          && (e.getErrorCode() == AuthErrorCode.AUTH_REFRESH_TOKEN_INVALID
+              || e.getErrorCode() == CommonErrorCode.AUTH_ACCOUNT_DELETED)) {
         throw new WebAuthRefreshFailedException(e, clearSessionCookies());
       }
       throw e;

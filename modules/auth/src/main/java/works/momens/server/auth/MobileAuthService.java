@@ -2,6 +2,7 @@ package works.momens.server.auth;
 
 import java.util.Optional;
 import java.util.UUID;
+import works.momens.server.common.api.CommonErrorCode;
 
 /**
  * 모바일 인증 public API. 토큰을 Bearer로 전송하는 클라이언트가 쓰며, 전송수단만 다를 뿐 발급·회전 코어는 웹과 같습니다(ADR-0003).
@@ -26,7 +27,10 @@ public interface MobileAuthService {
    */
   AuthTokens loginWithAppleToken(AppleLoginCommand command);
 
-  /** refresh token을 회전합니다. 무효·폐기된 토큰은 {@link AuthErrorCode#AUTH_REFRESH_TOKEN_INVALID}입니다. */
+  /**
+   * refresh token을 회전합니다. 무효·폐기된 토큰은 {@link AuthErrorCode#AUTH_REFRESH_TOKEN_INVALID}, 탈퇴한 사용자의 토큰은
+   * {@link CommonErrorCode#AUTH_ACCOUNT_DELETED}입니다.
+   */
   AuthTokens refresh(String refreshToken);
 
   /**

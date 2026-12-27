@@ -51,6 +51,12 @@ public interface UserService {
    */
   void preventDeletion(UUID userId);
 
+  /** {@link #preventDeletion}과 같지만, 없거나 탈퇴했으면 예외 대신 {@code false}를 반환합니다. */
+  boolean preventDeletionIfActive(UUID userId);
+
+  /** 탈퇴했는지 확인합니다. 없는 사용자는 {@code false}입니다. */
+  boolean isDeleted(UUID userId);
+
   /** 탈퇴한 사용자도 반환합니다. 없는 id는 결과에서 생략하며 반환 순서는 보장하지 않습니다. 순서가 필요하면 호출자가 정렬합니다. */
   List<UserProfile> getProfiles(Collection<UUID> userIds);
 

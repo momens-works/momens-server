@@ -26,6 +26,8 @@ import works.momens.server.auth.internal.refresh.ClientType;
 import works.momens.server.auth.internal.refresh.RefreshToken;
 import works.momens.server.auth.internal.refresh.RefreshTokenStore;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.common.api.CommonErrorCode;
+import works.momens.server.user.UserService;
 
 /** 토큰은 사용자 식별자만 담고 권한 정보는 담지 않습니다. 권한은 요청 처리 시 workspace API로 확인합니다. */
 @Service
@@ -41,6 +43,7 @@ public class JwtTokenService {
   private final AuthProperties properties;
   private final Clock clock;
   private final RefreshTokenStore refreshTokenStore;
+  private final UserService userService;
   private final SecureRandom secureRandom = new SecureRandom();
 
   public String issueAccessToken(UUID userId) {
@@ -56,8 +59,14 @@ public class JwtTokenService {
     return accessTokenEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
   }
 
+  /** 탈퇴한 사용자에게는 발급하지 않고 {@link CommonErrorCode#AUTH_ACCOUNT_DELETED}로 거부합니다. */
   @Transactional
   public TokenPair issueTokenPair(UUID userId, ClientType clientType, String device) {
+    preventDeletion(userId);
+    return createTokenPair(userId, clientType, device);
+  }
+
+  private TokenPair createTokenPair(UUID userId, ClientType clientType, String device) {
     String refreshToken = generateRefreshToken();
     Instant now = clock.instant();
     refreshTokenStore.save(
@@ -70,9 +79,15 @@ public class JwtTokenService {
         issueAccessToken(userId), refreshToken, properties.accessTtl().toSeconds());
   }
 
+  /**
+   * 탈퇴한 사용자의 토큰이면 폐기·만료 여부와 관계없이 {@link CommonErrorCode#AUTH_ACCOUNT_DELETED}로 거부합니다.
+   *
+   * <p>탈퇴는 사용자를 잠근 뒤 토큰을 폐기합니다. 교착을 피하도록 갱신도 사용자를 토큰보다 먼저 잠급니다.
+   */
   @Transactional
   public TokenPair refresh(String refreshToken) {
     Instant now = clock.instant();
+    findRefreshTokenOwner(refreshToken).ifPresent(this::preventDeletion);
     RefreshToken current = findRefreshToken(refreshToken);
 
     if (!current.isActive(now)) {
@@ -84,7 +99,7 @@ public class JwtTokenService {
     }
 
     refreshTokenStore.revoke(current, now);
-    return issueTokenPair(current.getUserId(), current.getClientType(), current.getDevice());
+    return createTokenPair(current.getUserId(), current.getClientType(), current.getDevice());
   }
 
   @Transactional
@@ -95,6 +110,20 @@ public class JwtTokenService {
         .filter(current -> current.isActive(now))
         .ifPresent(current -> refreshTokenStore.revoke(current, now));
     return found.map(RefreshToken::getUserId);
+  }
+
+  /** 발급이 끝나기 전에 탈퇴가 커밋되면 새 refresh token이 폐기되지 않고 남으므로, 커밋할 때까지 탈퇴를 막습니다. */
+  private void preventDeletion(UUID userId) {
+    if (!userService.preventDeletionIfActive(userId)) {
+      throw new BusinessException(CommonErrorCode.AUTH_ACCOUNT_DELETED);
+    }
+  }
+
+  private Optional<UUID> findRefreshTokenOwner(String refreshToken) {
+    if (refreshToken == null || refreshToken.isBlank()) {
+      return Optional.empty();
+    }
+    return refreshTokenStore.findUserIdByTokenHash(hashRefreshToken(refreshToken));
   }
 
   private RefreshToken findRefreshToken(String refreshToken) {

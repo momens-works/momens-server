@@ -145,7 +145,21 @@ class UserServiceImpl implements UserService {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void preventDeletion(UUID userId) {
-    userRepository.lockActiveForShare(userId).orElseThrow(() -> notFound(userId));
+    if (!preventDeletionIfActive(userId)) {
+      throw notFound(userId);
+    }
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public boolean preventDeletionIfActive(UUID userId) {
+    return userRepository.lockActiveForShare(userId).isPresent();
+  }
+
+  /** 인증된 요청마다 호출되므로, 쿼리 하나에 트랜잭션을 열고 커밋하는 왕복이 더해지지 않도록 트랜잭션을 두지 않습니다. */
+  @Override
+  public boolean isDeleted(UUID userId) {
+    return userRepository.existsByIdAndDeletedAtIsNotNull(userId);
   }
 
   private User getActiveForUpdate(UUID userId) {
