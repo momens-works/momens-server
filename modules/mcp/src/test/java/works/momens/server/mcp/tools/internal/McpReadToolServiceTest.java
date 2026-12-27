@@ -376,6 +376,23 @@ class McpReadToolServiceTest {
     verifyNoMoreInteractions(users);
   }
 
+  @Test
+  @DisplayName("멤버 목록을 읽은 뒤 탈퇴한 사용자는 담당자로 찾지 않고 멤버 목록에 id만 표시한다")
+  void handlesMemberDeletedAfterMembershipRead() {
+    seed();
+    when(users.getProfiles(List.of(userId)))
+        .thenReturn(
+            List.of(
+                new UserProfile(
+                    userId, null, null, null, null, AvatarPreference.PHOTO, now, now, true)));
+
+    for (String tool : List.of("list_tasks", "list_tasks_v2")) {
+      assertThat(call(tool, "{\"assignee\":\"alice\"}").path("isError").asBoolean()).isTrue();
+    }
+    assertThat(text(call("list_members", "{}")))
+        .isEqualTo("1 member(s):\n- " + userId + " [member]");
+  }
+
   private TaskUpdateDetail activity(UUID authorId, String kind, String body) {
     return new TaskUpdateDetail(
         UUID.randomUUID(), workspaceId, projectId, taskId, authorId, body, kind, null, now, now);

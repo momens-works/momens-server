@@ -49,6 +49,8 @@ class ProjectMemberService {
     }
     String needle = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
     return userService.getProfiles(memberUserIds).stream()
+        // 멤버 목록을 읽은 뒤 탈퇴한 사용자는 이름이 없습니다.
+        .filter(profile -> !profile.deleted())
         .filter(
             profile -> needle.isEmpty() || profile.name().toLowerCase(Locale.ROOT).contains(needle))
         .sorted(

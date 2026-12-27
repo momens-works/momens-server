@@ -205,6 +205,7 @@ class McpReadToolService {
             .getProfiles(
                 found.stream().limit(page.limit()).map(WorkspaceMembershipDetail::userId).toList())
             .stream()
+            .filter(profile -> !profile.deleted())
             .collect(Collectors.toMap(UserProfile::id, Function.identity()));
     return page.render(
         "member",
@@ -343,6 +344,10 @@ class McpReadToolService {
       }
       for (UserProfile profile :
           users.getProfiles(batch.stream().map(WorkspaceMembershipDetail::userId).toList())) {
+        // 멤버 목록을 읽은 뒤 탈퇴한 사용자는 이름과 이메일이 없습니다.
+        if (profile.deleted()) {
+          continue;
+        }
         if (profile.email().strip().equalsIgnoreCase(reference)) {
           if (email++ < 2) {
             candidates.add(profile);
