@@ -91,7 +91,7 @@
 
 ### 401 · 403
 
-- 보안 필터의 인증/인가 거부는 필터 핸들러가, 서비스의 `BusinessException`은 공통 예외 핸들러가 Standard 에러 shape로 응답합니다. 컨트롤러는 에러 본문을 직접 만들지 않습니다.
+- 보안 필터 단계의 인증/인가 거부는 필터와 필터 핸들러가, 서비스의 `BusinessException`은 공통 예외 핸들러가 Standard 에러 shape로 응답합니다. 컨트롤러는 에러 본문을 직접 만들지 않습니다.
   - 인증 정보 없음 → `AUTH_UNAUTHORIZED` (401)
   - 토큰 무효·만료·형식 오류 → `AUTH_INVALID_TOKEN` (401)
   - 토큰은 유효하지만 탈퇴한 사용자 → `AUTH_ACCOUNT_DELETED` (401)
