@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -16,6 +17,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -237,6 +239,40 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
 
     assertThat(count("SELECT count(*) FROM refresh_tokens WHERE user_id = ?", userId)).isEqualTo(2);
     assertThat(activeRefreshTokens(userId)).isZero();
+  }
+
+  @Test
+  @DisplayName("인증을 통과한 푸시 등록이 탈퇴와 겹치면 탈퇴가 커밋된 뒤 거부되고 설치를 남기지 않는다")
+  void rejectsPushRegistrationDuringDeletion() throws Exception {
+    UUID userId = user();
+    AtomicReference<ResultActions> registration = new AtomicReference<>();
+
+    runWhile(
+            () -> accountDeletion.delete(userId, Set.of()),
+            () -> registration.set(registerPush(userId)))
+        .get(10, TimeUnit.SECONDS);
+
+    registration
+        .get()
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_ACCOUNT_DELETED"));
+    assertThat(pushInstallations(userId)).isZero();
+  }
+
+  @Test
+  @DisplayName("푸시를 등록하는 중이면 등록이 커밋된 뒤 탈퇴하면서 그 설치까지 지운다")
+  void deletesPushInstallationRegisteredDuringDeletion() throws Exception {
+    UUID userId = user();
+    AtomicReference<ResultActions> registration = new AtomicReference<>();
+
+    runWhile(
+            () -> registration.set(registerPush(userId)),
+            () -> accountDeletion.delete(userId, Set.of()))
+        .get(10, TimeUnit.SECONDS);
+
+    registration.get().andExpect(status().isNoContent());
+    assertThat(userService.getProfile(userId).deleted()).isTrue();
+    assertThat(pushInstallations(userId)).isZero();
   }
 
   @Test
@@ -553,6 +589,23 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
         authorized(post("/api/mobile/me/deletion"), userId)
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"confirmed_workspace_ids\":[" + ids + "]}"));
+  }
+
+  private ResultActions registerPush(UUID userId) {
+    try {
+      return mockMvc.perform(
+          authorized(put("/api/me/push-devices/{firebaseInstallationId}", "fid-" + userId), userId)
+              .contentType(MediaType.APPLICATION_JSON)
+              .content(
+                  "{\"fcm_registration_token\":\"fcm-%s\",\"platform\":\"android\"}"
+                      .formatted(userId)));
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private int pushInstallations(UUID userId) {
+    return count("SELECT count(*) FROM push_installations WHERE user_id = ?", userId);
   }
 
   private MockHttpServletRequestBuilder authorized(

@@ -2,6 +2,7 @@ package works.momens.server.mobile.pushdevice;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -22,6 +23,7 @@ import org.springframework.web.servlet.config.annotation.ApiVersionConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import works.momens.server.notification.PushDeviceRegistrar;
 import works.momens.server.notification.PushInstallationPlatform;
+import works.momens.server.user.UserService;
 
 /**
  * 컨트롤러가 경로 변수·요청 body·Principal을 notification public API에 그대로 전달하고 204를 내는지, 요청 검증 위반이 400으로 거부되는지
@@ -29,11 +31,15 @@ import works.momens.server.notification.PushInstallationPlatform;
  */
 @WebMvcTest(PushDeviceController.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import(PushDeviceControllerTest.ApiVersioningTestConfig.class)
+@Import({
+  PushDeviceRegistrationService.class,
+  PushDeviceControllerTest.ApiVersioningTestConfig.class
+})
 class PushDeviceControllerTest {
 
   @Autowired private MockMvc mockMvc;
   @MockitoBean private PushDeviceRegistrar pushDeviceRegistrar;
+  @MockitoBean private UserService userService;
 
   private static final UUID USER_ID = UUID.fromString("5d2f7f3a-5db1-4f2c-8b9e-13607dd1f5e8");
   private static final String FID = "fid-123";
@@ -42,6 +48,8 @@ class PushDeviceControllerTest {
   @Test
   @DisplayName("설치 등록은 204를 내고 notification public API에 위임한다")
   void registerDelegatesAndReturnsNoContent() throws Exception {
+    when(userService.preventDeletionIfActive(USER_ID)).thenReturn(true);
+
     mockMvc
         .perform(
             put("/api/me/push-devices/{firebaseInstallationId}", FID)
