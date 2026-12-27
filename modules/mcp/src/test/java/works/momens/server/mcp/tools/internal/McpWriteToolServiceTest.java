@@ -460,6 +460,23 @@ class McpWriteToolServiceTest {
     verifyNoInteractions(taskWriter);
   }
 
+  @Test
+  @DisplayName("멤버 목록을 읽은 뒤 탈퇴한 사용자는 담당자로 지정하지 않고 writer 호출 전에 거부한다")
+  void deletedAssigneeCannotReachWriter() {
+    seed();
+    when(users.getProfiles(List.of(userId)))
+        .thenReturn(
+            List.of(
+                new UserProfile(
+                    userId, null, null, null, null, AvatarPreference.PHOTO, now, now, true)));
+
+    for (String reference : List.of("alice", userId.toString())) {
+      String args = "{\"task\":\"MOM-0993\",\"assignee\":\"" + reference + "\"}";
+      assertThat(call("update_task", args).path("isError").asBoolean()).isTrue();
+    }
+    verifyNoInteractions(taskWriter);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"update_task", "create_comment"})
   @DisplayName("프로젝트가 없거나 삭제되면 UUID와 label을 통한 태스크 쓰기를 차단한다")

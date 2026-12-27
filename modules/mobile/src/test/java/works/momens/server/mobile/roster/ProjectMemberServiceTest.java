@@ -127,6 +127,25 @@ class ProjectMemberServiceTest {
         .containsExactly(existing);
   }
 
+  @Test
+  @DisplayName("멤버 목록을 읽은 뒤 탈퇴한 사용자는 검색 여부와 관계없이 목록에서 뺀다")
+  void listSkipsMemberDeletedAfterMembershipRead() {
+    UUID cheolsu = UUID.randomUUID();
+    UUID gildong = UUID.randomUUID();
+    Instant now = Instant.now();
+    UserProfile deleted =
+        new UserProfile(
+            UUID.randomUUID(), null, null, null, null, AvatarPreference.PHOTO, now, now, true);
+    stubMembers(profile(cheolsu, "김철수", null), profile(gildong, "홍길동", null), deleted);
+
+    assertThat(projectMemberService.list(PROJECT_ID, cheolsu, null))
+        .extracting(ProjectMember::id)
+        .containsExactly(cheolsu, gildong);
+    assertThat(projectMemberService.list(PROJECT_ID, cheolsu, "길동"))
+        .extracting(ProjectMember::id)
+        .containsExactly(gildong);
+  }
+
   /** profiles를 workspace 멤버로 stub한다. 접근 검사가 이 스냅샷 기준이라 호출자도 profiles 중 하나여야 한다. */
   private void stubMembers(UserProfile... profiles) {
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(WORKSPACE_ID));
