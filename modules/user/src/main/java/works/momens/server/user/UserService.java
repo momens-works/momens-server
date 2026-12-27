@@ -54,6 +54,12 @@ public interface UserService {
   /** {@link #preventDeletion}과 같지만, 없거나 탈퇴했으면 예외 대신 {@code false}를 반환합니다. */
   boolean preventDeletionIfActive(UUID userId);
 
+  /**
+   * 로그인 수단에 연결된 사용자를 조회합니다. 호출자의 트랜잭션이 종료될 때까지 동일한 사용자에 대한 {@link #preventDeletion} 호출이 진행되지 않도록
+   * 보장합니다. 연결된 사용자가 없거나 이미 탈퇴한 경우에는 빈 {@link Optional}을 반환합니다.
+   */
+  Optional<UserProfile> lockByIdentity(IdentityProvider provider, String providerUserId);
+
   /** 탈퇴했는지 확인합니다. 없는 사용자는 {@code false}입니다. */
   boolean isDeleted(UUID userId);
 
