@@ -40,6 +40,7 @@ import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.ErrorCode;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.notification.PushUserDataCleaner;
+import works.momens.server.user.UserDeleter;
 import works.momens.server.user.UserErrorCode;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
@@ -62,6 +63,7 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private AccessTokenTestFactory accessTokens;
   @Autowired private MobileAuthService mobileAuthService;
   @Autowired private AccountDeletion accountDeletion;
+  @Autowired private UserDeleter userDeleter;
   @Autowired private UserService userService;
   @Autowired private WorkspaceMembershipWriter workspaceMembershipWriter;
   @Autowired private WorkspaceInvitationAcceptor invitationAcceptor;
@@ -205,7 +207,7 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("탈퇴와 겹친 로그인과 토큰 갱신은 탈퇴가 커밋된 뒤 거부되고 새 refresh token을 남기지 않는다")
+  @DisplayName("탈퇴와 겹친 토큰 발급과 갱신은 탈퇴가 커밋된 뒤 거부되고 새 refresh token을 남기지 않는다")
   void rejectsTokenIssuanceDuringDeletion() {
     UUID loggingIn = user();
     UUID refreshing = user();
@@ -224,6 +226,23 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
     assertErrorCode(rejectedRefresh, CommonErrorCode.AUTH_ACCOUNT_DELETED);
     assertThat(activeRefreshTokens(loggingIn)).isZero();
     assertThat(activeRefreshTokens(refreshing)).isZero();
+  }
+
+  @Test
+  @DisplayName("탈퇴가 사용자를 잠근 뒤 토큰을 폐기하기 전에 갱신이 시작돼도 교착 없이 탈퇴하고 갱신은 거부된다")
+  void refreshWaitsForDeletionWithoutLockingToken() {
+    UUID userId = user();
+    String refreshToken = accessTokens.issueMobileRefreshToken(userId);
+
+    Throwable rejected =
+        failureOf(
+            runWhile(
+                () -> userDeleter.lock(userId),
+                () -> mobileAuthService.refresh(refreshToken),
+                () -> accountDeletion.delete(userId, Set.of())));
+
+    assertErrorCode(rejected, CommonErrorCode.AUTH_ACCOUNT_DELETED);
+    assertThat(activeRefreshTokens(userId)).isZero();
   }
 
   @Test
@@ -528,8 +547,12 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   private Throwable failureWhile(Runnable first, Runnable concurrent) {
+    return failureOf(runWhile(first, concurrent));
+  }
+
+  private static Throwable failureOf(Future<?> concurrent) {
     try {
-      runWhile(first, concurrent).get(10, TimeUnit.SECONDS);
+      concurrent.get(10, TimeUnit.SECONDS);
     } catch (ExecutionException e) {
       return e.getCause();
     } catch (Exception e) {
@@ -540,6 +563,10 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
 
   /** first를 커밋하기 전에 concurrent를 실행하고, 잠금을 기다리게 한 뒤 커밋해 concurrent의 결과를 반환합니다. */
   private Future<?> runWhile(Runnable first, Runnable concurrent) {
+    return runWhile(first, concurrent, () -> {});
+  }
+
+  private Future<?> runWhile(Runnable first, Runnable concurrent, Runnable afterWait) {
     try (var executor = Executors.newSingleThreadExecutor()) {
       return new TransactionTemplate(transactionManager)
           .execute(status -> {
@@ -547,6 +574,7 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
             status.flush();
             Future<?> submitted = executor.submit(concurrent);
             awaitLockWaiter();
+            afterWait.run();
             return submitted;
           });
     }
