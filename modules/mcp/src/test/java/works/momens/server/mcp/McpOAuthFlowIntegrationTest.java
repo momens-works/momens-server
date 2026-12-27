@@ -2,6 +2,7 @@ package works.momens.server.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -50,6 +51,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.mcp.grant.McpGrantWriter;
@@ -63,6 +65,7 @@ import works.momens.server.project.task.TaskReader;
 import works.momens.server.project.task.TaskWriter;
 import works.momens.server.project.taskupdate.TaskUpdateReader;
 import works.momens.server.project.taskupdate.TaskUpdateWriter;
+import works.momens.server.user.UserErrorCode;
 import works.momens.server.user.UserService;
 import works.momens.server.workspace.core.WorkspaceReader;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
@@ -305,6 +308,33 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
     mvc.perform(exchangeRequest(code))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error").value("invalid_grant"));
+  }
+
+  @Test
+  @DisplayName("탈퇴한 사용자의 승인과 거절은 거부하고 사용자 ID가 담긴 기록을 남기지 않는다")
+  void rejectsDecisionsOfDeletedUser() throws Exception {
+    String id = begin();
+    doThrow(new BusinessException(UserErrorCode.USER_NOT_FOUND))
+        .when(users)
+        .preventDeletion(userId);
+
+    mvc.perform(approveRequest(id))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.error.code").value("USER_NOT_FOUND"));
+    mvc.perform(post("/api/oauth/interactions/" + id + "/deny").with(user(userId.toString())))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.error.code").value("USER_NOT_FOUND"));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT (SELECT count(*) FROM oauth2_authorization WHERE principal_name = ?)"
+                    + " + (SELECT count(*) FROM oauth2_authorization_consent WHERE principal_name = ?)"
+                    + " + (SELECT count(*) FROM mcp_grants WHERE user_id = ?)",
+                Integer.class,
+                userId.toString(),
+                userId.toString(),
+                userId))
+        .isZero();
   }
 
   @Test

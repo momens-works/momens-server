@@ -298,6 +298,36 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
+  @DisplayName("초대한 사용자가 탈퇴했으면 Resend 메일에 다시 보낸 사용자를 표시한다")
+  void resendShowsRequesterWhenInviterIsDeleted() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-resend-deleted");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+    UUID requesterId = WorkspaceSeedSql.insertUser(entityManager, "owner@momens.works");
+    stubWorkspace(workspaceId);
+    stubProfile(inviterId, "admin@momens.works");
+    stubProfile(requesterId, "owner@momens.works");
+    UUID invitationId = create(workspaceId, inviterId).id();
+    when(userService.getProfile(inviterId))
+        .thenReturn(
+            new UserProfile(
+                inviterId,
+                null,
+                null,
+                null,
+                null,
+                AvatarPreference.PHOTO,
+                Instant.now(),
+                Instant.now(),
+                true));
+
+    invitationWriter.resend(new ResendInvitationCommand(workspaceId, invitationId, requesterId));
+
+    ArgumentCaptor<InvitationEmail> email = ArgumentCaptor.forClass(InvitationEmail.class);
+    verify(emailSender, times(2)).send(email.capture());
+    assertThat(email.getValue().inviterEmail()).isEqualTo("owner@momens.works");
+  }
+
+  @Test
   @DisplayName("Resend 메일을 보내는 사이 다른 Resend가 토큰을 바꾸면, 먼저 보낸 메일이 성공해도 발송 시각을 기록하지 않는다")
   void resendDoesNotMarkSentWhenTokenRotatedDuringSend() {
     UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-resend-race");

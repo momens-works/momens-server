@@ -92,7 +92,7 @@ class UserServiceImpl implements UserService {
   }
 
   private Optional<User> findUniqueByEmail(String email) {
-    List<User> users = userRepository.findTop2ByEmail(email);
+    List<User> users = userRepository.findTop2ByEmailAndDeletedAtIsNull(email);
     if (users.size() > 1) {
       throw new BusinessException(UserErrorCode.USER_EMAIL_AMBIGUOUS, Map.of("email", email));
     }
