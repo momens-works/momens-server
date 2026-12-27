@@ -7,7 +7,12 @@ import java.util.UUID;
 public interface RefreshTokenStore {
 
   RefreshToken save(
-      UUID userId, String tokenHash, ClientType clientType, String device, Instant expiresAt);
+      UUID userId,
+      String tokenHash,
+      ClientType clientType,
+      String device,
+      Instant authenticatedAt,
+      Instant expiresAt);
 
   /** 토큰 행을 잠그지 않고 소유자만 조회합니다. */
   Optional<UUID> findUserIdByTokenHash(String tokenHash);
@@ -18,7 +23,11 @@ public interface RefreshTokenStore {
   void revoke(RefreshToken refreshToken, Instant revokedAt);
 
   void revokeActiveBySessionScope(
-      UUID userId, ClientType clientType, String device, Instant revokedAt);
+      UUID userId,
+      ClientType clientType,
+      String device,
+      Instant authenticatedAt,
+      Instant revokedAt);
 
   void revokeAllByUserId(UUID userId, Instant revokedAt);
 }

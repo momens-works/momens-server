@@ -26,6 +26,7 @@ interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
        WHERE token.userId = :userId
          AND token.clientType = :clientType
          AND ((:device IS NULL AND token.device IS NULL) OR token.device = :device)
+         AND token.authenticatedAt = :authenticatedAt
          AND token.revokedAt IS NULL
          AND token.expiresAt > :revokedAt
       """)
@@ -33,6 +34,7 @@ interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
       @Param("userId") UUID userId,
       @Param("clientType") ClientType clientType,
       @Param("device") String device,
+      @Param("authenticatedAt") Instant authenticatedAt,
       @Param("revokedAt") Instant revokedAt);
 
   @Modifying(flushAutomatically = true)

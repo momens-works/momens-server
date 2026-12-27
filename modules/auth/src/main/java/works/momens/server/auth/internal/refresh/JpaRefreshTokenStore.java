@@ -16,13 +16,19 @@ class JpaRefreshTokenStore implements RefreshTokenStore {
 
   @Override
   public RefreshToken save(
-      UUID userId, String tokenHash, ClientType clientType, String device, Instant expiresAt) {
+      UUID userId,
+      String tokenHash,
+      ClientType clientType,
+      String device,
+      Instant authenticatedAt,
+      Instant expiresAt) {
     return refreshTokenRepository.save(
         RefreshToken.builder()
             .userId(userId)
             .tokenHash(tokenHash)
             .clientType(clientType)
             .device(device)
+            .authenticatedAt(authenticatedAt)
             .expiresAt(expiresAt)
             .build());
   }
@@ -49,8 +55,13 @@ class JpaRefreshTokenStore implements RefreshTokenStore {
   @Override
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void revokeActiveBySessionScope(
-      UUID userId, ClientType clientType, String device, Instant revokedAt) {
-    refreshTokenRepository.revokeActiveBySessionScope(userId, clientType, device, revokedAt);
+      UUID userId,
+      ClientType clientType,
+      String device,
+      Instant authenticatedAt,
+      Instant revokedAt) {
+    refreshTokenRepository.revokeActiveBySessionScope(
+        userId, clientType, device, authenticatedAt, revokedAt);
   }
 
   @Override

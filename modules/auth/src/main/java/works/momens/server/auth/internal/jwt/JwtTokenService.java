@@ -63,10 +63,11 @@ public class JwtTokenService {
   @Transactional
   public TokenPair issueTokenPair(UUID userId, ClientType clientType, String device) {
     preventDeletion(userId);
-    return createTokenPair(userId, clientType, device);
+    return createTokenPair(userId, clientType, device, clock.instant());
   }
 
-  private TokenPair createTokenPair(UUID userId, ClientType clientType, String device) {
+  private TokenPair createTokenPair(
+      UUID userId, ClientType clientType, String device, Instant authenticatedAt) {
     String refreshToken = generateRefreshToken();
     Instant now = clock.instant();
     refreshTokenStore.save(
@@ -74,6 +75,7 @@ public class JwtTokenService {
         hashRefreshToken(refreshToken),
         clientType,
         normalizeDevice(device),
+        authenticatedAt,
         now.plus(properties.refreshTtl()));
     return new TokenPair(
         issueAccessToken(userId), refreshToken, properties.accessTtl().toSeconds());
@@ -93,13 +95,21 @@ public class JwtTokenService {
     if (!current.isActive(now)) {
       if (current.getRevokedAt() != null) {
         refreshTokenStore.revokeActiveBySessionScope(
-            current.getUserId(), current.getClientType(), current.getDevice(), now);
+            current.getUserId(),
+            current.getClientType(),
+            current.getDevice(),
+            current.getAuthenticatedAt(),
+            now);
       }
       throw new BusinessException(AuthErrorCode.AUTH_REFRESH_TOKEN_INVALID);
     }
 
     refreshTokenStore.revoke(current, now);
-    return createTokenPair(current.getUserId(), current.getClientType(), current.getDevice());
+    return createTokenPair(
+        current.getUserId(),
+        current.getClientType(),
+        current.getDevice(),
+        current.getAuthenticatedAt());
   }
 
   @Transactional
