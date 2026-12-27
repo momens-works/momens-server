@@ -38,6 +38,10 @@ public class RefreshToken extends BaseEntity {
   @Column(length = 255)
   private String device;
 
+  /** 최초 로그인 시각입니다. 토큰 재발급 여부와 관계없이 동일한 로그인에서 발급된 모든 토큰은 같은 값을 가집니다. */
+  @Column(name = "authenticated_at", nullable = false)
+  private Instant authenticatedAt;
+
   @Column(name = "expires_at", nullable = false)
   private Instant expiresAt;
 
@@ -46,11 +50,17 @@ public class RefreshToken extends BaseEntity {
 
   @Builder
   private RefreshToken(
-      UUID userId, String tokenHash, ClientType clientType, String device, Instant expiresAt) {
+      UUID userId,
+      String tokenHash,
+      ClientType clientType,
+      String device,
+      Instant authenticatedAt,
+      Instant expiresAt) {
     this.userId = userId;
     this.tokenHash = tokenHash;
     this.clientType = clientType;
     this.device = device;
+    this.authenticatedAt = authenticatedAt;
     this.expiresAt = expiresAt;
   }
 

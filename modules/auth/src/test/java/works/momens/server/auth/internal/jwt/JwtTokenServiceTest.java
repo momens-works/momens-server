@@ -221,13 +221,19 @@ class JwtTokenServiceTest {
 
     @Override
     public RefreshToken save(
-        UUID userId, String tokenHash, ClientType clientType, String device, Instant expiresAt) {
+        UUID userId,
+        String tokenHash,
+        ClientType clientType,
+        String device,
+        Instant authenticatedAt,
+        Instant expiresAt) {
       RefreshToken refreshToken =
           RefreshToken.builder()
               .userId(userId)
               .tokenHash(tokenHash)
               .clientType(clientType)
               .device(device)
+              .authenticatedAt(authenticatedAt)
               .expiresAt(expiresAt)
               .build();
       tokens.put(tokenHash, refreshToken);
@@ -251,11 +257,16 @@ class JwtTokenServiceTest {
 
     @Override
     public void revokeActiveBySessionScope(
-        UUID userId, ClientType clientType, String device, Instant revokedAt) {
+        UUID userId,
+        ClientType clientType,
+        String device,
+        Instant authenticatedAt,
+        Instant revokedAt) {
       tokens.values().stream()
           .filter(token -> token.getUserId().equals(userId))
           .filter(token -> token.getClientType() == clientType)
           .filter(token -> Objects.equals(token.getDevice(), device))
+          .filter(token -> token.getAuthenticatedAt().equals(authenticatedAt))
           .filter(token -> token.isActive(revokedAt))
           .forEach(token -> token.revoke(revokedAt));
     }
