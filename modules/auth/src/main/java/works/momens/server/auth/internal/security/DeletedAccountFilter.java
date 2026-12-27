@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
+import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.CurrentUser;
 import works.momens.server.user.UserService;
@@ -35,8 +36,11 @@ class DeletedAccountFilter extends OncePerRequestFilter {
       boolean deleted;
       try {
         deleted = userService.isDeleted(CurrentUser.id(authentication));
+      } catch (BusinessException e) {
+        errorWriter.write(response, e.getErrorCode());
+        return;
       } catch (RuntimeException e) {
-        log.error("deleted account check failed", e);
+        log.error("deleted account check failed userId={}", authentication.getName(), e);
         errorWriter.write(response, CommonErrorCode.COMMON_INTERNAL_SERVER_ERROR);
         return;
       }

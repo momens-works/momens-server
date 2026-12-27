@@ -51,6 +51,19 @@ class DeletedAccountFilterTest {
   }
 
   @Test
+  @DisplayName("토큰의 사용자 식별자가 UUID가 아니면 401 AUTH_INVALID_TOKEN으로 응답한다")
+  void rejectsNonUuidSubject() throws Exception {
+    SecurityContextHolder.getContext()
+        .setAuthentication(new TestingAuthenticationToken("not-a-uuid", null));
+
+    filter.doFilter(new MockHttpServletRequest(), response, chain);
+
+    assertThat(response.getStatus()).isEqualTo(401);
+    assertThat(response.getContentAsString()).contains("AUTH_INVALID_TOKEN");
+    assertThat(chain.getRequest()).isNull();
+  }
+
+  @Test
   @DisplayName("인증 정보가 없으면 탈퇴 여부를 조회하지 않고 다음 필터로 넘긴다")
   void skipsLookupWithoutAuthentication() throws Exception {
     filter.doFilter(new MockHttpServletRequest(), response, chain);

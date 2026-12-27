@@ -11,10 +11,10 @@ import works.momens.server.common.api.ErrorCode;
 import works.momens.server.common.api.ErrorResponse;
 
 /**
- * SecurityFilterChain 단계의 인증/인가 거부 본문을 Standard 에러 shape로 직렬화합니다.
+ * SecurityFilterChain 단계의 에러 본문을 Standard 에러 shape로 직렬화합니다.
  *
- * <p>필터 단계 거부(401/403)는 {@code @RestControllerAdvice}에 닿지 않으므로, 전역 핸들러와 같은 본문 계약을 여기서 별도로 내보냅니다(공유
- * {@link ErrorResponse}).
+ * <p>필터 단계의 응답은 {@code @RestControllerAdvice}에 닿지 않으므로, 전역 핸들러와 같은 본문 계약을 여기서 별도로 내보냅니다(공유 {@link
+ * ErrorResponse}).
  */
 @Component
 class SecurityErrorWriter {
