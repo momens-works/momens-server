@@ -49,5 +49,5 @@ task 본문(`tasks.description`)과 task 댓글(`task_updates.body`, `kind=comme
 판정 결과의 정본은 [테스트 벡터 파일](task-mention-vectors.json)입니다. 각 항목은 입력 Markdown과,
 본문 순서대로 중복 없이 추출한 사용자 UUID(`mentions`) 또는 서버가 `400`으로 거부하는 입력 표시
 (`invalid`)를 담습니다. 서버는 `MentionParserTest`가 이 파일을 직접 읽어 검증합니다. FE는 이 파일의 사본
-(`momens-fe`의 `src/components/product/task-mention-vectors.json`)으로 검증하므로, 판정 규칙을 바꾸면 이
-파일을 고치고 FE 사본도 같은 내용으로 맞춥니다.
+(`momens-fe`의 `src/components/product/rich-text/task-mention-vectors.json`)으로 검증하므로, 판정 규칙을
+바꾸면 이 파일을 고치고 FE 사본도 같은 내용으로 맞춥니다.
