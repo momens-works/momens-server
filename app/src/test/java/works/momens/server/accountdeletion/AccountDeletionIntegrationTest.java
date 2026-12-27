@@ -32,7 +32,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.auth.AccessTokenTestFactory;
+import works.momens.server.auth.MobileAuthService;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.ErrorCode;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.notification.PushUserDataCleaner;
@@ -56,6 +58,7 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private MockMvc mockMvc;
   @Autowired private AccessTokenTestFactory accessTokens;
+  @Autowired private MobileAuthService mobileAuthService;
   @Autowired private AccountDeletion accountDeletion;
   @Autowired private UserService userService;
   @Autowired private WorkspaceMembershipWriter workspaceMembershipWriter;
@@ -190,13 +193,50 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
             () -> accountDeletion.delete(userId, confirmed),
             () -> accountDeletion.delete(userId, confirmed));
 
-    assertErrorCode(rejected, UserErrorCode.USER_NOT_FOUND);
+    assertErrorCode(rejected, CommonErrorCode.AUTH_ACCOUNT_DELETED);
     assertThat(
             count(
                 "SELECT count(*) FROM outbox_events WHERE workspace_id = ?"
                     + " AND event_type = 'workspace.deleted'",
                 soleWorkspace))
         .isOne();
+  }
+
+  @Test
+  @DisplayName("탈퇴와 겹친 로그인과 토큰 갱신은 탈퇴가 커밋된 뒤 거부되고 새 refresh token을 남기지 않는다")
+  void rejectsTokenIssuanceDuringDeletion() {
+    UUID loggingIn = user();
+    UUID refreshing = user();
+    String refreshToken = accessTokens.issueMobileRefreshToken(refreshing);
+
+    Throwable rejectedLogin =
+        failureWhile(
+            () -> accountDeletion.delete(loggingIn, Set.of()),
+            () -> accessTokens.issueMobileRefreshToken(loggingIn));
+    Throwable rejectedRefresh =
+        failureWhile(
+            () -> accountDeletion.delete(refreshing, Set.of()),
+            () -> mobileAuthService.refresh(refreshToken));
+
+    assertErrorCode(rejectedLogin, CommonErrorCode.AUTH_ACCOUNT_DELETED);
+    assertErrorCode(rejectedRefresh, CommonErrorCode.AUTH_ACCOUNT_DELETED);
+    assertThat(activeRefreshTokens(loggingIn)).isZero();
+    assertThat(activeRefreshTokens(refreshing)).isZero();
+  }
+
+  @Test
+  @DisplayName("토큰을 갱신하는 중이면 갱신이 커밋된 뒤 탈퇴하면서 새 refresh token까지 폐기한다")
+  void revokesTokenRotatedDuringDeletion() throws Exception {
+    UUID userId = user();
+    String refreshToken = accessTokens.issueMobileRefreshToken(userId);
+
+    runWhile(
+            () -> mobileAuthService.refresh(refreshToken),
+            () -> accountDeletion.delete(userId, Set.of()))
+        .get(10, TimeUnit.SECONDS);
+
+    assertThat(count("SELECT count(*) FROM refresh_tokens WHERE user_id = ?", userId)).isEqualTo(2);
+    assertThat(activeRefreshTokens(userId)).isZero();
   }
 
   @Test
@@ -379,6 +419,11 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
         }) {
       assertThat(count(sql, userId)).as(sql).isEqualTo(expected);
     }
+  }
+
+  private int activeRefreshTokens(UUID userId) {
+    return count(
+        "SELECT count(*) FROM refresh_tokens WHERE user_id = ? AND revoked_at IS NULL", userId);
   }
 
   private void insertAccessData(UUID userId, UUID workspaceId) {

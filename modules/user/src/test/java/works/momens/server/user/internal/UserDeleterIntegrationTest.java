@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.user.IdentityProvider;
@@ -104,7 +105,10 @@ class UserDeleterIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID userId = login("sub-twice").id();
     delete(userId);
 
-    assertUserNotFound(() -> delete(userId));
+    assertThatThrownBy(() -> delete(userId))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(CommonErrorCode.AUTH_ACCOUNT_DELETED);
     assertUserNotFound(() -> userService.updateProfile(userId, "홍길동", null, null));
     assertUserNotFound(() -> userService.completeMobileOnboarding(userId));
   }

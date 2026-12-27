@@ -28,6 +28,11 @@ class JpaRefreshTokenStore implements RefreshTokenStore {
   }
 
   @Override
+  public Optional<UUID> findUserIdByTokenHash(String tokenHash) {
+    return refreshTokenRepository.findUserIdByTokenHash(tokenHash);
+  }
+
+  @Override
   public Optional<RefreshToken> findByTokenHash(String tokenHash) {
     return refreshTokenRepository.findByTokenHash(tokenHash);
   }

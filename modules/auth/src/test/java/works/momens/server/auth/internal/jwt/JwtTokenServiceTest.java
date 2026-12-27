@@ -2,6 +2,9 @@ package works.momens.server.auth.internal.jwt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -13,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -27,6 +31,7 @@ import works.momens.server.auth.internal.refresh.ClientType;
 import works.momens.server.auth.internal.refresh.RefreshToken;
 import works.momens.server.auth.internal.refresh.RefreshTokenStore;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.user.UserService;
 
 class JwtTokenServiceTest {
 
@@ -37,10 +42,21 @@ class JwtTokenServiceTest {
           List.of("test-google-client-id.apps.googleusercontent.com"),
           "https://www.googleapis.com/oauth2/v3/certs");
 
+  private final UserService userService = mock(UserService.class);
+
+  @BeforeEach
+  void activeUser() {
+    when(userService.preventDeletionIfActive(any())).thenReturn(true);
+  }
+
   private JwtTokenService service(String secret, Clock clock) {
     JwtConfig config = new JwtConfig(properties(secret));
     return new JwtTokenService(
-        config.accessTokenEncoder(), properties(secret), clock, new InMemoryRefreshTokenStore());
+        config.accessTokenEncoder(),
+        properties(secret),
+        clock,
+        new InMemoryRefreshTokenStore(),
+        userService);
   }
 
   @Test
@@ -52,7 +68,8 @@ class JwtTokenServiceTest {
             config.accessTokenEncoder(),
             properties(SECRET),
             Clock.systemUTC(),
-            new InMemoryRefreshTokenStore());
+            new InMemoryRefreshTokenStore(),
+            userService);
     UUID userId = UUID.randomUUID();
 
     Jwt decoded = config.accessTokenDecoder().decode(service.issueAccessToken(userId));
@@ -68,7 +85,11 @@ class JwtTokenServiceTest {
     JwtConfig config = new JwtConfig(properties(SECRET));
     JwtTokenService service =
         new JwtTokenService(
-            config.accessTokenEncoder(), properties(SECRET), past, new InMemoryRefreshTokenStore());
+            config.accessTokenEncoder(),
+            properties(SECRET),
+            past,
+            new InMemoryRefreshTokenStore(),
+            userService);
     String expired = service.issueAccessToken(UUID.randomUUID());
 
     assertThatThrownBy(() -> config.accessTokenDecoder().decode(expired))
@@ -114,7 +135,7 @@ class JwtTokenServiceTest {
     InMemoryRefreshTokenStore store = new InMemoryRefreshTokenStore();
     JwtTokenService service =
         new JwtTokenService(
-            config.accessTokenEncoder(), properties(SECRET), Clock.systemUTC(), store);
+            config.accessTokenEncoder(), properties(SECRET), Clock.systemUTC(), store, userService);
     UUID userId = UUID.randomUUID();
     TokenPair first = service.issueTokenPair(userId, ClientType.MOBILE, "iPhone");
 
@@ -139,7 +160,7 @@ class JwtTokenServiceTest {
     InMemoryRefreshTokenStore store = new InMemoryRefreshTokenStore();
     JwtTokenService service =
         new JwtTokenService(
-            config.accessTokenEncoder(), properties(SECRET), Clock.systemUTC(), store);
+            config.accessTokenEncoder(), properties(SECRET), Clock.systemUTC(), store, userService);
     UUID userId = UUID.randomUUID();
     TokenPair tokenPair = service.issueTokenPair(userId, ClientType.MOBILE, "iPhone");
 
@@ -158,7 +179,7 @@ class JwtTokenServiceTest {
     InMemoryRefreshTokenStore store = new InMemoryRefreshTokenStore();
     JwtTokenService service =
         new JwtTokenService(
-            config.accessTokenEncoder(), properties(SECRET), Clock.systemUTC(), store);
+            config.accessTokenEncoder(), properties(SECRET), Clock.systemUTC(), store, userService);
     String longDevice = "😀".repeat(300);
 
     service.issueTokenPair(UUID.randomUUID(), ClientType.MOBILE, longDevice);
@@ -211,6 +232,11 @@ class JwtTokenServiceTest {
               .build();
       tokens.put(tokenHash, refreshToken);
       return refreshToken;
+    }
+
+    @Override
+    public Optional<UUID> findUserIdByTokenHash(String tokenHash) {
+      return findByTokenHash(tokenHash).map(RefreshToken::getUserId);
     }
 
     @Override
