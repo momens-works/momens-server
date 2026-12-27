@@ -156,6 +156,15 @@ class UserServiceImpl implements UserService {
     return userRepository.lockActiveForShare(userId).isPresent();
   }
 
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Optional<UserProfile> lockByIdentity(IdentityProvider provider, String providerUserId) {
+    return userIdentityRepository
+        .findByProviderAndProviderUserId(provider, providerUserId)
+        .flatMap(identity -> userRepository.findByIdAndDeletedAtIsNull(identity.getUserId()))
+        .map(UserServiceImpl::toProfile);
+  }
+
   /** 인증된 요청마다 호출되므로, 쿼리 하나에 트랜잭션을 열고 커밋하는 왕복이 더해지지 않도록 트랜잭션을 두지 않습니다. */
   @Override
   public boolean isDeleted(UUID userId) {

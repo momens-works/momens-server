@@ -18,6 +18,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -192,6 +193,41 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
       pool.shutdownNow();
       jdbcTemplate.update("DELETE FROM users WHERE email = ?", "race@momens.works");
     }
+  }
+
+  @Test
+  @DisplayName("로그인 수단으로 조회한 사용자에 대한 트랜잭션이 종료될 때까지 동일한 사용자의 보호 대상 작업은 대기한다")
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void lockByIdentityHoldsUserUntilTransactionEnds() {
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    try {
+      UUID userId =
+          userService
+              .findOrCreateByIdentity(
+                  IdentityProvider.APPLE, "sub-lock", "lock@momens.works", "홍길동", null)
+              .id();
+
+      tx.executeWithoutResult(status -> {
+        assertThat(userService.lockByIdentity(IdentityProvider.APPLE, "sub-lock"))
+            .map(UserProfile::id)
+            .contains(userId);
+        assertThat(isLockedForOtherConnection(userId)).isTrue();
+      });
+
+      assertThat(isLockedForOtherConnection(userId)).isFalse();
+    } finally {
+      jdbcTemplate.update("DELETE FROM users WHERE email = ?", "lock@momens.works");
+    }
+  }
+
+  private boolean isLockedForOtherConnection(UUID userId) {
+    TransactionTemplate newTx = new TransactionTemplate(transactionManager);
+    newTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    return newTx
+        .execute(status ->
+            jdbcTemplate.queryForList(
+                "SELECT id FROM users WHERE id = ? FOR SHARE SKIP LOCKED", UUID.class, userId))
+        .isEmpty();
   }
 
   private int countUsersByEmail(String email) {
