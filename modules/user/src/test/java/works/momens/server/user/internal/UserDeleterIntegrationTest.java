@@ -90,6 +90,15 @@ class UserDeleterIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("이메일 없이 조회하면 삭제한 사용자가 여러 명이어도 아무도 반환하지 않는다")
+  void findByEmailIgnoresDeletedUsers() {
+    delete(login("sub-null-email-1").id());
+    delete(login("sub-null-email-2").id());
+
+    assertThat(userService.findByEmail(null)).isEmpty();
+  }
+
+  @Test
   @DisplayName("이미 삭제한 사용자는 다시 삭제하거나 수정할 수 없다")
   void rejectsChangesToDeletedUser() {
     UUID userId = login("sub-twice").id();

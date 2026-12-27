@@ -31,6 +31,7 @@ import works.momens.server.mcp.configuration.McpOAuthProperties;
 import works.momens.server.mcp.grant.CreateMcpGrantCommand;
 import works.momens.server.mcp.grant.McpGrantDetail;
 import works.momens.server.mcp.grant.McpGrantWriter;
+import works.momens.server.user.UserService;
 import works.momens.server.workspace.core.WorkspaceReader;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 
@@ -46,6 +47,7 @@ public class McpInteractionService {
   private final McpGrantWriter grants;
   private final WorkspaceReader workspaces;
   private final WorkspaceMembershipReader memberships;
+  private final UserService userService;
   private final McpTokenFamilies families;
   private final McpOAuthProperties properties;
   private final Clock clock;
@@ -113,6 +115,7 @@ public class McpInteractionService {
 
   @Transactional
   public String approve(UUID id, UUID userId, UUID workspaceId) {
+    userService.preventDeletion(userId);
     families.lock(id.toString());
     OAuth2Authorization authorization = requireOpen(id);
     if (memberships.roleOf(workspaceId, userId).isEmpty()) {
@@ -153,6 +156,7 @@ public class McpInteractionService {
 
   @Transactional
   public String deny(UUID id, UUID userId) {
+    userService.preventDeletion(userId);
     families.lock(id.toString());
     OAuth2Authorization authorization = requireOpen(id);
     authorizations.save(

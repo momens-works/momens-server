@@ -40,6 +40,8 @@ import works.momens.server.user.UserErrorCode;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 import works.momens.server.workspace.core.WorkspaceErrorCode;
+import works.momens.server.workspace.invitation.AcceptInvitationCommand;
+import works.momens.server.workspace.invitation.WorkspaceInvitationAcceptor;
 import works.momens.server.workspace.membership.AddMembershipCommand;
 import works.momens.server.workspace.membership.MembershipErrorCode;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
@@ -57,6 +59,7 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private AccountDeletion accountDeletion;
   @Autowired private UserService userService;
   @Autowired private WorkspaceMembershipWriter workspaceMembershipWriter;
+  @Autowired private WorkspaceInvitationAcceptor invitationAcceptor;
   @Autowired private JdbcTemplate jdbcTemplate;
   @Autowired private PlatformTransactionManager transactionManager;
   @MockitoSpyBean private PushUserDataCleaner pushUserDataCleaner;
@@ -273,6 +276,36 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
 
     assertErrorCode(rejected, UserErrorCode.USER_NOT_FOUND);
     assertThat(count("SELECT count(*) FROM workspace_members WHERE user_id = ?", userId)).isZero();
+  }
+
+  @Test
+  @DisplayName("멤버로 추가되는 중이면 추가가 커밋된 뒤 그 멤버십까지 지우고 탈퇴한다")
+  void removesMembershipAddedJustBeforeDeletion() throws Exception {
+    UUID userId = user();
+    UUID teamWorkspace = workspace(user());
+
+    runWhile(() -> join(teamWorkspace, userId), () -> accountDeletion.delete(userId, Set.of()))
+        .get(10, TimeUnit.SECONDS);
+
+    assertThat(userService.getProfile(userId).deleted()).isTrue();
+    assertThat(count("SELECT count(*) FROM workspace_members WHERE user_id = ?", userId)).isZero();
+  }
+
+  @Test
+  @DisplayName("탈퇴하는 중에 초대를 수락하면 초대를 잠그지 않고 기다렸다가 탈퇴가 커밋된 뒤 거부된다")
+  void acceptWaitsForDeletionBeforeLockingInvitation() {
+    UUID userId = user();
+    UUID invitationId = pendingInvitation(workspace(user()), userId);
+
+    Throwable rejected =
+        failureWhile(
+            () -> accountDeletion.delete(userId, Set.of()),
+            () ->
+                invitationAcceptor.accept(
+                    new AcceptInvitationCommand(userId, invitationToken(invitationId))));
+
+    // 초대를 먼저 잠그면 폐기된 초대를 읽어 INVITATION_REVOKED로 거부됩니다.
+    assertErrorCode(rejected, UserErrorCode.USER_NOT_FOUND);
   }
 
   @Test
@@ -512,12 +545,17 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID invitationId = UUID.randomUUID();
     jdbcTemplate.update(
         "INSERT INTO workspace_invitations (id, workspace_id, email, role, token_hash, expires_at)"
-            + " VALUES (?, ?, ?, 'member', ?, NOW() + INTERVAL '1 day')",
+            + " VALUES (?, ?, ?, 'member', encode(sha256(convert_to(?, 'UTF8')), 'hex'),"
+            + " NOW() + INTERVAL '1 day')",
         invitationId,
         workspaceId,
         userService.getProfile(inviteeId).email(),
-        "invitation-" + invitationId);
+        invitationToken(invitationId));
     return invitationId;
+  }
+
+  private static String invitationToken(UUID invitationId) {
+    return "invitation-" + invitationId;
   }
 
   private UUID task(UUID workspaceId, UUID assigneeId) {

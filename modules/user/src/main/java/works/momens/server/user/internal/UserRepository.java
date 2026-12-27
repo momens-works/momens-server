@@ -12,7 +12,7 @@ import org.springframework.data.repository.query.Param;
 interface UserRepository extends JpaRepository<User, UUID> {
 
   /** 같은 이메일의 사용자가 여럿인지 판별할 수 있도록 최대 두 건만 조회합니다. */
-  List<User> findTop2ByEmail(String email);
+  List<User> findTop2ByEmailAndDeletedAtIsNull(String email);
 
   /** 탈퇴와 프로필 변경이 겹쳐 지운 개인정보가 다시 저장되지 않도록 행을 잠그고 조회합니다. */
   @Lock(LockModeType.PESSIMISTIC_WRITE)

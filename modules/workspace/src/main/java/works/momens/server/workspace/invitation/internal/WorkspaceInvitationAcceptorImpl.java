@@ -58,6 +58,8 @@ class WorkspaceInvitationAcceptorImpl implements WorkspaceInvitationAcceptor {
       throw new BusinessException(InvitationErrorCode.INVITATION_INVALID_TOKEN, Map.of());
     }
 
+    // 탈퇴도 사용자를 잠근 뒤 초대를 폐기하므로, 서로 기다리지 않도록 같은 순서로 잠급니다.
+    userService.preventDeletion(command.userId());
     UserProfile user = userService.getProfile(command.userId());
     WorkspaceInvitation invitation =
         repository

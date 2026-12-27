@@ -125,6 +125,9 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
     UUID inviterId =
         invitation.inviterId() == null ? command.requesterUserId() : invitation.inviterId();
     UserProfile inviter = userService.getProfile(inviterId);
+    if (inviter.deleted()) {
+      inviter = userService.getProfile(command.requesterUserId());
+    }
 
     String rawToken = InvitationToken.generate();
     Instant now = clock.instant();

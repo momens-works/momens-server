@@ -12,6 +12,7 @@ import java.security.Principal;
 import java.util.UUID;
 import works.momens.server.common.api.ApiException;
 import works.momens.server.common.api.CommonErrorCode;
+import works.momens.server.user.UserErrorCode;
 
 @Tag(name = "McpInteraction", description = "MCP 워크스페이스 접근 동의 API")
 interface McpInteractionControllerDocs {
@@ -44,6 +45,9 @@ interface McpInteractionControllerDocs {
   @ApiException(
       value = CommonErrorCode.class,
       codes = {"AUTH_UNAUTHORIZED", "AUTH_INVALID_TOKEN"})
+  @ApiException(
+      value = UserErrorCode.class,
+      codes = {"USER_NOT_FOUND"})
   @Operation(operationId = "approveMcpInteraction", summary = "MCP 워크스페이스 접근 승인")
   @ApiResponse(
       responseCode = "200",
@@ -85,6 +89,9 @@ interface McpInteractionControllerDocs {
   @ApiException(
       value = CommonErrorCode.class,
       codes = {"AUTH_UNAUTHORIZED", "AUTH_INVALID_TOKEN"})
+  @ApiException(
+      value = UserErrorCode.class,
+      codes = {"USER_NOT_FOUND"})
   @Operation(operationId = "denyMcpInteraction", summary = "MCP 접근 요청 거절")
   @ApiResponse(
       responseCode = "200",
