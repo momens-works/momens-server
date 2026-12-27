@@ -232,15 +232,30 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("이메일 전달 설정 변경 알림과 연결된 사용자가 없는 알림은 HTTP 200으로 응답하고 기존 세션은 유지한다")
+  @DisplayName("이메일 전달 설정 변경 알림, 지원하지 않는 유형의 알림, 연결된 사용자가 없는 알림은 HTTP 200으로 응답하고 기존 세션은 유지한다")
   void acceptsNotificationsThatDoNotEndAnySession() throws Exception {
     String refreshToken = loginAndGetRefreshToken("email-sub");
     Instant eventTime = Instant.now().plusSeconds(1);
 
     notifyAccountChange(notification(APPLE_KEY, "email-disabled", "email-sub", eventTime))
         .andExpect(status().isOk());
+    notifyAccountChange(notification(APPLE_KEY, "unsupported-type", "email-sub", eventTime))
+        .andExpect(status().isOk());
     notifyAccountChange(notification(APPLE_KEY, "consent-revoked", "unknown-sub", eventTime))
         .andExpect(status().isOk());
+
+    refresh(refreshToken).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("내용을 해석할 수 없는 알림은 HTTP 500으로 응답하고 기존 세션은 유지한다")
+  void rejectsUnreadableNotification() throws Exception {
+    String refreshToken = loginAndGetRefreshToken("unreadable-sub");
+    long eventTime = Instant.now().plusSeconds(1).getEpochSecond();
+
+    notifyAccountChange(
+            notification(APPLE_KEY, Map.of("sub", "unreadable-sub", "event_time", eventTime)))
+        .andExpect(status().isInternalServerError());
 
     refresh(refreshToken).andExpect(status().isOk());
   }
@@ -336,15 +351,18 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   private static String notification(RSAKey key, String type, String sub, Instant eventTime) {
+    return notification(
+        key, Map.of("type", type, "sub", sub, "event_time", eventTime.getEpochSecond()));
+  }
+
+  private static String notification(RSAKey key, Map<String, Object> events) {
     return sign(
         key,
         new JWTClaimsSet.Builder()
             .issuer("https://appleid.apple.com")
             .audience(CLIENT_ID)
             .issueTime(new Date())
-            .claim(
-                "events",
-                Map.of("type", type, "sub", sub, "event_time", eventTime.getEpochSecond()))
+            .claim("events", events)
             .build());
   }
 
