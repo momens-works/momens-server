@@ -197,16 +197,24 @@ class AppleTokenVerifierTest {
   static Stream<Arguments> accountDeletedEvents() {
     long seconds = Instant.parse("2026-12-27T09:00:00Z").getEpochSecond();
     return Stream.of(
-        argumentSet("documented format", events("account-deleted", seconds)),
-        argumentSet(
-            "events as JSON string",
-            JSONObjectUtils.toJSONString(events("account-deleted", seconds))),
-        argumentSet("event_time in milliseconds", events("account-deleted", seconds * 1000)),
-        argumentSet("account-delete type", events("account-delete", seconds)));
+        argumentSet("documented format", events(seconds)),
+        argumentSet("events as JSON string", JSONObjectUtils.toJSONString(events(seconds))),
+        argumentSet("event_time in milliseconds", events(seconds * 1000)));
   }
 
-  private static Map<String, Object> events(String type, long eventTime) {
-    return Map.of("type", type, "sub", "apple-sub", "event_time", eventTime);
+  @Test
+  @DisplayName("로그인용 identity token을 계정 변경 알림으로 전달하면 AUTH_APPLE_TOKEN_INVALID로 거부한다")
+  void rejectsIdentityTokenSentAsNotification() throws Exception {
+    String token = identityToken(UnaryOperator.identity());
+
+    assertThatThrownBy(() -> verifier.verifyNotification(token))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID));
+  }
+
+  private static Map<String, Object> events(long eventTime) {
+    return Map.of("type", "account-deleted", "sub", "apple-sub", "event_time", eventTime);
   }
 
   private static Arguments invalidClaim(

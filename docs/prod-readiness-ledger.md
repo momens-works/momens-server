@@ -56,7 +56,7 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
 | --- | --- | --- |
 | FCM 프로젝트·ADC 자격증명 | `비활성` | push 기본값은 꺼져 있습니다. 활성화할 때 [FCM 활성화 전 확인](#fcm-활성화-전-확인)의 프로젝트·권한·인증 연결을 검증합니다 |
 | Minsu GCP 프로젝트·리전·ADC | `비활성` | task draft, 비동기 enroll/drain, 시그널 요약 문단 생성은 기본적으로 비활성화되어 있습니다. 활성화 조건은 [Minsu 활성화와 복구](#minsu-활성화와-복구)를 따릅니다. |
-| Apple 로그인 키, refresh token 암호화 키, 계정 알림 수신 주소 | `비활성` | `MOMENS_AUTH_APPLE_`로 시작하는 환경 변수 5개를 모두 등록해야 Apple 로그인을 사용할 수 있습니다. 설정 완료 후 실제 Apple 계정으로 정상적으로 로그인할 수 있는지 확인합니다. 암호화 키를 분실하거나 변경하면 기존에 저장된 refresh token을 복호화할 수 없으므로 안전하게 보관합니다. Apple 개발자 계정의 primary App ID에 알림 수신 주소 `https://api.momens.works/api/auth/apple/notifications`를 등록합니다. 등록한 뒤 실제 Apple 계정에서 모먼스 연결을 해제하여 서버에 세션 폐기 로그가 남고 기존 세션의 토큰 재발급이 거부되는지 확인합니다. 주소를 등록하지 않아도 오류가 발생하지 않으므로 알림이 수신되지 않는 상태를 알아차리기 어렵습니다. |
+| Apple 로그인 키, refresh token 암호화 키, 계정 알림 수신 주소 | `비활성` | Apple 로그인과 계정 변경 알림 처리를 활성화하려면 `MOMENS_AUTH_APPLE_`로 시작하는 환경 변수 5개를 모두 등록해야 합니다. 설정 완료 후 실제 Apple 계정으로 정상적으로 로그인할 수 있는지 확인합니다. 암호화 키를 분실하거나 변경하면 기존에 저장된 refresh token을 복호화할 수 없으므로 안전하게 보관합니다. Apple 개발자 계정의 primary App ID에 알림 수신 주소 `https://api.momens.works/api/auth/apple/notifications`를 등록합니다. 등록한 뒤 실제 Apple 계정에서 모먼스 연결을 해제하여 서버에 세션 폐기 로그가 남고 기존 세션의 토큰 재발급이 거부되는지 확인합니다. 서버는 `application/json`이 아닌 요청을 HTTP 415로 거부하므로, 실제 Apple 서버에서 전송하는 알림의 Content-Type이 서버의 요청 형식과 호환되는지도 확인합니다. 주소를 등록하지 않아도 오류가 발생하지 않으므로 알림이 수신되지 않는 상태를 알아차리기 어렵습니다. |
 
 ## DB 접속·권한 변경 시 확인
 

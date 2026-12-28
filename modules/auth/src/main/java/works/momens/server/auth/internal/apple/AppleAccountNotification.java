@@ -13,9 +13,9 @@ public record AppleAccountNotification(String sub, Instant eventTime, boolean en
   private static final long MIN_EPOCH_MILLIS = 1_000_000_000_000L;
 
   /**
-   * Apple 공식 문서와 공개 라이브러리에서 사용하는 알림 형식에 차이가 있어 호환성을 보장합니다. {@code events}의 JSON 객체 및 문자열 형식, {@code
-   * event_time}의 초 및 밀리초 단위, 계정 삭제 유형의 {@code account-deleted} 및 {@code account-delete} 표기를 모두
-   * 지원합니다.
+   * Apple 공식 문서와 공개 라이브러리에서 사용하는 알림 형식에 차이가 있어 {@code events}는 JSON 객체와 문자열 형식을, {@code
+   * event_time}은 초와 밀리초 단위를 모두 지원합니다. 알림 내용을 해석할 수 없는 경우에는 세션 종료 여부를 판단할 수 없으므로, Apple에서 알림을 다시
+   * 전송하도록 HTTP 500을 반환합니다.
    */
   static AppleAccountNotification from(Jwt jwt) {
     try {
@@ -57,7 +57,7 @@ public record AppleAccountNotification(String sub, Instant eventTime, boolean en
 
   private static boolean endsSessions(String type) {
     return switch (type) {
-      case "consent-revoked", "account-deleted", "account-delete" -> true;
+      case "consent-revoked", "account-deleted" -> true;
       case "email-enabled", "email-disabled" -> false;
       default -> {
         log.warn("apple account notification ignored: unknown type={}", type);

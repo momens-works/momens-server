@@ -1,6 +1,7 @@
 package works.momens.server.mobile.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -26,12 +27,17 @@ import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
@@ -51,6 +57,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import works.momens.server.auth.MobileAuthService;
 import works.momens.server.auth.internal.apple.AppleRefreshTokenStore;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 
@@ -84,6 +93,8 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private MockMvc mockMvc;
   @Autowired private JdbcTemplate jdbcTemplate;
+  @Autowired private MobileAuthService mobileAuthService;
+  @Autowired private PlatformTransactionManager transactionManager;
   @MockitoSpyBean private AppleRefreshTokenStore appleRefreshTokenStore;
 
   @DynamicPropertySource
@@ -258,6 +269,42 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
         .andExpect(status().isInternalServerError());
 
     refresh(refreshToken).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("연결 해제 알림 처리와 토큰 재발급이 동시에 진행되더라도 종료 대상 세션에서 새로 발급된 refresh token까지 폐기한다")
+  void endsSessionRefreshedDuringNotification() throws Exception {
+    String refreshToken = loginAndGetRefreshToken("race-sub");
+    String payload =
+        notification(APPLE_KEY, "consent-revoked", "race-sub", Instant.now().plusSeconds(1));
+    AtomicReference<String> refreshedToken = new AtomicReference<>();
+
+    try (var executor = Executors.newSingleThreadExecutor()) {
+      Future<ResultActions> notified =
+          new TransactionTemplate(transactionManager)
+              .execute(status -> {
+                refreshedToken.set(mobileAuthService.refresh(refreshToken).refreshToken());
+                status.flush();
+                Future<ResultActions> submitted =
+                    executor.submit(() -> notifyAccountChange(payload));
+                awaitLockWaiter();
+                return submitted;
+              });
+      notified.get(10, TimeUnit.SECONDS).andExpect(status().isOk());
+    }
+
+    refresh(refreshedToken.get()).andExpect(status().isUnauthorized());
+  }
+
+  private void awaitLockWaiter() {
+    await()
+        .pollInSameThread()
+        .atMost(Duration.ofSeconds(5))
+        .until(() ->
+            jdbcTemplate.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks waiter WHERE NOT waiter.granted"
+                    + " AND pg_backend_pid() = ANY (pg_blocking_pids(waiter.pid)))",
+                Boolean.class));
   }
 
   private String loginAndGetRefreshToken(String sub) throws Exception {

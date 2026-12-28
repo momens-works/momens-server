@@ -21,7 +21,7 @@ import works.momens.server.common.api.BusinessException;
  * 지원하지 않으므로 SQL을 사용합니다.
  *
  * <p>회원 탈퇴로 사용자 데이터가 삭제된 이후에도 Apple 토큰 폐기를 재시도할 수 있어야 합니다. 따라서 {@code users} 테이블을 참조하는 외래 키를 설정하지
- * 않으며, 폐기가 완료될 때까지 refresh token을 보관합니다.
+ * 않으며, 토큰 폐기가 완료되거나 Apple 계정의 연결 해제 또는 삭제 알림을 수신할 때까지 refresh token을 보관합니다.
  */
 @Repository
 public class AppleRefreshTokenStore {

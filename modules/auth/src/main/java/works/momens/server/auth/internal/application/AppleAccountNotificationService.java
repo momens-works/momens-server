@@ -25,8 +25,8 @@ public class AppleAccountNotificationService {
   private final Clock clock;
 
   /**
-   * Apple 공개 키 조회에 따른 외부 요청이 DB 트랜잭션을 장시간 점유하지 않도록 합니다. 알림 처리와 토큰 재발급이 동시에 진행되더라도 종료 대상 세션에서는 더 이상
-   * 토큰을 재발급받을 수 없어야 합니다.
+   * Apple 공개 키 조회에 따른 외부 요청이 DB 트랜잭션을 점유하지 않도록 알림 검증을 완료한 뒤 데이터 변경을 시작합니다. 토큰 재발급과 동일한 잠금 순서를 유지하여
+   * 잠금 순서의 차이로 인한 데드락을 방지하고, 두 작업이 동시에 진행되더라도 종료 대상 세션에 유효한 refresh token이 남지 않도록 합니다.
    */
   public void process(String payload) {
     AppleAccountNotification notification = appleTokenVerifier.verifyNotification(payload);
