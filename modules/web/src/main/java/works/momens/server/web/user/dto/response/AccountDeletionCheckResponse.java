@@ -15,7 +15,8 @@ public record AccountDeletionCheckResponse(
 
   @Schema(name = "AccountDeletionWorkspace", description = "워크스페이스")
   public record WorkspaceResponse(
-      @Schema(description = "워크스페이스 식별자") UUID id, @Schema(description = "이름") String name) {}
+      @Schema(description = "워크스페이스 식별자", example = "5d2f7f3a-5db1-4f2c-8b9e-13607dd1f5e8") UUID id,
+      @Schema(description = "이름", example = "모먼스") String name) {}
 
   public static AccountDeletionCheckResponse from(WorkspaceDeparturePlan plan) {
     return new AccountDeletionCheckResponse(
