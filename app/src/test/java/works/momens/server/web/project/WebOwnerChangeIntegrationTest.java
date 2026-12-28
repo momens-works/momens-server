@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -122,16 +123,44 @@ class WebOwnerChangeIntegrationTest extends AbstractPostgresIntegrationTest {
     assertThat(ownersOf(PROJECT)).containsExactlyInAnyOrder(admin, member);
   }
 
+  @Test
+  @DisplayName("응답으로 받은 소유자 목록을 그대로 다시 보내면 owner_id와 수정 시각을 바꾸지 않는다")
+  void resendingReturnedOwnersKeepsPrimaryOwner() throws Exception {
+    change(PROJECT, admin, owners(admin, member)).andExpect(status().isOk());
+    UUID added = insertUser();
+    join(added, "member");
+
+    // 나중에 추가한 소유자는 생성 시각이 늦어, owner_id를 앞에 두지 않으면 목록의 마지막에 옵니다.
+    String body =
+        change(PROJECT, admin, owners(added, admin, member))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.owner_user_ids[0]").value(added.toString()))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    Instant before = updatedAt(PROJECT);
+    List<String> returned = JsonPath.read(body, "$.owner_user_ids");
+
+    change(PROJECT, admin, owners(returned.stream().map(UUID::fromString).toArray(UUID[]::new)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.owner_id").value(added.toString()));
+
+    assertThat(projectOwnerId()).isEqualTo(added);
+    assertThat(updatedAt(PROJECT)).isEqualTo(before);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {PROJECT, MILESTONE})
-  @DisplayName("같은 소유자 목록을 다시 보내면 수정 시각을 바꾸지 않는다")
+  @DisplayName("같은 소유자 목록을 다시 보내면 수정 시각과 마일스톤의 version을 바꾸지 않는다")
   void unchangedOwnersKeepUpdatedAt(String type) throws Exception {
     change(type, admin, owners(admin, member)).andExpect(status().isOk());
     Instant before = updatedAt(type);
+    Long versionBefore = milestoneVersion();
 
     change(type, admin, owners(admin, member)).andExpect(status().isOk());
 
     assertThat(updatedAt(type)).isEqualTo(before);
+    assertThat(milestoneVersion()).isEqualTo(versionBefore);
   }
 
   @ParameterizedTest
