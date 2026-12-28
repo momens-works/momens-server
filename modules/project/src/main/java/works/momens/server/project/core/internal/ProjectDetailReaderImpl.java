@@ -3,6 +3,7 @@ package works.momens.server.project.core.internal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,6 +39,9 @@ class ProjectDetailReaderImpl implements ProjectDetailReader {
   /**
    * 행 목록에 소유자를 채웁니다. {@code project_owners} 조회는 project 수와 무관하게 한 번입니다.
    *
+   * <p>{@code owner_id}인 소유자를 맨 앞에 둡니다. 소유자를 변경할 때 첫 번째 사용자가 {@code owner_id}가 되므로, 조회한 목록을 그대로 다시
+   * 보내도 바뀌지 않게 합니다.
+   *
    * <p>소유자 행이 없으면 {@code owner_id} 하나만 담습니다. 따라서 {@code owner_user_ids}는 절대 비지 않습니다.
    */
   private List<ProjectDetail> withOwners(List<ProjectDetailRow> rows) {
@@ -55,7 +59,18 @@ class ProjectDetailReaderImpl implements ProjectDetailReader {
                     // groupingBy는 스트림 순서를 유지하므로 정렬은 조회에서 정해진 그대로다.
                     Collectors.mapping(ProjectOwner::getOwnerUserId, Collectors.toList())));
     return rows.stream()
-        .map(row -> row.toDetail(ownersByProjectId.getOrDefault(row.id(), List.of(row.ownerId()))))
+        .map(row ->
+            row.toDetail(
+                ownerIdFirst(
+                    ownersByProjectId.getOrDefault(row.id(), List.of(row.ownerId())),
+                    row.ownerId())))
+        .toList();
+  }
+
+  /** 나머지 소유자의 순서는 유지합니다. */
+  private static List<UUID> ownerIdFirst(List<UUID> ownerUserIds, UUID ownerId) {
+    return ownerUserIds.stream()
+        .sorted(Comparator.comparing(userId -> !userId.equals(ownerId)))
         .toList();
   }
 
