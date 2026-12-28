@@ -1300,10 +1300,17 @@
             },
             "type" : "array",
             "uniqueItems" : true
+          },
+          "user_id" : {
+            "description" : "사용자가 탈퇴하겠다고 확인한 계정의 식별자. 로그인한 계정과 다르면 거부",
+            "example" : "5d2f7f3a-5db1-4f2c-8b9e-13607dd1f5e8",
+            "format" : "uuid",
+            "type" : "string"
           }
         },
         "required" : [
-          "confirmed_workspace_ids"
+          "confirmed_workspace_ids",
+          "user_id"
         ],
         "type" : "object"
       },
@@ -9116,7 +9123,7 @@
     },
     "/api/me/deletion" : {
       "post" : {
-        "description" : "현재 로그인한 사용자의 계정을 즉시 삭제합니다. 복구할 수 없습니다. 요청 시점에 워크스페이스를 다시 검사하며, 거부되면 아무것도 삭제하지 않습니다. 409 응답의 `details.workspace_ids`에 원인이 된 워크스페이스의 식별자를 담습니다. 응답을 받지 못했으면 다시 요청하고, `AUTH_ACCOUNT_DELETED`(401)를 받으면 탈퇴가 완료된 것입니다.",
+        "description" : "현재 로그인한 사용자의 계정을 즉시 삭제합니다. 복구할 수 없습니다. 요청 시점에 워크스페이스를 다시 검사하며, 거부되면 아무것도 삭제하지 않습니다. 워크스페이스 때문에 거부한 409 응답은 `details.workspace_ids`에 원인이 된 워크스페이스의 식별자를 담습니다. 응답을 받지 못했으면 다시 요청하고, `AUTH_ACCOUNT_DELETED`(401)를 받으면 탈퇴가 완료된 것입니다.",
         "operationId" : "deleteAccount",
         "parameters" : [
           {
@@ -9311,6 +9318,16 @@
                       "error" : {
                         "code" : "COMMON_CONFLICT",
                         "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  },
+                  "USER_DELETION_TARGET_MISMATCH" : {
+                    "description" : "탈퇴할 계정과 로그인한 계정이 다릅니다.",
+                    "summary" : "USER_DELETION_TARGET_MISMATCH",
+                    "value" : {
+                      "error" : {
+                        "code" : "USER_DELETION_TARGET_MISMATCH",
+                        "message" : "탈퇴할 계정과 로그인한 계정이 다릅니다."
                       }
                     }
                   },

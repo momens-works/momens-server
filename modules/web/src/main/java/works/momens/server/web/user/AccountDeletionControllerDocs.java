@@ -36,12 +36,12 @@ interface AccountDeletionControllerDocs {
       summary = "회원 탈퇴",
       description =
           "현재 로그인한 사용자의 계정을 즉시 삭제합니다. 복구할 수 없습니다. 요청 시점에 워크스페이스를 다시 검사하며, 거부되면 아무것도 삭제하지 않습니다."
-              + " 409 응답의 `details.workspace_ids`에 원인이 된 워크스페이스의 식별자를 담습니다."
+              + " 워크스페이스 때문에 거부한 409 응답은 `details.workspace_ids`에 원인이 된 워크스페이스의 식별자를 담습니다."
               + " 응답을 받지 못했으면 다시 요청하고, `AUTH_ACCOUNT_DELETED`(401)를 받으면 탈퇴가 완료된 것입니다.")
   @ApiResponse(responseCode = "204", description = "탈퇴 성공(access/refresh 쿠키 정리)")
   @ApiException(
       value = UserErrorCode.class,
-      codes = {"USER_NOT_FOUND"})
+      codes = {"USER_NOT_FOUND", "USER_DELETION_TARGET_MISMATCH"})
   @ApiException(
       value = WorkspaceErrorCode.class,
       codes = {"WORKSPACE_OWNERSHIP_TRANSFER_REQUIRED", "WORKSPACE_DELETION_NOT_CONFIRMED"})

@@ -159,6 +159,9 @@ JSON 에러 본문을 쓰지 않습니다. 실패 시 `?error=`에 실패 사유
 - 탈퇴에 성공한 응답이나 세션 갱신의 401 응답으로 쿠키가 이미 지워졌으면 두 API 모두 `AUTH_ACCOUNT_DELETED`를 반환하지
   않습니다. 로그인하지 않은 상태와 구분할 수 없습니다.
 
+다시 요청할 때도 처음에 확인한 계정의 `user_id`를 보냅니다. 그 사이 다른 계정으로 로그인했다면
+`USER_DELETION_TARGET_MISMATCH`로 거부하며, 이 응답으로는 처음 요청한 탈퇴가 완료됐는지 알 수 없습니다.
+
 갱신·로그아웃·탈퇴의 경로, 성공 status, 오류는 [OpenAPI 스냅샷](openapi.json)의
 `webRefreshSession`·`webLogout`·`deleteAccount`에서 확인합니다.
 
