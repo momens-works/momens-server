@@ -9,7 +9,7 @@ import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 
 /**
- * 마일스톤을 생성할 때 소유자 목록을 검증합니다.
+ * 마일스톤을 생성하거나 소유자를 변경할 때 소유자 목록을 검증합니다.
  *
  * <p>project core도 같은 검증 규칙을 사용하지만 별도 하위 도메인이므로 자기 경계 안에서 독립적으로 관리합니다.
  *

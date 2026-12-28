@@ -1,8 +1,10 @@
 package works.momens.server.project.milestone.internal;
 
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -90,6 +92,35 @@ class MilestoneWriterImpl implements MilestoneWriter {
         command.summarySet());
     milestoneRepository.saveAndFlush(milestone);
     return MilestoneDetailMapper.toDetail(milestone, ownerUserIds(milestone.getId()));
+  }
+
+  @Override
+  @Transactional
+  public MilestoneDetail changeOwners(
+      UUID milestoneId, UUID workspaceId, List<UUID> ownerUserIds, Long version) {
+    Milestone milestone = findMilestone(milestoneId);
+    ExpectedVersion.check(version, milestone.getVersion());
+    ownerMembershipChecker.requireWorkspaceMembers(workspaceId, ownerUserIds);
+
+    List<MilestoneOwner> current =
+        milestoneOwnerRepository.findByMilestoneIdInOrderByCreatedAtAscOwnerUserIdAsc(
+            List.of(milestoneId));
+    Set<UUID> requestedIds = Set.copyOf(ownerUserIds);
+    Set<UUID> addedIds = new HashSet<>(requestedIds);
+    current.forEach(owner -> addedIds.remove(owner.getOwnerUserId()));
+    List<MilestoneOwner> removed =
+        current.stream().filter(owner -> !requestedIds.contains(owner.getOwnerUserId())).toList();
+
+    if (!addedIds.isEmpty() || !removed.isEmpty()) {
+      milestone.ownersChanged();
+      // 소유자 행보다 먼저 저장해야, 겹친 요청이 소유자 중복 키 오류가 아니라 version 충돌로 실패합니다.
+      milestoneRepository.saveAndFlush(milestone);
+      milestoneOwnerRepository.deleteAll(removed);
+      milestoneOwnerRepository.saveAll(
+          addedIds.stream().map(ownerId -> MilestoneOwner.of(milestoneId, ownerId)).toList());
+      milestoneOwnerRepository.flush();
+    }
+    return MilestoneDetailMapper.toDetail(milestone, ownerUserIds(milestoneId));
   }
 
   @Override

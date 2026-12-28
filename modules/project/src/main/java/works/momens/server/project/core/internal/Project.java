@@ -105,4 +105,10 @@ class Project extends BaseEntity {
     this.lastContextAt = lastContextAt;
     this.metadata = metadata;
   }
+
+  /** 소유자 목록만 바뀌어도 프로젝트의 수정으로 기록합니다. */
+  void changeOwner(UUID ownerId) {
+    this.ownerId = ownerId;
+    markUpdated();
+  }
 }
