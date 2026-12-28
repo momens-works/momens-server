@@ -21,7 +21,7 @@ public record WebProjectResponse(
     @Schema(nullable = true) String description,
     @Schema(implementation = ProjectStatus.class) String status,
     UUID ownerId,
-    List<UUID> ownerUserIds,
+    @Schema(description = "소유자 식별자 목록. owner_id에 해당하는 사용자가 맨 앞에 위치합니다.") List<UUID> ownerUserIds,
     @Schema(nullable = true) LocalDate targetDate,
     @Schema(implementation = ProjectHealthStatus.class) String healthStatus,
     @Schema(nullable = true) String summary,

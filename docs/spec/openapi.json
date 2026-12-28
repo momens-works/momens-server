@@ -3028,6 +3028,7 @@
             "type" : "string"
           },
           "owner_user_ids" : {
+            "description" : "소유자 식별자 목록. owner_id에 해당하는 사용자가 맨 앞에 위치합니다.",
             "items" : {
               "format" : "uuid",
               "type" : "string"
@@ -4745,6 +4746,7 @@
             "type" : "string"
           },
           "owner_user_ids" : {
+            "description" : "소유자 식별자 목록. owner_id에 해당하는 사용자가 맨 앞에 위치합니다.",
             "items" : {
               "format" : "uuid",
               "type" : "string"
@@ -21551,7 +21553,7 @@
     },
     "/api/projects/{projectId}/owners" : {
       "patch" : {
-        "description" : "프로젝트의 소유자 목록을 교체하고 변경된 프로젝트를 반환합니다. 워크스페이스 admin 이상의 권한이 필요합니다. 목록이 그대로면 수정 시각을 바꾸지 않습니다.",
+        "description" : "프로젝트의 소유자 목록을 교체하고 변경된 프로젝트를 반환합니다. 워크스페이스 admin 이상의 권한이 필요합니다. 소유자 구성과 목록의 첫 번째 사용자가 모두 같으면 수정 시각을 바꾸지 않습니다.",
         "operationId" : "updateProjectOwners",
         "parameters" : [
           {
