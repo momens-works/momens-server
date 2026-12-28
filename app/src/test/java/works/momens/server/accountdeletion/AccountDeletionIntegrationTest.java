@@ -181,7 +181,7 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
     accessTokens.issueWebRefreshToken(userId);
     Cookie session = webSession(userId);
 
-    deleteAccountFromWeb(session, soleWorkspace)
+    deleteAccountFromWeb(session, userId, soleWorkspace)
         .andExpect(status().isNoContent())
         .andExpect(cookie().maxAge("access_token", 0))
         .andExpect(cookie().path("access_token", "/"))
@@ -191,7 +191,7 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
     assertThat(userService.getProfile(userId).deleted()).isTrue();
     assertThat(workspaceExists(soleWorkspace)).isFalse();
     assertThat(activeRefreshTokens(userId)).isZero();
-    deleteAccountFromWeb(session, soleWorkspace)
+    deleteAccountFromWeb(session, userId, soleWorkspace)
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.error.code").value("AUTH_ACCOUNT_DELETED"));
   }
@@ -203,7 +203,7 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID unconfirmed = workspace(userId);
     accessTokens.issueWebRefreshToken(userId);
 
-    deleteAccountFromWeb(webSession(userId))
+    deleteAccountFromWeb(webSession(userId), userId)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.error.code").value("WORKSPACE_DELETION_NOT_CONFIRMED"))
         .andExpect(jsonPath("$.error.details.workspace_ids[0]").value(unconfirmed.toString()))
@@ -211,6 +211,23 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
 
     assertAccountKept(userId, unconfirmed);
     assertThat(activeRefreshTokens(userId)).isOne();
+  }
+
+  @Test
+  @DisplayName("확인한 계정과 로그인한 계정이 다르면 탈퇴를 거부하고 두 계정을 모두 그대로 둔다")
+  void rejectsWebDeletionOfAnotherAccount() throws Exception {
+    UUID confirmed = user();
+    UUID loggedIn = user();
+    accessTokens.issueWebRefreshToken(loggedIn);
+
+    deleteAccountFromWeb(webSession(loggedIn), confirmed)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("USER_DELETION_TARGET_MISMATCH"))
+        .andExpect(header().doesNotExist("Set-Cookie"));
+
+    assertAccountKept(confirmed);
+    assertAccountKept(loggedIn);
+    assertThat(activeRefreshTokens(loggedIn)).isOne();
   }
 
   @Test
@@ -244,7 +261,7 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
             post("/api/me/deletion")
                 .header("API-Version", "1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"confirmed_workspace_ids\":[]}"))
+                .content(webDeletionBody(user())))
         .andExpect(status().isUnauthorized());
   }
 
@@ -693,22 +710,27 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
             .content(deletionBody(confirmedWorkspaceIds)));
   }
 
-  private ResultActions deleteAccountFromWeb(Cookie session, UUID... confirmedWorkspaceIds)
-      throws Exception {
+  private ResultActions deleteAccountFromWeb(
+      Cookie session, UUID confirmedUserId, UUID... confirmedWorkspaceIds) throws Exception {
     return mockMvc.perform(
         post("/api/me/deletion")
             .cookie(session)
             .header("API-Version", "1")
             .contentType(MediaType.APPLICATION_JSON)
-            .content(deletionBody(confirmedWorkspaceIds)));
+            .content(webDeletionBody(confirmedUserId, confirmedWorkspaceIds)));
+  }
+
+  private static String webDeletionBody(UUID confirmedUserId, UUID... confirmedWorkspaceIds) {
+    return "{\"user_id\":\"%s\",\"confirmed_workspace_ids\":[%s]}"
+        .formatted(confirmedUserId, jsonIds(confirmedWorkspaceIds));
   }
 
   private static String deletionBody(UUID... confirmedWorkspaceIds) {
-    String ids =
-        Arrays.stream(confirmedWorkspaceIds)
-            .map(id -> "\"" + id + "\"")
-            .collect(Collectors.joining(","));
-    return "{\"confirmed_workspace_ids\":[" + ids + "]}";
+    return "{\"confirmed_workspace_ids\":[" + jsonIds(confirmedWorkspaceIds) + "]}";
+  }
+
+  private static String jsonIds(UUID... ids) {
+    return Arrays.stream(ids).map(id -> "\"" + id + "\"").collect(Collectors.joining(","));
   }
 
   private Cookie webSession(UUID userId) {

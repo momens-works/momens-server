@@ -49,7 +49,8 @@ class AccountDeletionControllerTest {
         .thenReturn(new WebAuthCookieUpdate(List.of("access_token=; Path=/")));
 
     ResultActions result =
-        deleteAccount("{\"confirmed_workspace_ids\":[]}").andExpect(status().isNoContent());
+        deleteAccount("{\"user_id\":\"" + USER_ID + "\",\"confirmed_workspace_ids\":[]}")
+            .andExpect(status().isNoContent());
 
     verify(accountDeletion).delete(USER_ID, Set.of());
     assertThat(result.andReturn().getResponse().getHeaders("Set-Cookie"))
@@ -57,8 +58,13 @@ class AccountDeletionControllerTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"{}", "{\"confirmed_workspace_ids\":[null]}"})
-  @DisplayName("동의한 워크스페이스 목록이 없거나 비어 있는 ID가 있으면 탈퇴를 처리하지 않는다")
+  @ValueSource(
+      strings = {
+        "{\"confirmed_workspace_ids\":[]}",
+        "{\"user_id\":\"5d2f7f3a-5db1-4f2c-8b9e-13607dd1f5e8\"}",
+        "{\"user_id\":\"5d2f7f3a-5db1-4f2c-8b9e-13607dd1f5e8\",\"confirmed_workspace_ids\":[null]}"
+      })
+  @DisplayName("확인한 계정이나 동의한 워크스페이스 목록이 없거나 비어 있는 ID가 있으면 탈퇴를 처리하지 않는다")
   void rejectsMissingConfirmation(String body) throws Exception {
     deleteAccount(body).andExpect(status().isBadRequest());
 
