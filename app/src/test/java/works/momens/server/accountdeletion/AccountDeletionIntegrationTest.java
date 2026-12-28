@@ -7,9 +7,12 @@ import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.http.Cookie;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.UUID;
@@ -168,6 +171,80 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
     deleteAccount(userId, othersWorkspace).andExpect(status().isNoContent());
 
     assertThat(workspaceExists(othersWorkspace)).isTrue();
+  }
+
+  @Test
+  @DisplayName("웹에서 탈퇴하면 로그인 쿠키를 지우고, 남은 쿠키로 다시 요청하면 삭제된 계정으로 거부한다")
+  void deletesAccountFromWeb() throws Exception {
+    UUID userId = user();
+    UUID soleWorkspace = workspace(userId);
+    accessTokens.issueWebRefreshToken(userId);
+    Cookie session = webSession(userId);
+
+    deleteAccountFromWeb(session, soleWorkspace)
+        .andExpect(status().isNoContent())
+        .andExpect(cookie().maxAge("access_token", 0))
+        .andExpect(cookie().path("access_token", "/"))
+        .andExpect(cookie().maxAge("refresh_token", 0))
+        .andExpect(cookie().path("refresh_token", "/api/auth"));
+
+    assertThat(userService.getProfile(userId).deleted()).isTrue();
+    assertThat(workspaceExists(soleWorkspace)).isFalse();
+    assertThat(activeRefreshTokens(userId)).isZero();
+    deleteAccountFromWeb(session, soleWorkspace)
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_ACCOUNT_DELETED"));
+  }
+
+  @Test
+  @DisplayName("웹에서 요청한 탈퇴가 거부되면 계정과 로그인 쿠키를 그대로 둔다")
+  void keepsWebSessionWhenDeletionIsRejected() throws Exception {
+    UUID userId = user();
+    UUID unconfirmed = workspace(userId);
+    accessTokens.issueWebRefreshToken(userId);
+
+    deleteAccountFromWeb(webSession(userId))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("WORKSPACE_DELETION_NOT_CONFIRMED"))
+        .andExpect(jsonPath("$.error.details.workspace_ids[0]").value(unconfirmed.toString()))
+        .andExpect(header().doesNotExist("Set-Cookie"));
+
+    assertAccountKept(userId, unconfirmed);
+    assertThat(activeRefreshTokens(userId)).isOne();
+  }
+
+  @Test
+  @DisplayName("웹 확인 API도 소유권을 이전해야 하는 워크스페이스와 함께 삭제되는 워크스페이스를 나눠 반환한다")
+  void webCheckSeparatesOwnedWorkspaces() throws Exception {
+    UUID userId = user();
+    UUID soleWorkspace = workspace(userId);
+    UUID sharedWorkspace = workspace(userId);
+    addMember(sharedWorkspace, user(), "admin");
+
+    mockMvc
+        .perform(
+            get("/api/me/deletion-check").cookie(webSession(userId)).header("API-Version", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.ownership_transfer_required.length()").value(1))
+        .andExpect(
+            jsonPath("$.ownership_transfer_required[0].id").value(sharedWorkspace.toString()))
+        .andExpect(jsonPath("$.workspaces_to_delete.length()").value(1))
+        .andExpect(jsonPath("$.workspaces_to_delete[0].id").value(soleWorkspace.toString()));
+  }
+
+  @Test
+  @DisplayName("로그인하지 않으면 웹의 탈퇴 확인과 탈퇴 요청을 거부한다")
+  void rejectsUnauthenticatedWebRequests() throws Exception {
+    mockMvc
+        .perform(get("/api/me/deletion-check").header("API-Version", "1"))
+        .andExpect(status().isUnauthorized());
+    mockMvc
+        .perform(
+            post("/api/me/deletion")
+                .header("API-Version", "1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"confirmed_workspace_ids\":[]}"))
+        .andExpect(status().isUnauthorized());
   }
 
   @Test
@@ -609,14 +686,32 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   private ResultActions deleteAccount(UUID userId, UUID... confirmedWorkspaceIds) throws Exception {
+    return mockMvc.perform(
+        authorized(post("/api/mobile/me/deletion"), userId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(deletionBody(confirmedWorkspaceIds)));
+  }
+
+  private ResultActions deleteAccountFromWeb(Cookie session, UUID... confirmedWorkspaceIds)
+      throws Exception {
+    return mockMvc.perform(
+        post("/api/me/deletion")
+            .cookie(session)
+            .header("API-Version", "1")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(deletionBody(confirmedWorkspaceIds)));
+  }
+
+  private static String deletionBody(UUID... confirmedWorkspaceIds) {
     String ids =
         Arrays.stream(confirmedWorkspaceIds)
             .map(id -> "\"" + id + "\"")
             .collect(Collectors.joining(","));
-    return mockMvc.perform(
-        authorized(post("/api/mobile/me/deletion"), userId)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"confirmed_workspace_ids\":[" + ids + "]}"));
+    return "{\"confirmed_workspace_ids\":[" + ids + "]}";
+  }
+
+  private Cookie webSession(UUID userId) {
+    return new Cookie("access_token", accessTokens.issueAccessToken(userId));
   }
 
   private ResultActions registerPush(UUID userId) {
