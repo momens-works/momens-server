@@ -229,7 +229,8 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
         .andExpect(
             jsonPath("$.ownership_transfer_required[0].id").value(sharedWorkspace.toString()))
         .andExpect(jsonPath("$.workspaces_to_delete.length()").value(1))
-        .andExpect(jsonPath("$.workspaces_to_delete[0].id").value(soleWorkspace.toString()));
+        .andExpect(jsonPath("$.workspaces_to_delete[0].id").value(soleWorkspace.toString()))
+        .andExpect(jsonPath("$.workspaces_to_delete[0].name").value("모먼스"));
   }
 
   @Test
