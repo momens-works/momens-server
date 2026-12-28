@@ -12,6 +12,7 @@ import works.momens.server.common.api.ApiException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.project.core.ProjectErrorCode;
 import works.momens.server.web.project.dto.request.CreateMilestoneRequest;
+import works.momens.server.web.project.dto.request.UpdateMilestoneOwnersRequest;
 import works.momens.server.web.project.dto.response.WebMilestoneResponse;
 
 @Tag(name = "Web", description = "웹 진입 API")
@@ -32,5 +33,20 @@ interface MilestoneControllerDocs {
   WebMilestoneResponse createMilestone(
       @Parameter(description = "프로젝트 식별자") UUID projectId,
       CreateMilestoneRequest request,
+      Principal principal);
+
+  @Operation(
+      operationId = "updateMilestoneOwners",
+      summary = "마일스톤 소유자 변경",
+      description =
+          "마일스톤의 소유자 목록을 교체하고 변경된 마일스톤을 반환합니다. 워크스페이스 멤버면 변경할 수 있습니다. 목록이 그대로면 version과 수정 시각을 바꾸지 않습니다. 마일스톤이나 소속 프로젝트가 없으면 COMMON_NOT_FOUND로 응답합니다.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "변경 성공",
+      content = @Content(schema = @Schema(implementation = WebMilestoneResponse.class)))
+  @ApiException(CommonErrorCode.class)
+  WebMilestoneResponse updateMilestoneOwners(
+      @Parameter(description = "마일스톤 식별자") UUID milestoneId,
+      UpdateMilestoneOwnersRequest request,
       Principal principal);
 }
