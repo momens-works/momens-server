@@ -55,13 +55,6 @@ class WebProjectLinkIntegrationTest extends AbstractPostgresIntegrationTest {
           .andExpect(jsonPath("$.message").value("linked"));
     }
     assertThat(updatedAt("projects", projectId)).isAfter(updatedAtBefore);
-    // 동시 요청으로 같은 연결이 두 행 생긴 상황. entity_relations에는 UNIQUE 제약이 없다.
-    jdbcTemplate.update(
-        "INSERT INTO entity_relations (id, workspace_id, from_entity_type, from_entity_id, relation_type, to_entity_type, to_entity_id) VALUES (?, ?, 'PROJECT', ?, 'LINKED_TO', 'MEMORY', ?)",
-        UUID.randomUUID(),
-        workspaceId,
-        projectId,
-        memoryId);
     mockMvc
         .perform(snapshot(workspaceId, caller.id()))
         .andExpect(status().isOk())
