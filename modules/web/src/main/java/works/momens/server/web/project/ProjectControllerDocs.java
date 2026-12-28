@@ -40,7 +40,7 @@ interface ProjectControllerDocs {
       operationId = "updateProjectOwners",
       summary = "프로젝트 소유자 변경",
       description =
-          "프로젝트의 소유자 목록을 교체하고 변경된 프로젝트를 반환합니다. 워크스페이스 admin 이상의 권한이 필요합니다. 목록이 그대로면 수정 시각을 바꾸지 않습니다.")
+          "프로젝트의 소유자 목록을 교체하고 변경된 프로젝트를 반환합니다. 워크스페이스 admin 이상의 권한이 필요합니다. 소유자 구성과 목록의 첫 번째 사용자가 모두 같으면 수정 시각을 바꾸지 않습니다.")
   @ApiResponse(
       responseCode = "200",
       description = "변경 성공",
