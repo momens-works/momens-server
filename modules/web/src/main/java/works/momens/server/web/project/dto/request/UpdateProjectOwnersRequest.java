@@ -1,0 +1,23 @@
+package works.momens.server.web.project.dto.request;
+
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import java.util.List;
+import java.util.UUID;
+import org.hibernate.validator.constraints.UniqueElements;
+
+@Schema(description = "프로젝트 소유자 변경 요청")
+public record UpdateProjectOwnersRequest(
+    @ArraySchema(
+            arraySchema =
+                @Schema(
+                    description =
+                        "새 소유자 식별자 목록. 보낸 목록으로 교체하며, 첫 번째 사용자가 owner_id가 됩니다. 모두 워크스페이스 멤버여야 하므로, 워크스페이스를 떠난 기존 소유자는 빼고 보냅니다."),
+            schema = @Schema(format = "uuid"),
+            minItems = 1,
+            uniqueItems = true)
+        @NotEmpty
+        @UniqueElements
+        List<@NotNull UUID> ownerUserIds) {}
