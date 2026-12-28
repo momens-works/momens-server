@@ -64,7 +64,12 @@ public class AppleTokenVerifier {
   }
 
   public AppleAccountNotification verifyNotification(String payload) {
-    return AppleAccountNotification.from(decode("notification", payload));
+    Jwt jwt = decode("notification", payload);
+    if (!jwt.hasClaim("events")) {
+      log.warn("apple token rejected: token=notification reason=events missing");
+      throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
+    }
+    return AppleAccountNotification.from(jwt);
   }
 
   private Jwt decode(String tokenType, String token) {

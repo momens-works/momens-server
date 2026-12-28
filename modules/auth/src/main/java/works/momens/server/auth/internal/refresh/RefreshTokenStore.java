@@ -22,6 +22,7 @@ public interface RefreshTokenStore {
 
   void revoke(RefreshToken refreshToken, Instant revokedAt);
 
+  /** 동일한 로그인에서 발급된 활성 토큰만 폐기하며, 별도로 로그인한 세션의 토큰에는 영향을 주지 않습니다. */
   void revokeActiveBySessionScope(
       UUID userId,
       ClientType clientType,
