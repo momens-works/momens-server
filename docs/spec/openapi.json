@@ -21551,7 +21551,7 @@
     },
     "/api/projects/{projectId}/owners" : {
       "patch" : {
-        "description" : "프로젝트의 소유자 목록을 교체하고 변경된 프로젝트를 반환합니다. admin 또는 owner 권한이 필요합니다. 목록이 그대로면 수정 시각을 바꾸지 않습니다.",
+        "description" : "프로젝트의 소유자 목록을 교체하고 변경된 프로젝트를 반환합니다. 워크스페이스 admin 이상의 권한이 필요합니다. 목록이 그대로면 수정 시각을 바꾸지 않습니다.",
         "operationId" : "updateProjectOwners",
         "parameters" : [
           {
