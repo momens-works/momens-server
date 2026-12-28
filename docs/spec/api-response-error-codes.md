@@ -145,14 +145,22 @@ Legacy compatible 대상은 아래 형태를 사용합니다.
 `GET /api/auth/google/login`·`GET /api/auth/google/callback`은 브라우저 리다이렉트(302)로 동작하므로
 JSON 에러 본문을 쓰지 않습니다. 실패 시 `?error=`에 실패 사유를 포함해 리다이렉트하며, 민감정보는 포함하지 않습니다. `?error=` 값 목록은 OpenAPI 스냅샷의 `completeGoogleLogin` 설명에서 확인합니다.
 
-## 웹 쿠키 세션 갱신·로그아웃 계약
+## 웹 쿠키 세션 갱신·로그아웃·회원 탈퇴 계약
 
 웹은 access 만료 시 refresh 쿠키로 회전 재발급합니다. 로그아웃하거나, 제출한 refresh 쿠키를 거부하거나, 회원 탈퇴에
-성공하면 세션 쿠키를 정리합니다. 갱신과 로그아웃은 `/api/auth` 하위라 refresh 쿠키(`Path=/api/auth`)가 전송됩니다.
-same-domain 배포라 CSRF는 SameSite로 충족합니다(별도 토큰 없음). 토큰이 HttpOnly 쿠키에 있어 본문은 없습니다.
+성공하면 세션 쿠키를 정리합니다. 갱신과 로그아웃은 `/api/auth` 하위라 refresh 쿠키(`Path=/api/auth`)가 전송되며,
+토큰이 HttpOnly 쿠키에 있어 요청 본문이 없습니다. same-domain 배포라 CSRF는 SameSite로 충족합니다(별도 토큰 없음).
 
-갱신·로그아웃의 경로, 성공 status, 오류는 [OpenAPI 스냅샷](openapi.json)의
-`webRefreshSession`·`webLogout`에서 확인합니다.
+탈퇴 응답을 받지 못해 다시 요청했을 때, 탈퇴가 이미 완료됐다면 쿠키 상태에 따라 응답이 다릅니다.
+
+- access token이 유효하면 탈퇴 API가 `AUTH_ACCOUNT_DELETED`를 반환합니다.
+- access token이 만료됐으면 탈퇴 API는 다른 401을 반환하고, 세션 갱신 API가 `AUTH_ACCOUNT_DELETED`를 반환합니다. 이 응답은
+  쿠키도 함께 지우므로 한 번만 받을 수 있습니다.
+- 탈퇴에 성공한 응답이나 세션 갱신의 401 응답으로 쿠키가 이미 지워졌으면 두 API 모두 `AUTH_ACCOUNT_DELETED`를 반환하지
+  않습니다. 로그인하지 않은 상태와 구분할 수 없습니다.
+
+갱신·로그아웃·탈퇴의 경로, 성공 status, 오류는 [OpenAPI 스냅샷](openapi.json)의
+`webRefreshSession`·`webLogout`·`deleteAccount`에서 확인합니다.
 
 ## Validation details
 
