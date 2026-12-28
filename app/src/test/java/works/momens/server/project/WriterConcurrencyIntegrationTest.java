@@ -36,6 +36,8 @@ import works.momens.server.mcp.grant.CreateMcpGrantCommand;
 import works.momens.server.mcp.grant.McpGrantWriter;
 import works.momens.server.mcp.transport.McpAuthenticationContext;
 import works.momens.server.mcp.transport.McpToolExecutor;
+import works.momens.server.project.core.ProjectReader;
+import works.momens.server.project.core.ProjectWriter;
 import works.momens.server.project.milestone.MilestoneWriter;
 import works.momens.server.project.milestone.UpdateMilestoneCommand;
 import works.momens.server.project.task.ApplyTaskDraftCommand;
@@ -61,6 +63,8 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private TaskDraftApplier draftApplier;
   @Autowired private TaskWriter taskWriter;
   @Autowired private MilestoneWriter milestoneWriter;
+  @Autowired private ProjectReader projectReader;
+  @Autowired private ProjectWriter projectWriter;
   @Autowired private UserService userService;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private PlatformTransactionManager transactionManager;
@@ -470,6 +474,87 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
       assertThat(result.path("isError").asBoolean()).isTrue();
     }
   }
+
+  @Test
+  @DisplayName("프로젝트 소유자 변경이 겹치면 나중에 처리한 목록과 첫 번째 사용자만 남는다")
+  void overlappingProjectOwnerChangesDoNotMix() throws Exception {
+    OwnerFixture fixture = ownerFixture();
+    UUID projectId = fixture.projectId();
+    UUID first = fixture.userId();
+    UUID second = fixture.otherUserId();
+    projectWriter.changeOwners(projectId, List.of(first, second));
+
+    // 두 번째 요청이 첫 요청의 커밋 전에 프로젝트를 읽어, owner_id를 바뀌기 전 값으로 알고 있는 경우입니다.
+    String result =
+        compete(
+            () -> projectWriter.changeOwners(projectId, List.of(second, first)),
+            () ->
+                new TransactionTemplate(transactionManager)
+                    .executeWithoutResult(status -> {
+                      projectReader.workspaceIdOf(projectId);
+                      projectWriter.changeOwners(projectId, List.of(first, second));
+                    }));
+
+    assertThat(result).isEqualTo("ok");
+    assertThat(
+            jdbc.queryForObject("SELECT owner_id FROM projects WHERE id=?", UUID.class, projectId))
+        .isEqualTo(first);
+
+    assertThat(
+            compete(
+                () -> projectWriter.changeOwners(projectId, List.of(first)),
+                () -> projectWriter.changeOwners(projectId, List.of(second))))
+        .isEqualTo("ok");
+    assertThat(
+            jdbc.queryForList(
+                "SELECT owner_user_id FROM project_owners WHERE project_id=?",
+                UUID.class,
+                projectId))
+        .containsExactly(second);
+  }
+
+  @Test
+  @DisplayName("마일스톤 소유자 변경이 겹치면 같은 사용자를 추가해도 충돌로 실패한다")
+  void overlappingMilestoneOwnerChangesConflict() throws Exception {
+    OwnerFixture fixture = ownerFixture();
+    UUID milestoneId = fixture.milestoneId();
+    List<UUID> owners = List.of(fixture.userId());
+
+    assertThat(
+            compete(
+                () ->
+                    milestoneWriter.changeOwners(milestoneId, fixture.workspaceId(), owners, null),
+                () ->
+                    milestoneWriter.changeOwners(milestoneId, fixture.workspaceId(), owners, null)))
+        .isEqualTo("conflict");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT version FROM milestones WHERE id=?", Long.class, milestoneId))
+        .isEqualTo(1L);
+  }
+
+  private OwnerFixture ownerFixture() {
+    UUID milestoneId = fixture(true);
+    UUID projectId =
+        jdbc.queryForObject(
+            "SELECT project_id FROM milestones WHERE id=?", UUID.class, milestoneId);
+    UUID workspaceId =
+        jdbc.queryForObject("SELECT workspace_id FROM projects WHERE id=?", UUID.class, projectId);
+    UUID userId =
+        jdbc.queryForObject("SELECT owner_id FROM projects WHERE id=?", UUID.class, projectId);
+    UUID otherUserId =
+        userService
+            .findOrCreate("owner-race-" + UUID.randomUUID() + "@momens.works", "홍길동", null)
+            .id();
+    jdbc.update(
+        "INSERT INTO workspace_members(workspace_id,user_id,role) VALUES (?, ?, 'member')",
+        workspaceId,
+        otherUserId);
+    return new OwnerFixture(workspaceId, projectId, milestoneId, userId, otherUserId);
+  }
+
+  private record OwnerFixture(
+      UUID workspaceId, UUID projectId, UUID milestoneId, UUID userId, UUID otherUserId) {}
 
   private String tokenFor(UUID id) {
     UUID userId =
