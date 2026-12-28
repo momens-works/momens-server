@@ -110,6 +110,11 @@ class Milestone extends BaseEntity {
     }
   }
 
+  /** 소유자는 별도 테이블에 저장하므로, 목록이 바뀐 것을 마일스톤의 수정으로 기록해 version을 올립니다. */
+  void ownersChanged() {
+    markUpdated();
+  }
+
   void delete() {
     this.deletedAt = Instant.now();
   }
