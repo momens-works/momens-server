@@ -24,6 +24,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Primary;
 import org.springframework.web.client.RestClient;
+import works.momens.server.memory.ConfirmedMemoryReader;
 import works.momens.server.minsu.SignalTaskDraftGenerator;
 import works.momens.server.minsu.SignalTaskDraftInput;
 import works.momens.server.minsu.TaskDraft;
@@ -40,6 +41,7 @@ class MinsuContextTest {
       new ApplicationContextRunner()
           .withConfiguration(AutoConfigurations.of(ConfigurationPropertiesAutoConfiguration.class))
           .withBean(RestClient.Builder.class, RestClient::builder)
+          .withBean(ConfirmedMemoryReader.class, () -> mock(ConfirmedMemoryReader.class))
           .withBean(SourceRefReader.class, () -> mock(SourceRefReader.class))
           .withUserConfiguration(TestApplication.class);
 

@@ -1,11 +1,17 @@
 package works.momens.server.minsu.query;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import works.momens.server.memory.ConfirmedMemoryDetail;
+import works.momens.server.memory.ConfirmedMemoryReader;
+import works.momens.server.memory.ConfirmedMemoryStatus;
 import works.momens.server.minsu.MinsuQuery;
 import works.momens.server.source.SourceRefReader;
 
@@ -14,40 +20,50 @@ import works.momens.server.source.SourceRefReader;
 class DefaultMinsuQuery implements MinsuQuery {
   private final RetrievalClient retrieval;
   private final SourceRefReader refs;
+  private final ConfirmedMemoryReader memories;
   private final QueryAnswerGenerator generator;
 
   @Override
   public Response search(UUID workspaceId, UUID userId, String query, int topK) {
-    List<RetrievalClient.Hit> hits =
+    List<RetrievalClient.Hit> candidates =
         retrieval.search(workspaceId, userId, query, topK).stream()
-            .filter(hit ->
-                hit.evidence() != null
-                    && !hit.evidence().isEmpty()
-                    && hit.evidence().stream().allMatch(RetrievalClient.Snippet::isShared))
+            .filter(RetrievalClient.Hit::hasSharedEvidence)
             .toList();
-    Set<UUID> ids =
-        hits.stream()
-            .flatMap(hit -> hit.evidence().stream())
-            .map(RetrievalClient.Snippet::sourceRefId)
-            .collect(Collectors.toSet());
-    Set<UUID> shared = refs.findSharedIds(workspaceId, ids);
-    // 제목과 요약에도 철회된 근거의 내용이 포함될 수 있어 결과 단위로 제외합니다.
-    List<Result> results =
-        hits.stream()
-            .filter(
-                hit -> hit.evidence().stream().allMatch(ref -> shared.contains(ref.sourceRefId())))
-            .map(DefaultMinsuQuery::toResult)
-            .toList();
+    List<RetrievalClient.Hit> hits = visibleHits(workspaceId, candidates);
+    List<Result> results = hits.stream().map(DefaultMinsuQuery::toResult).toList();
     List<Evidence> evidence =
         results.stream().flatMap(result -> result.evidence().stream()).distinct().toList();
     String answer = generator.answer(query, evidence);
-    // 모델 호출 사이 공유가 철회되면 생성된 답변과 그 근거를 함께 폐기합니다.
     if (generator.enabled()
-        && !shared.isEmpty()
-        && !refs.findSharedIds(workspaceId, shared).equals(shared)) {
+        && !hits.isEmpty()
+        && visibleHits(workspaceId, hits).size() != hits.size()) {
       return new Response(query, null, List.of(), List.of());
     }
     return new Response(query, answer, results, evidence);
+  }
+
+  private List<RetrievalClient.Hit> visibleHits(UUID workspaceId, List<RetrievalClient.Hit> hits) {
+    Set<UUID> ids =
+        hits.stream().flatMap(hit -> hit.evidenceIds().stream()).collect(Collectors.toSet());
+    Set<UUID> shared = refs.findSharedIds(workspaceId, ids);
+    Set<UUID> memoryIds =
+        hits.stream()
+            .map(RetrievalClient.Hit::memoryId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    Map<UUID, Set<UUID>> activeEvidence =
+        memories.findDetailsByIds(workspaceId, memoryIds).stream()
+            .filter(memory -> ConfirmedMemoryStatus.ACTIVE.name().equals(memory.status()))
+            .collect(
+                Collectors.toMap(
+                    ConfirmedMemoryDetail::id, memory -> new HashSet<>(memory.sourceRefIds())));
+    return hits.stream()
+        .filter(hit -> shared.containsAll(hit.evidenceIds()))
+        .filter(hit ->
+            hit.memoryId() == null
+                ? !"SEARCH_RESULT_TYPE_MEMORY".equals(hit.resultType())
+                : hit.evidenceIds().equals(activeEvidence.get(hit.memoryId())))
+        .toList();
   }
 
   private static Result toResult(RetrievalClient.Hit hit) {

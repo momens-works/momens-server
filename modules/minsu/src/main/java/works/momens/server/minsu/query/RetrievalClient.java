@@ -7,6 +7,8 @@ import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.MediaType;
@@ -54,7 +56,7 @@ class RetrievalClient {
       body =
           client
               .post()
-              .uri(properties.retrievalUrl().resolve("/internal/v1/search"))
+              .uri(properties.retrievalUrl().resolve("/internal/v1/search?includeEvidenceIds=true"))
               .contentType(MediaType.APPLICATION_JSON)
               .body(json.write(request))
               .exchange((ignored, response) -> {
@@ -120,7 +122,17 @@ class RetrievalClient {
       double score,
       String memoryType,
       String sourceType,
-      List<Snippet> evidence) {}
+      Set<UUID> evidenceIds,
+      List<Snippet> evidence) {
+
+    boolean hasSharedEvidence() {
+      return evidenceIds != null
+          && evidenceIds.stream().noneMatch(Objects::isNull)
+          && evidence != null
+          && !evidence.isEmpty()
+          && evidence.stream().allMatch(e -> e.isShared() && evidenceIds.contains(e.sourceRefId()));
+    }
+  }
 
   @JsonIgnoreProperties(ignoreUnknown = true)
   record Snippet(
