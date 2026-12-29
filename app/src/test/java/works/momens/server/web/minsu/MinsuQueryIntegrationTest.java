@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -42,6 +43,7 @@ import works.momens.server.user.UserService;
 class MinsuQueryIntegrationTest extends AbstractPostgresIntegrationTest {
   private static final HttpServer retrieval = startRetrieval();
   private static volatile String requestBody;
+  private static volatile String requestQuery;
   private static volatile String response;
   private static volatile int responseStatus;
   private final UUID workspace = UUID.randomUUID();
@@ -68,6 +70,7 @@ class MinsuQueryIntegrationTest extends AbstractPostgresIntegrationTest {
           "/internal/v1/search",
           exchange -> {
             try (exchange) {
+              requestQuery = exchange.getRequestURI().getQuery();
               requestBody =
                   new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
               byte[] body = response.getBytes(StandardCharsets.UTF_8);
@@ -120,11 +123,11 @@ class MinsuQueryIntegrationTest extends AbstractPostgresIntegrationTest {
         """
         {"workspaceId":"%s","query":"출시","results":[{"documentId":"%s",
          "resultType":"SEARCH_RESULT_TYPE_SOURCE_EVIDENCE","title":"출시","score":0.73,
-         "scoreBreakdown":{"keywordScore":1},"evidence":[{"sourceRefId":"%s",
+         "scoreBreakdown":{"keywordScore":1},"evidenceIds":["%s"],"evidence":[{"sourceRefId":"%s",
          "sourceType":"SOURCE_TYPE_NOTION","sourceUrl":"https://example.com/p1",
          "visibility":"VISIBILITY_WORKSPACE","snippet":"화요일 출시","authorEmail":"private@example.com"}]}]}
         """
-            .formatted(workspace, UUID.randomUUID(), ref);
+            .formatted(workspace, UUID.randomUUID(), ref, ref);
     llm.respondWithAnswer("화요일입니다. [1]");
   }
 
@@ -143,6 +146,7 @@ class MinsuQueryIntegrationTest extends AbstractPostgresIntegrationTest {
         .andExpect(jsonPath("$.results[0].evidence[0].source_ref_id").value(ref.toString()))
         .andExpect(jsonPath("$.evidence[0].source_type").value("NOTION"))
         .andExpect(jsonPath("$.evidence[0].author_email").doesNotExist());
+    assertThat(requestQuery).isEqualTo("includeEvidenceIds=true");
     JsonNode body = new ObjectMapper().readTree(requestBody);
     assertThat(body.path("topK").asInt()).isEqualTo(3);
     assertThat(body.path("workspaceId").asString()).isEqualTo(workspace.toString());
@@ -154,6 +158,104 @@ class MinsuQueryIntegrationTest extends AbstractPostgresIntegrationTest {
         .isEqualTo("[\"VISIBILITY_PUBLIC\",\"VISIBILITY_WORKSPACE\"]");
     assertThat(permissions.has("allowedPermissionKeys")).isFalse();
     assertThat(permissions.has("allowedSourceRefIds")).isFalse();
+  }
+
+  @Test
+  @DisplayName("메모리의 여섯 번째 근거가 철회되면 상위 다섯 건과 제목, 요약도 제외한다")
+  void checksUndisplayedMemoryEvidence() throws Exception {
+    UUID oldest = prepareMemory();
+    mvc.perform(authorized(member))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.results[0].evidence.length()").value(5))
+        .andExpect(jsonPath("$.results[0].evidence_ids").doesNotExist())
+        .andExpect(jsonPath("$.answer").value("화요일입니다. [1]"));
+
+    jdbc.update("UPDATE source_refs SET deleted_at=now() WHERE id=?", oldest);
+    assertNoEvidence();
+    jdbc.update("UPDATE source_refs SET deleted_at=NULL WHERE id=?", oldest);
+    jdbc.update(
+        "UPDATE confirmed_memories SET status='INVALIDATED' WHERE workspace_id=?", workspace);
+    assertNoEvidence();
+  }
+
+  @Test
+  @DisplayName("모델 호출 중 표시되지 않은 근거의 공개 범위가 바뀌면 답변까지 폐기한다")
+  void rechecksUndisplayedEvidence() throws Exception {
+    UUID oldest = prepareMemory();
+    llm.respondWithAnswer(
+        "화요일 [1]",
+        () -> jdbc.update("UPDATE source_refs SET visibility='PRIVATE' WHERE id=?", oldest));
+    assertNoEvidence();
+  }
+
+  @Test
+  @DisplayName("검색 색인에서 누락된 메모리 근거가 있으면 결과를 제외한다")
+  void rejectsIncompleteMemoryMapping() throws Exception {
+    UUID oldest = prepareMemory();
+    response = response.replace(",\"" + oldest + "\"", "");
+    assertNoEvidence();
+  }
+
+  @Test
+  @DisplayName("태스크의 표시 목록 밖에 있는 근거와 전체 ID 누락도 검사한다")
+  void requiresCompleteTaskEvidence() throws Exception {
+    String task =
+        response
+            .replace("\"documentId\"", "\"taskId\":\"" + UUID.randomUUID() + "\",\"documentId\"")
+            .replace("SEARCH_RESULT_TYPE_SOURCE_EVIDENCE", "SEARCH_RESULT_TYPE_TASK");
+    String ids = "\"evidenceIds\":[\"" + ref + "\"]";
+    response = task.replace(ids, "\"evidenceIds\":[\"" + ref + "\",\"" + UUID.randomUUID() + "\"]");
+    assertNoEvidence();
+    response = task.replace(ids + ",", "");
+    assertNoEvidence();
+  }
+
+  private UUID prepareMemory() {
+    UUID memory = UUID.randomUUID();
+    List<UUID> ids = new ArrayList<>();
+    List<String> evidence = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      UUID id = UUID.randomUUID();
+      jdbc.update(
+          """
+          INSERT INTO source_refs(id,workspace_id,source_connection_id,source_type,source_object_type,source_object_id,visibility,source_created_at)
+          VALUES (?,?,?,'NOTION','PAGE',?,'WORKSPACE',now() - ? * interval '1 day')
+          """,
+          id,
+          workspace,
+          connection,
+          "page-" + i,
+          i);
+      ids.add(id);
+      if (i < 5) {
+        evidence.add(
+            """
+            {"sourceRefId":"%s","visibility":"VISIBILITY_WORKSPACE","snippet":"화요일 출시"}
+            """
+                .formatted(id));
+      }
+    }
+    jdbc.update(
+        """
+        INSERT INTO confirmed_memories(id,workspace_id,memory_type,title,source_ref_ids)
+        VALUES (?,?,'DECISION','출시',?::uuid[])
+        """,
+        memory,
+        workspace,
+        ids.toArray(UUID[]::new));
+    response =
+        """
+        {"workspaceId":"%s","query":"출시","results":[{"documentId":"%s","memoryId":"%s",
+         "resultType":"SEARCH_RESULT_TYPE_MEMORY","title":"출시","summary":"화요일",
+         "score":1,"evidenceIds":%s,"evidence":[%s]}]}
+        """
+            .formatted(
+                workspace,
+                UUID.randomUUID(),
+                memory,
+                new ObjectMapper().writeValueAsString(ids),
+                String.join(",", evidence));
+    return ids.getLast();
   }
 
   @Test
