@@ -118,8 +118,8 @@ class WebTaskLinkIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("중복 연결을 해제하면 변경된 행마다 이벤트를 남긴다")
-  void unlinksEveryDuplicate() throws Exception {
+  @DisplayName("과거에 삭제한 연결이 있어도 현재 활성 연결에만 해제 이벤트를 남긴다")
+  void unlinksOnlyActiveRelation() throws Exception {
     UserProfile caller = userService.findOrCreate("task-link-duplicate@momens.works", "홍길동", null);
     UUID workspaceId = insertWorkspace();
     UUID taskId = insertTask(workspaceId, insertProject(workspaceId, caller.id()));
@@ -128,28 +128,30 @@ class WebTaskLinkIntegrationTest extends AbstractPostgresIntegrationTest {
     mockMvc
         .perform(authorized(post("/api/tasks/{t}/memories/{m}", taskId, memoryId), caller.id()))
         .andExpect(status().isCreated());
+    UUID activeId =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM entity_relations WHERE workspace_id = ?", UUID.class, workspaceId);
     jdbcTemplate.update(
         """
         INSERT INTO entity_relations (id, workspace_id, from_entity_type, from_entity_id, relation_type,
-          to_entity_type, to_entity_id)
+          to_entity_type, to_entity_id, deleted_at)
         SELECT gen_random_uuid(), workspace_id, from_entity_type, from_entity_id, relation_type,
-          to_entity_type, to_entity_id FROM entity_relations WHERE workspace_id = ?
+          to_entity_type, to_entity_id, now() FROM entity_relations WHERE id = ?
         """,
-        workspaceId);
+        activeId);
     mockMvc
         .perform(authorized(delete("/api/tasks/{t}/memories/{m}", taskId, memoryId), caller.id()))
         .andExpect(status().isOk());
+    assertThat(relationCount(workspaceId, taskId, "MEMORY", memoryId, true)).isZero();
     assertThat(
-            jdbcTemplate.queryForObject(
+            jdbcTemplate.queryForList(
                 """
-                SELECT count(DISTINCT o.aggregate_id) FROM outbox_events o
-                JOIN entity_relations r ON r.id::text = o.aggregate_id
-                WHERE o.workspace_id = ? AND o.event_type = 'entity_relation.unlinked'
-                  AND r.deleted_at IS NOT NULL
+                SELECT aggregate_id FROM outbox_events
+                WHERE workspace_id = ? AND event_type = 'entity_relation.unlinked'
                 """,
-                Integer.class,
+                String.class,
                 workspaceId))
-        .isEqualTo(2);
+        .containsExactly(activeId.toString());
   }
 
   @Test
