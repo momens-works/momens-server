@@ -59,11 +59,13 @@ class EntityRelationConcurrentLinkIntegrationTest extends AbstractPostgresIntegr
       Future<UUID> second =
           tx.execute(status -> {
             entityRelationWriter.link(command);
+            Integer firstPid =
+                jdbcTemplate.queryForObject("SELECT pg_backend_pid()", Integer.class);
             Future<UUID> request =
                 executor.submit(() ->
                     new TransactionTemplate(transactionManager)
                         .execute(ignored -> entityRelationWriter.link(command)));
-            awaitInsertWaiter();
+            awaitDoneOrBlockedBy(request, firstPid);
             return request;
           });
 
@@ -81,22 +83,19 @@ class EntityRelationConcurrentLinkIntegrationTest extends AbstractPostgresIntegr
     }
   }
 
-  /** 두 번째 요청의 INSERT가 첫 번째 트랜잭션의 커밋을 기다리는 상태가 될 때까지 기다립니다. */
-  private void awaitInsertWaiter() {
+  /** 두 번째 요청이 끝나거나 첫 번째 트랜잭션을 기다리는 상태가 될 때까지 기다립니다. */
+  private void awaitDoneOrBlockedBy(Future<?> request, int pid) {
     TransactionTemplate probe = new TransactionTemplate(transactionManager);
     probe.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
     while (System.nanoTime() < deadline) {
-      Integer waiting =
+      Integer blocked =
           probe.execute(status ->
               jdbcTemplate.queryForObject(
-                  """
-                  SELECT count(*) FROM pg_stat_activity
-                  WHERE datname = current_database() AND wait_event_type = 'Lock'
-                    AND query LIKE '%INSERT INTO entity_relations%'
-                  """,
-                  Integer.class));
-      if (waiting > 0) {
+                  "SELECT count(*) FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid))",
+                  Integer.class,
+                  pid));
+      if (request.isDone() || blocked > 0) {
         return;
       }
       try {
@@ -106,6 +105,6 @@ class EntityRelationConcurrentLinkIntegrationTest extends AbstractPostgresIntegr
         throw new IllegalStateException("잠금 대기 확인 중 중단", e);
       }
     }
-    throw new IllegalStateException("두 번째 연결 요청이 잠금 대기에 들어가지 않았습니다");
+    throw new IllegalStateException("두 번째 연결 요청이 끝나지도, 첫 번째 트랜잭션을 기다리지도 않았습니다");
   }
 }
