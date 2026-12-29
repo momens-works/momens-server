@@ -246,7 +246,7 @@ worker-first 활성화 조건은 [운영 준비 대장](../prod-readiness-ledger
 
 context의 `EntityRelationReader`·`EntityRelationWriter`는 연결을 조회·생성·해제한다.
 연결을 새로 만들거나 복구하면 `entity_relation.linked`, 해제하면 `entity_relation.unlinked`를 같은 트랜잭션에서 발행한다.
-상태가 유지되면 이벤트를 생략한다. 중복 행을 해제할 때는 변경된 행마다 발행한다.
+활성 연결은 한 건만 유지한다. 이미 활성인 연결을 다시 요청하거나 과거에 삭제된 연결을 다시 해제해도 이벤트를 발행하지 않는다.
 aggregate는 `entity_relation`, aggregate ID는 해당 행의 UUID, payload는 `{}`다. 멱등키는
 `{eventType}:{relationId}:{changeUUID}`를 쓴다. worker는 연결의 최신 상태를 읽어 검색에 반영한다.
 두 엔티티의 workspace 일치와 인가는 조합하는 `web`이 확인한다.
@@ -286,11 +286,21 @@ worker도 같은 backing과 빈 payload·`signal.created:{signal_id}` 멱등키�
 조회 기준은 source가 관리하는 [워크스페이스 공유 뷰](../../modules/source/src/main/resources/db/migration/V20261229123100__create_workspace_shared_source_refs.sql)에 둔다.
 외부 근거는 활성 연결과 명시적인 공유 동의가 필요하다. GitHub는 현재 지정한 저장소, Figma는
 현재 허용 목록의 파일만 사용한다. 연결 없는 근거는 내부 작업·문서와 직접 등록한 링크로 한정한다.
-허용되지 않은 근거가 섞이면 제목과 요약이 노출되지 않도록 결과 전체를 제외한다.
+Retrieval에 `includeEvidenceIds=true`를 요청하면 표시용 근거는 기본 5개로 제한하고,
+권한 확인용 `evidenceIds`에는 해당 메모리·태스크·단독 문서의 전체 색인 근거 ID를 담는다.
+서버는 표시용 근거가 이 목록에 속하는지, 전체 ID가 현재 워크스페이스에 공유되는지 확인한다.
+메모리는 `ConfirmedMemoryReader`로 읽은 활성 메모리의 원본 근거 집합과도 일치해야 한다.
+목록이 누락되거나 하나라도 허용되지 않으면 제목과 요약을 포함한 결과 전체를 제외한다.
+모델을 호출한 뒤에는 반환할 결과를 다시 검사한다. 도중에 권한이 바뀌면 답변과 결과를 함께 폐기한다.
 
 worker가 만든 시그널도 목록·상세·전환에서 이 뷰를 사용한다. 같은 워크스페이스의 활성 프로젝트가
 현재 시그널 대상이며 모든 근거가 그 프로젝트에 공유되어야 한다. 근거가 없으면 제외한다.
 초안을 생성하는 동안 공유나 멤버십이 철회되면 태스크로 전환하지 않는다.
+
+`SignalRepository`는 페이지 크기와 커서를 적용하기 전에 공개 여부를 판정한다.
+페이지를 먼저 읽고 `SourceRefReader`로 걸러내면 허용된 시그널이 뒤에 있어도 빈 페이지를 반환할 수 있다.
+목록·상세·전환에 같은 조건을 적용하기 위해 project가 관리하는 `projects`의 워크스페이스·활성·삭제 상태와
+source가 관리하는 `workspace_shared_source_refs`의 근거·워크스페이스·시그널 대상 프로젝트를 SQL에서 함께 확인한다.
 
 답변 생성은 검색과 별도로 끌 수 있다. 모델에는 질문과 공유 가능한 근거의 제목·발췌문만 보낸다.
 인용 번호는 응답의 `evidence` 순서로 1부터 시작한다. 공유 설정과 실행 옵션은

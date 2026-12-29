@@ -129,8 +129,27 @@ HTTPS가 필요합니다. 명시한 포트는 1~65535여야 합니다. OAuth con
 
 ## 외부 자료 공유와 민수 검색
 
-같은 PostgreSQL DB에 서버 Flyway를 먼저 적용하고 worker의 마이그레이션과 Retrieval의
-커서·실패 기록 테이블을 준비합니다. `MOMENS_MINSU_QUERY_RETRIEVAL_URL`에 내부 Retrieval의
+### 기존 데이터가 있는 환경의 배포 순서
+
+1. 같은 PostgreSQL DB에 서버 Flyway를 먼저 적용하고 공유 설정 API를 준비합니다.
+   이전 worker와 진행 중인 수집 작업을 종료한 뒤 worker의 마이그레이션을 000012까지 적용합니다.
+2. 새 worker를 시작하기 전에 관리자가 아래 공유 설정 API로 계속 공유할 연결을 지정합니다.
+   GitHub는 저장소 이름을, Figma는 허용할 파일 목록을 확인합니다. 전체 연결을 일괄 승인하지 않습니다.
+   정리 작업은 공유 동의가 빠진 공개·워크스페이스 근거와 현재 수집 범위를 벗어난 근거를 소프트 삭제하고
+   해당 검색 문서와 시그널을 철회합니다.
+3. Retrieval의 커서·실패 기록 테이블을 준비합니다. 모든 복제본에
+   `includeEvidenceIds=true`를 지원하는 버전을 배포하고 현재 DB로 색인을 다시 구축합니다.
+   검색 트래픽을 열기 전에 응답의 각 결과에 `evidenceIds`가 있는지 확인합니다.
+   이 목록이 없으면 서버가 해당 결과를 제외합니다.
+4. 새 worker를 시작하고 `momens-outbox -action status`로 소비 상태를 확인합니다.
+   이전 소비자가 `entity_relation.linked`와 `entity_relation.unlinked`를 처리하지 못했다면
+   `retrieval_projection`에 남은 `BLOCKED` 이벤트 중 원인이 `unsupported_event_type`인 해당 ID를 확인합니다.
+   새 핸들러가 준비된 뒤 `momens-outbox -action replay -event-id <id>`로 각 이벤트를 재처리하고
+   완료 여부를 확인합니다. 이벤트 재처리로 철회된 공유 동의가 복원되지는 않습니다.
+
+### 연결별 공유 설정과 검색 요청
+
+`MOMENS_MINSU_QUERY_RETRIEVAL_URL`에 내부 Retrieval의
 HTTP 주소(예시 `http://127.0.0.1:8081`)를 지정합니다. 이 주소에는 질문과 사용자·워크스페이스
 식별자가 전달되므로 신뢰하는 내부 서비스만 사용합니다. 주소를 비워 두면 검색은 503을 반환합니다.
 `MOMENS_MINSU_QUERY_TIMEOUT` 기본값은 3초입니다.
@@ -149,12 +168,19 @@ HTTP 주소(예시 `http://127.0.0.1:8081`)를 지정합니다. 이 주소에는
    유효하면 질문과 상위 근거 최대 10개의 제목·발췌문을 모델에 보냅니다. 생성 실패나 인용 번호 오류가
    있어도 검색 결과는 유지하고 `answer`에 null을 반환합니다.
 
-GitHub 연결은 기존 OAuth 범위(`read:user`)를 사용합니다. 해당 토큰으로
-`api.github.com`에서 저장소 이름과 `permissions.admin=true`가 확인되어야 합니다.
+GitHub 연결은 [OAuth 범위](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps) 중
+`read:user`만 요청합니다. 이 범위만으로 비공개 저장소 접근을 보장할 수 없습니다.
+공개 저장소도 `api.github.com`에서 저장소 이름과 `permissions.admin=true`가 확인되어야 합니다.
 다른 연결이 이미 사용 중인 저장소나 제공자가 권한 정보를 반환하지 않는 저장소는 지정할 수 없습니다.
 `{"share_with_workspace":false,"repository":"owner/name"}`은 저장소 권한을 검증하고
-비공개 수집만 지정합니다. OAuth 재승인 시 공유·시그널 대상·GitHub 저장소 설정이 초기화됩니다.
+워크스페이스에 공유하지 않고 수집만 지정합니다.
+
+OAuth 재승인 시 공유·시그널 대상·GitHub 저장소 설정이 초기화됩니다.
+같은 프로젝트에 다시 공유해도 재승인 시각(`connected_at`)보다 이른 근거가 하나라도 있으면
+worker 시그널은 목록·상세·태스크 전환에서 제외됩니다. 근거 시각은 원본 수정 시각을 사용하고,
+없으면 원본 생성 시각, DB 생성 시각 순으로 확인합니다. 재승인 시각과 같은 값은 허용합니다.
 Figma의 팀이나 허용 파일을 바꾸거나 비활성 연결을 다시 켜면 공유와 시그널 대상을 다시 지정합니다.
+파일 순서만 바꾸면 두 설정을 유지합니다.
 
 관리자 또는 소유자는 `{"share_with_workspace":false}`로 토큰이나 외부 호출 없이 공유와
 시그널 대상, GitHub 저장소 지정을 해제할 수 있습니다. 철회 직후부터 민수는 이전 색인에 남은
