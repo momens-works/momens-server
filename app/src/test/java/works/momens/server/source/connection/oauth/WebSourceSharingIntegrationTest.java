@@ -1,6 +1,7 @@
 package works.momens.server.source.connection.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -10,7 +11,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,10 +28,13 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.auth.AccessTokenTestFactory;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.source.connection.SourceConnectionRepository;
 
 @SpringBootTest(
     properties = {
@@ -43,6 +50,8 @@ class WebSourceSharingIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired JdbcTemplate jdbc;
   @Autowired AccessTokenTestFactory tokens;
   @Autowired TokenEncryptor encryptor;
+  @Autowired TransactionTemplate transactions;
+  @Autowired SourceConnectionRepository connections;
   @MockitoBean GitHubRepositoryClient github;
   private final UUID workspace = UUID.randomUUID();
   private final UUID other = UUID.randomUUID();
@@ -194,6 +203,72 @@ class WebSourceSharingIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("두 연결이 같은 저장소를 동시에 지정하면 하나만 성공하고 다른 연결은 충돌을 반환한다")
+  void concurrentMappingsHaveOneOwner() throws Exception {
+    UUID second = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO source_connections(id,workspace_id,source_type,status,connected_by_user_id)
+        VALUES (?,?,'GITHUB','ACTIVE',?)
+        """,
+        second,
+        workspace,
+        user);
+    jdbc.update(
+        "INSERT INTO source_credentials(connection_id,access_token_enc) VALUES (?,?)",
+        second,
+        encryptor.encrypt("another-token"));
+
+    String body =
+        """
+        {"repository":"%s","share_with_workspace":true}
+        """;
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var requests =
+          transactions.execute(tx -> {
+            // 두 요청 모두 저장소 지정을 시도한 뒤 한꺼번에 잠금을 풀어 경합시킨다.
+            connections.lockRepository(repository);
+            var first =
+                executor.submit(
+                    () -> mvc.perform(request(id, body.formatted(repository))).andReturn());
+            var next =
+                executor.submit(() ->
+                    mvc.perform(request(second, body.formatted("EXAMPLE/" + id))).andReturn());
+            await()
+                .pollInSameThread()
+                .atMost(5, TimeUnit.SECONDS)
+                .until(() ->
+                    jdbc.queryForObject(
+                            """
+                            SELECT count(*) FROM pg_locks
+                            WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+                            """,
+                            Integer.class)
+                        == 2);
+            return List.of(first, next);
+          });
+      List<MvcResult> results =
+          List.of(
+              requests.getFirst().get(10, TimeUnit.SECONDS),
+              requests.getLast().get(10, TimeUnit.SECONDS));
+      assertThat(results)
+          .extracting(result -> result.getResponse().getStatus())
+          .containsExactlyInAnyOrder(200, 409);
+      for (MvcResult result : results) {
+        if (result.getResponse().getStatus() == 409) {
+          jsonPath("$.error.code").value("SOURCE_REPOSITORY_IN_USE").match(result);
+        }
+      }
+      assertThat(
+              jdbc.queryForList(
+                  "SELECT id FROM source_connections WHERE lower(metadata->>'repository')=?",
+                  UUID.class,
+                  repository))
+          .containsExactly(results.getFirst().getResponse().getStatus() == 200 ? id : second);
+    }
+  }
+
+  @Test
   @DisplayName("저장소 검증 중 자격 증명이 바뀌면 이전 검증 결과를 저장하지 않는다")
   void rejectsStaleVerification() throws Exception {
     doAnswer(
@@ -216,7 +291,9 @@ class WebSourceSharingIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("만료된 토큰과 비활성 연결로 공유할 수 없다")
   void rejectsExpired() throws Exception {
-    jdbc.update("UPDATE source_credentials SET expires_at=now() WHERE connection_id=?", id);
+    jdbc.update(
+        "UPDATE source_credentials SET expires_at=now()-interval '1 day' WHERE connection_id=?",
+        id);
     mvc.perform(request(share())).andExpect(status().isConflict());
     jdbc.update("UPDATE source_connections SET status='DISABLED' WHERE id=?", id);
     mvc.perform(request(share())).andExpect(status().isConflict());
@@ -242,7 +319,11 @@ class WebSourceSharingIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   private MockHttpServletRequestBuilder request(String body) {
-    return put("/api/source-connections/{id}/sharing", id)
+    return request(id, body);
+  }
+
+  private MockHttpServletRequestBuilder request(UUID connectionId, String body) {
+    return put("/api/source-connections/{id}/sharing", connectionId)
         .header("API-Version", "1")
         .header("Authorization", "Bearer " + tokens.issueAccessToken(user))
         .contentType(MediaType.APPLICATION_JSON)

@@ -120,6 +120,74 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("같은 프로젝트에 다시 공유해도 재승인 시각보다 이른 근거가 있으면 조회와 전환을 거부한다")
+  void workerSignalRequiresEvidenceSinceReauthorization() throws Exception {
+    UUID user = userService.findOrCreate("signals-reauth@momens.works", "김철수", null).id();
+    UUID workspace = insertWorkspace("signals-reauth");
+    addMember(workspace, user, "owner");
+    UUID project = insertProject(workspace, user, "signals-reauth");
+    UUID signal = insertSignal(workspace, project, "risk", "출시 일정 변경", null, null);
+    UUID connection = UUID.randomUUID();
+    jdbcTemplate.update(
+        "UPDATE signals SET metadata=jsonb_build_object('producer','momens-worker') WHERE id=?",
+        signal);
+    jdbcTemplate.update(
+        """
+        INSERT INTO source_connections(id,workspace_id,source_type,status,connected_at,metadata)
+        VALUES (?,?,'NOTION','ACTIVE','2026-01-01T00:00:00Z',
+          jsonb_build_object('share_with_workspace',true,'signal_project_id',?::text))
+        """,
+        connection,
+        workspace,
+        project);
+    UUID earlier = insertSourceRef(workspace, "NOTION", "출시", "변경", "일정", "https://example.com/1");
+    UUID later = insertSourceRef(workspace, "NOTION", "출시", "조정", "계획", "https://example.com/2");
+    jdbcTemplate.update(
+        "UPDATE source_refs SET source_connection_id=?, source_created_at='2026-01-01T23:59:59.999999Z' WHERE id=?",
+        connection,
+        earlier);
+    jdbcTemplate.update(
+        "UPDATE source_refs SET source_connection_id=?, source_created_at='2026-01-02T00:00:00.000001Z' WHERE id=?",
+        connection,
+        later);
+    insertEvidence(workspace, signal, earlier, 0, "출시", "변경", "일정");
+    insertEvidence(workspace, signal, later, 1, "출시", "조정", "계획");
+    String token = "Bearer " + accessTokens.issueAccessToken(user);
+    var list =
+        get("/api/mobile/projects/{projectId}/signals", project)
+            .header("Authorization", token)
+            .header("API-Version", "1");
+    var detail =
+        get("/api/mobile/signals/{signalId}", signal)
+            .header("Authorization", token)
+            .header("API-Version", "1");
+    var convert =
+        post("/api/mobile/signals/{signalId}/actions/convert-to-task", signal)
+            .header("Authorization", token)
+            .header("API-Version", "1");
+    mockMvc.perform(detail).andExpect(status().isOk());
+
+    // 같은 프로젝트에 재공유한 뒤 이전과 달라진 조건은 승인 시각뿐이다.
+    jdbcTemplate.update(
+        "UPDATE source_connections SET connected_at='2026-01-02T00:00:00Z' WHERE id=?", connection);
+    mockMvc.perform(list).andExpect(status().isOk()).andExpect(jsonPath("$.signals").isEmpty());
+    mockMvc.perform(detail).andExpect(status().isNotFound());
+    mockMvc
+        .perform(convert)
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.error.code").value("SIGNAL_NOT_FOUND"));
+
+    jdbcTemplate.update(
+        "UPDATE source_refs SET source_updated_at='2026-01-02T00:00:00Z' WHERE id=?", earlier);
+    mockMvc
+        .perform(list)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.signals[0].id").value(signal.toString()));
+    mockMvc.perform(detail).andExpect(status().isOk());
+    mockMvc.perform(convert).andExpect(status().isCreated());
+  }
+
+  @Test
   @DisplayName("workspace 멤버에게 미처리 Signal 목록을 반환한다")
   void returnsUnprocessedSignalsForWorkspaceMember() throws Exception {
     UserProfile cheolsu = userService.findOrCreate("signals-it-cheolsu@momens.works", "김철수", null);
