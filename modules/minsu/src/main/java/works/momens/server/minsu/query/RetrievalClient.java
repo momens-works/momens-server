@@ -2,15 +2,18 @@ package works.momens.server.minsu.query;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.annotation.PreDestroy;
-import java.io.IOException;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.minsu.MinsuErrorCode;
 import works.momens.server.minsu.llm.MinsuJson;
@@ -21,17 +24,21 @@ class RetrievalClient {
   private static final List<String> ALLOWED = List.of("VISIBILITY_PUBLIC", "VISIBILITY_WORKSPACE");
   private final MinsuQueryProperties properties;
   private final MinsuJson json;
-  private final HttpClient client;
+  private final HttpClient http;
+  private final RestClient client;
 
-  RetrievalClient(MinsuQueryProperties properties, MinsuJson json) {
+  RetrievalClient(MinsuQueryProperties properties, MinsuJson json, RestClient.Builder builder) {
     this.properties = properties;
     this.json = json;
-    client = HttpClient.newBuilder().connectTimeout(properties.timeout()).build();
+    http = HttpClient.newBuilder().connectTimeout(properties.timeout()).build();
+    var factory = new JdkClientHttpRequestFactory(http);
+    factory.setReadTimeout(properties.timeout());
+    client = builder.requestFactory(factory).build();
   }
 
   @PreDestroy
   void close() {
-    client.close();
+    http.close();
   }
 
   List<Hit> search(UUID workspaceId, UUID userId, String query, int topK) {
@@ -41,31 +48,37 @@ class RetrievalClient {
     var request =
         new Request(
             workspaceId, userId, query, topK, new PermissionContext(workspaceId, userId, ALLOWED));
-    HttpRequest httpRequest =
-        HttpRequest.newBuilder(properties.retrievalUrl().resolve("/internal/v1/search"))
-            .timeout(properties.timeout())
-            .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(json.write(request)))
-            .build();
-    HttpResponse<String> response;
+    String body;
+    long started = System.nanoTime();
     try {
-      response = client.send(httpRequest, HttpResponse.BodyHandlers.ofString());
-    } catch (HttpTimeoutException ex) {
-      throw new BusinessException(MinsuErrorCode.MINSU_SEARCH_TIMEOUT);
-    } catch (InterruptedException ex) {
-      Thread.currentThread().interrupt();
+      body =
+          client
+              .post()
+              .uri(properties.retrievalUrl().resolve("/internal/v1/search"))
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(json.write(request))
+              .exchange((ignored, response) -> {
+                int status = response.getStatusCode().value();
+                if (status == 409 || status >= 500) {
+                  throw new BusinessException(MinsuErrorCode.MINSU_SEARCH_UNAVAILABLE);
+                }
+                if (status != 200) throw invalidResponse();
+                return new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8);
+              });
+    } catch (ResourceAccessException ex) {
+      if (ex.contains(InterruptedException.class)) {
+        Thread.currentThread().interrupt();
+        throw new BusinessException(MinsuErrorCode.MINSU_SEARCH_UNAVAILABLE);
+      }
+      // JDK 요청 팩토리는 본문 수신 중 기한이 지나면 스트림을 닫아 일반 I/O 오류를 반환합니다.
+      if (ex.contains(HttpTimeoutException.class)
+          || Duration.ofNanos(System.nanoTime() - started).compareTo(properties.timeout()) >= 0) {
+        throw new BusinessException(MinsuErrorCode.MINSU_SEARCH_TIMEOUT);
+      }
       throw new BusinessException(MinsuErrorCode.MINSU_SEARCH_UNAVAILABLE);
-    } catch (IOException ex) {
-      throw new BusinessException(MinsuErrorCode.MINSU_SEARCH_UNAVAILABLE);
-    }
-    if (response.statusCode() == 409 || response.statusCode() >= 500) {
-      throw new BusinessException(MinsuErrorCode.MINSU_SEARCH_UNAVAILABLE);
-    }
-    if (response.statusCode() != 200) {
-      throw invalidResponse();
     }
     Response result =
-        json.read(response.body(), Response.class)
+        json.read(body, Response.class)
             .filter(value -> workspaceId.equals(value.workspaceId()) && query.equals(value.query()))
             .orElseThrow(RetrievalClient::invalidResponse);
     List<Hit> hits = result.results() == null ? List.of() : result.results();

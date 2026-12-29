@@ -13,8 +13,8 @@
 
 | 지표 이름 | 계기 | 태그 | 무엇을 판단하는 값인가 |
 | --- | --- | --- | --- |
-| `momens.minsu.llm.config.valid` | gauge | `use.case` (`signal_task_draft`, `signal_digest`), `enabled`, `provider`, `model` | 호출 용도별 LLM 배포 설정의 유효성을 확인한다. 기능이 비활성화된 경우에는 유효한 설정으로 간주한다. |
-| `momens.minsu.llm.tokens` | summary (`tokens`) | `use.case` (`signal_task_draft`, `signal_digest`), `provider`, `model`, `type` (`prompt`, `candidate`, `thoughts`) | 호출 용도와 모델, token 종류별 사용량 분포를 판단한다. |
+| `momens.minsu.llm.config.valid` | gauge | `use.case` (`signal_task_draft`, `signal_digest`, `query_answer`), `enabled`, `provider`, `model` | 호출 용도별 LLM 배포 설정의 유효성을 확인한다. 기능이 비활성화된 경우에는 유효한 설정으로 간주한다. |
+| `momens.minsu.llm.tokens` | summary (`tokens`) | `use.case` (`signal_task_draft`, `signal_digest`, `query_answer`), `provider`, `model`, `type` (`prompt`, `candidate`, `thoughts`) | 호출 용도와 모델, token 종류별 사용량 분포를 판단한다. |
 | `momens.minsu.task.draft.requests` | counter | `outcome`, `fallback.reason` | provider를 호출하지 않은 경로까지 포함해 task draft 요청이 어떤 결과로 끝났는지 판단한다. |
 | `momens.minsu.task.draft.generate` | timer | `provider`, `model`, `prompt.version`, `mode`, `outcome`, `fallback.reason`, `finish.reason`, `error` | provider 경계의 소요 시간과 경로·결과별 성공 및 실패 분포를 판단한다. |
 | `momens.minsu.signal.digest.generate` | timer | `provider`, `model`, `prompt.version`, `outcome`, `error` | 요약 문단 생성 과정에서 provider 호출의 소요 시간과 호출 결과별 분포를 확인한다. |

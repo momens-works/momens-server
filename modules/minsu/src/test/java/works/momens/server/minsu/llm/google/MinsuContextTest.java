@@ -23,6 +23,7 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Primary;
+import org.springframework.web.client.RestClient;
 import works.momens.server.minsu.SignalTaskDraftGenerator;
 import works.momens.server.minsu.SignalTaskDraftInput;
 import works.momens.server.minsu.TaskDraft;
@@ -38,6 +39,7 @@ class MinsuContextTest {
   private final ApplicationContextRunner contextRunner =
       new ApplicationContextRunner()
           .withConfiguration(AutoConfigurations.of(ConfigurationPropertiesAutoConfiguration.class))
+          .withBean(RestClient.Builder.class, RestClient::builder)
           .withBean(SourceRefReader.class, () -> mock(SourceRefReader.class))
           .withUserConfiguration(TestApplication.class);
 
@@ -90,6 +92,7 @@ class MinsuContextTest {
                   context
                       .getBean(MeterRegistry.class)
                       .get("momens.minsu.llm.config.valid")
+                      .tag("use.case", "signal_task_draft")
                       .gauge()
                       .value())
               .isZero();

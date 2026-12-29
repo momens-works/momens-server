@@ -1,13 +1,14 @@
 package works.momens.server.minsu.query;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import java.util.regex.Pattern;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import works.momens.server.minsu.MinsuQuery.Evidence;
 import works.momens.server.minsu.llm.LlmClient;
 import works.momens.server.minsu.llm.LlmConfigStatus;
+import works.momens.server.minsu.llm.LlmConfigValidity;
 import works.momens.server.minsu.llm.LlmRequest;
 import works.momens.server.minsu.llm.LlmResponse;
 import works.momens.server.minsu.llm.LlmResponseField;
@@ -18,19 +19,36 @@ import works.momens.server.minsu.llm.ModelSelectionPolicy;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 class QueryAnswerGenerator {
   private static final Pattern CITATION = Pattern.compile("\\[([0-9]+)\\]");
   private static final int MAX_EXCERPTS = 10;
-  private final MinsuQueryProperties queryProperties;
+  private final boolean answerEnabled;
+  private final LlmConfigValidity validity;
   private final MinsuLlmProperties llmProperties;
   private final LlmConfigStatus config;
   private final ModelSelectionPolicy selection;
   private final MinsuJson json;
   private final LlmClient client;
 
+  QueryAnswerGenerator(
+      MinsuQueryProperties queryProperties,
+      MinsuLlmProperties llmProperties,
+      LlmConfigStatus config,
+      ModelSelectionPolicy selection,
+      MinsuJson json,
+      LlmClient client,
+      MeterRegistry meters) {
+    this.answerEnabled = queryProperties.answerEnabled();
+    this.validity = new LlmConfigValidity(LlmUseCase.QUERY_ANSWER, answerEnabled, config, meters);
+    this.llmProperties = llmProperties;
+    this.config = config;
+    this.selection = selection;
+    this.json = json;
+    this.client = client;
+  }
+
   boolean enabled() {
-    return queryProperties.answerEnabled() && config.valid();
+    return answerEnabled && validity.valid();
   }
 
   String answer(String query, List<Evidence> evidence) {
