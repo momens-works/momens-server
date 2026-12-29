@@ -66,7 +66,6 @@ class WebWorkspaceDeleteIntegrationTest extends AbstractPostgresIntegrationTest 
             "signals",
             "signal_actions",
             "signal_evidence",
-            "signal_digests",
             "minsu_task_draft_generations",
             "minsu_signal_digest_generations",
             "memory_candidates",
@@ -294,12 +293,6 @@ class WebWorkspaceDeleteIntegrationTest extends AbstractPostgresIntegrationTest 
         workspaceId,
         signalId,
         UUID.randomUUID());
-    jdbcTemplate.update(
-        "INSERT INTO signal_digests (id, workspace_id, project_id, summary)"
-            + " VALUES (?, ?, ?, '요약')",
-        UUID.randomUUID(),
-        workspaceId,
-        projectId);
     // 다른 테스트의 스케줄러가 집어 가지 않도록 완료된 원장으로 저장합니다.
     jdbcTemplate.update(
         """
