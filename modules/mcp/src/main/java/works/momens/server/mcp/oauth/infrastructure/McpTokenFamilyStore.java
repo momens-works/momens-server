@@ -106,4 +106,13 @@ class McpTokenFamilyStore implements McpTokenFamilyRevoker, McpTokenFamilies {
       revoke(id, revokedAt);
     }
   }
+
+  /** Token families and refresh history follow the authorization through ON DELETE CASCADE. */
+  @Override
+  @Transactional
+  public void deleteByUserId(UUID userId) {
+    jdbc.update("DELETE FROM oauth2_authorization WHERE principal_name = ?", userId.toString());
+    jdbc.update(
+        "DELETE FROM oauth2_authorization_consent WHERE principal_name = ?", userId.toString());
+  }
 }

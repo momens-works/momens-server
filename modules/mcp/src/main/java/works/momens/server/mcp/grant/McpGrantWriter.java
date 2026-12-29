@@ -12,6 +12,9 @@ public interface McpGrantWriter {
 
   void revoke(UUID grantId, Instant revokedAt);
 
+  /** Revokes every grant of a deleted user and deletes their OAuth authorizations and consents. */
+  void revokeAllByUserId(UUID userId);
+
   /** Records successful verification without changing revoked grants or moving time backwards. */
   boolean recordUsage(UUID grantId, Instant usedAt);
 }

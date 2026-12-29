@@ -45,7 +45,12 @@ interface McpGrantControllerDocs {
               examples = @ExampleObject(value = "{\"error\":\"forbidden\"}")))
   @ApiException(
       value = CommonErrorCode.class,
-      codes = {"AUTH_UNAUTHORIZED", "AUTH_INVALID_TOKEN", "COMMON_INTERNAL_SERVER_ERROR"})
+      codes = {
+        "AUTH_UNAUTHORIZED",
+        "AUTH_INVALID_TOKEN",
+        "AUTH_ACCOUNT_DELETED",
+        "COMMON_INTERNAL_SERVER_ERROR"
+      })
   McpGrantsResponse list(
       @Parameter(description = "워크스페이스 식별자") UUID workspaceId, Principal principal);
 
@@ -74,7 +79,12 @@ interface McpGrantControllerDocs {
               examples = @ExampleObject(value = "{\"error\":\"forbidden\"}")))
   @ApiException(
       value = CommonErrorCode.class,
-      codes = {"AUTH_UNAUTHORIZED", "AUTH_INVALID_TOKEN", "COMMON_INTERNAL_SERVER_ERROR"})
+      codes = {
+        "AUTH_UNAUTHORIZED",
+        "AUTH_INVALID_TOKEN",
+        "AUTH_ACCOUNT_DELETED",
+        "COMMON_INTERNAL_SERVER_ERROR"
+      })
   ResponseEntity<Void> revoke(
       @Parameter(description = "워크스페이스 식별자") UUID workspaceId,
       @Parameter(description = "연결 식별자") UUID grantId,

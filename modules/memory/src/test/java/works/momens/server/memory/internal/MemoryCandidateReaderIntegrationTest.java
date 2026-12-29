@@ -189,7 +189,7 @@ class MemoryCandidateReaderIntegrationTest extends AbstractPostgresIntegrationTe
     private final UUID workspaceId;
 
     private Fixture() {
-      this.workspaceId = UUID.randomUUID();
+      this.workspaceId = MemorySeedSql.insertWorkspace(entityManager);
     }
 
     private UUID insertCandidate(

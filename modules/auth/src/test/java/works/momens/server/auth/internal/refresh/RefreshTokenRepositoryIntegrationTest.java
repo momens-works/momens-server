@@ -32,6 +32,7 @@ class RefreshTokenRepositoryIntegrationTest extends AbstractPostgresIntegrationT
                 .tokenHash("a".repeat(64))
                 .clientType(ClientType.MOBILE)
                 .device("iPhone")
+                .authenticatedAt(Instant.now())
                 .expiresAt(Instant.now().plusSeconds(3600))
                 .build());
     entityManager.flush();
@@ -47,7 +48,7 @@ class RefreshTokenRepositoryIntegrationTest extends AbstractPostgresIntegrationT
   }
 
   @Test
-  @DisplayName("세션 범위의 활성 토큰만 폐기하고 다른 device 토큰은 유지한다")
+  @DisplayName("특정 로그인 세션의 활성 토큰을 폐기하더라도 다른 기기에서 로그인하거나 새로 로그인한 세션은 유지된다")
   void revokesActiveTokensInSessionScope() {
     UUID userId = UUID.randomUUID();
     Instant now = Instant.now();
@@ -58,6 +59,7 @@ class RefreshTokenRepositoryIntegrationTest extends AbstractPostgresIntegrationT
                 .tokenHash("b".repeat(64))
                 .clientType(ClientType.MOBILE)
                 .device("iPhone")
+                .authenticatedAt(now)
                 .expiresAt(now.plusSeconds(3600))
                 .build());
     RefreshToken otherDevice =
@@ -67,17 +69,31 @@ class RefreshTokenRepositoryIntegrationTest extends AbstractPostgresIntegrationT
                 .tokenHash("c".repeat(64))
                 .clientType(ClientType.MOBILE)
                 .device("iPad")
+                .authenticatedAt(now)
+                .expiresAt(now.plusSeconds(3600))
+                .build());
+    RefreshToken otherLogin =
+        refreshTokenRepository.save(
+            RefreshToken.builder()
+                .userId(userId)
+                .tokenHash("d".repeat(64))
+                .clientType(ClientType.MOBILE)
+                .device("iPhone")
+                .authenticatedAt(now.plusSeconds(60))
                 .expiresAt(now.plusSeconds(3600))
                 .build());
     entityManager.flush();
 
-    refreshTokenRepository.revokeActiveBySessionScope(userId, ClientType.MOBILE, "iPhone", now);
+    refreshTokenRepository.revokeActiveBySessionScope(
+        userId, ClientType.MOBILE, "iPhone", now, now);
     entityManager.flush();
     entityManager.clear();
 
     assertThat(refreshTokenRepository.findById(target.getId()).orElseThrow().getRevokedAt())
         .isNotNull();
     assertThat(refreshTokenRepository.findById(otherDevice.getId()).orElseThrow().getRevokedAt())
+        .isNull();
+    assertThat(refreshTokenRepository.findById(otherLogin.getId()).orElseThrow().getRevokedAt())
         .isNull();
   }
 }

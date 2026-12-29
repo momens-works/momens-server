@@ -14,12 +14,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -30,6 +32,7 @@ import works.momens.server.project.core.ProjectReader;
 import works.momens.server.signal.SignalType;
 import works.momens.server.signal.dev.dto.request.CreateDevSignalRequest;
 import works.momens.server.source.DevSourceRefWriter;
+import works.momens.server.workspace.WorkspaceSeedSql;
 
 /**
  * dev Signal 생성의 signals·signal_evidence insert, source_refs·outbox 위임, 없는 project 거부를 실제
@@ -41,10 +44,16 @@ import works.momens.server.source.DevSourceRefWriter;
 class DevSignalWriterIntegrationTest extends AbstractPostgresIntegrationTest {
 
   private static final UUID PROJECT_ID = UUID.randomUUID();
-  private static final UUID WORKSPACE_ID = UUID.randomUUID();
-
   @Autowired private DevSignalWriter writer;
   @Autowired private JdbcClient jdbcClient;
+  @Autowired private TestEntityManager entityManager;
+
+  private UUID workspaceId;
+
+  @BeforeEach
+  void insertWorkspace() {
+    workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "ws-" + UUID.randomUUID());
+  }
 
   @MockitoBean private ProjectReader projectReader;
   @MockitoBean private DevSourceRefWriter devSourceRefWriter;
@@ -53,7 +62,7 @@ class DevSignalWriterIntegrationTest extends AbstractPostgresIntegrationTest {
   @Test
   @DisplayName("signals와 evidence별 signal_evidence를 저장하고 source_refs·outbox 발행을 위임한다")
   void createsSignalWithEvidence() {
-    when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(WORKSPACE_ID));
+    when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(workspaceId));
     UUID firstSourceRef = UUID.randomUUID();
     UUID secondSourceRef = UUID.randomUUID();
     when(devSourceRefWriter.insert(any())).thenReturn(firstSourceRef).thenReturn(secondSourceRef);
@@ -89,7 +98,7 @@ class DevSignalWriterIntegrationTest extends AbstractPostgresIntegrationTest {
             .query()
             .singleRow();
     assertThat(signal)
-        .containsEntry("workspace_id", WORKSPACE_ID)
+        .containsEntry("workspace_id", workspaceId)
         .containsEntry("project_id", PROJECT_ID)
         .containsEntry("type", "risk")
         .containsEntry("title", "결제 정책 결정 3일째 보류")
@@ -120,18 +129,18 @@ class DevSignalWriterIntegrationTest extends AbstractPostgresIntegrationTest {
     ArgumentCaptor<DevSourceRefWriter.NewSourceRef> sourceRef =
         ArgumentCaptor.forClass(DevSourceRefWriter.NewSourceRef.class);
     verify(devSourceRefWriter, times(2)).insert(sourceRef.capture());
-    assertThat(sourceRef.getAllValues().getFirst().workspaceId()).isEqualTo(WORKSPACE_ID);
+    assertThat(sourceRef.getAllValues().getFirst().workspaceId()).isEqualTo(workspaceId);
     assertThat(sourceRef.getAllValues().getFirst().sourceType()).isEqualTo("slack");
     assertThat(sourceRef.getAllValues().getFirst().text()).isEqualTo("원문 전체 내용");
 
     verify(outboxAppender)
-        .append(WORKSPACE_ID, "signal", signalId.toString(), "signal.created", Map.of());
+        .append(workspaceId, "signal", signalId.toString(), "signal.created", Map.of());
   }
 
   @Test
   @DisplayName("evidence 없는 Signal은 signals와 outbox 발행만 남긴다")
   void createsSignalWithoutEvidence() {
-    when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(WORKSPACE_ID));
+    when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(workspaceId));
 
     UUID signalId =
         writer.create(
@@ -154,7 +163,7 @@ class DevSignalWriterIntegrationTest extends AbstractPostgresIntegrationTest {
         .isZero();
     verifyNoInteractions(devSourceRefWriter);
     verify(outboxAppender)
-        .append(WORKSPACE_ID, "signal", signalId.toString(), "signal.created", Map.of());
+        .append(workspaceId, "signal", signalId.toString(), "signal.created", Map.of());
   }
 
   @Test

@@ -43,7 +43,7 @@ class WorkspaceMemberListService {
    * <p>워크스페이스 존재 여부는 호출하는 쪽에서 확인합니다. 멤버 목록 조회는 존재하지 않는 워크스페이스에 404를 먼저 반환해야 하고, snapshot 조회는 응답에
    * 포함할 워크스페이스 정보를 조회해야 하므로 두 호출 지점이 각자의 방식으로 이미 확인합니다.
    *
-   * <p>사용자 정보를 찾을 수 없는 멤버십은 응답에서 제외합니다.
+   * <p>사용자 정보를 찾을 수 없거나 멤버 목록을 읽은 뒤 탈퇴한 사용자의 멤버십은 응답에서 제외합니다.
    */
   @Transactional(readOnly = true)
   public List<WorkspaceMemberView> list(UUID workspaceId, UUID requesterId) {
@@ -55,6 +55,7 @@ class WorkspaceMemberListService {
         userService
             .getProfiles(memberships.stream().map(WorkspaceMembershipDetail::userId).toList())
             .stream()
+            .filter(profile -> !profile.deleted())
             .collect(Collectors.toMap(UserProfile::id, Function.identity()));
     return memberships.stream()
         .filter(membership -> profiles.containsKey(membership.userId()))

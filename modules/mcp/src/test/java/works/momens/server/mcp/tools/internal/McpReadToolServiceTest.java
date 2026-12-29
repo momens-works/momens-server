@@ -261,9 +261,18 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now),
+                    now,
+                    false),
                 new UserProfile(
-                    bobId, "bob@example.com", "Bob", null, null, AvatarPreference.PHOTO, now, now),
+                    bobId,
+                    "bob@example.com",
+                    "Bob",
+                    null,
+                    null,
+                    AvatarPreference.PHOTO,
+                    now,
+                    now,
+                    false),
                 new UserProfile(
                     unnamedId,
                     "unnamed@example.com",
@@ -272,7 +281,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
 
     assertThat(text(call("get_task", "{\"task\":\"MOM-0991\"}")))
         .contains(
@@ -294,6 +304,62 @@ class McpReadToolServiceTest {
   }
 
   @Test
+  @DisplayName("탈퇴한 사용자가 남긴 활동은 Former User (Deleted)로 표시한다")
+  void labelsActivitiesOfDeletedUsers() {
+    seed();
+    UUID deletedId = UUID.randomUUID();
+    when(updates.listPage(taskId, null, null, 11))
+        .thenReturn(List.of(activity(deletedId, "comment", "Done")));
+    when(users.getProfiles(List.of(deletedId)))
+        .thenReturn(
+            List.of(
+                new UserProfile(
+                    deletedId, null, null, null, null, AvatarPreference.PHOTO, now, now, true)));
+
+    assertThat(text(call("get_task", "{\"task\":\"MOM-0991\"}")))
+        .contains("comment · Former User (Deleted): Done");
+  }
+
+  @Test
+  @DisplayName("탈퇴한 담당자는 Former User (Deleted)로 표시한다")
+  void labelsDeletedAssignee() {
+    seed();
+    UUID deletedId = UUID.randomUUID();
+    when(tasks.findSnapshotByLabel(workspaceId, "MOM-0991"))
+        .thenReturn(
+            Optional.of(
+                new TaskSnapshot(
+                    taskId,
+                    workspaceId,
+                    projectId,
+                    null,
+                    "MOM-0991",
+                    "Read tools",
+                    null,
+                    "todo",
+                    "medium",
+                    List.of(),
+                    deletedId,
+                    List.of(),
+                    null,
+                    null,
+                    now,
+                    now,
+                    0L,
+                    "manual",
+                    null)));
+    when(memberships.roleOf(workspaceId, deletedId)).thenReturn(Optional.empty());
+    when(users.getProfiles(List.of(deletedId)))
+        .thenReturn(
+            List.of(
+                new UserProfile(
+                    deletedId, null, null, null, null, AvatarPreference.PHOTO, now, now, true)));
+
+    assertThat(text(call("get_task", "{\"task\":\"MOM-0991\"}")))
+        .contains("assignee: Former User (Deleted)");
+  }
+
+  @Test
   @DisplayName("작성자 id가 없는 활동은 Unknown author로 표시하고 작성자를 조회하지 않는다")
   void preservesActivitiesWithoutAuthorIdsAndSkipsAuthorLookup() {
     seed();
@@ -308,6 +374,23 @@ class McpReadToolServiceTest {
                 + "\n- [2026-09-27 03:04 UTC] update · Unknown author: Progress");
     verify(users).getProfiles(List.of(userId));
     verifyNoMoreInteractions(users);
+  }
+
+  @Test
+  @DisplayName("멤버 목록을 읽은 뒤 탈퇴한 사용자는 담당자로 찾지 않고 멤버 목록에 id만 표시한다")
+  void handlesMemberDeletedAfterMembershipRead() {
+    seed();
+    when(users.getProfiles(List.of(userId)))
+        .thenReturn(
+            List.of(
+                new UserProfile(
+                    userId, null, null, null, null, AvatarPreference.PHOTO, now, now, true)));
+
+    for (String tool : List.of("list_tasks", "list_tasks_v2")) {
+      assertThat(call(tool, "{\"assignee\":\"alice\"}").path("isError").asBoolean()).isTrue();
+    }
+    assertThat(text(call("list_members", "{}")))
+        .isEqualTo("1 member(s):\n- " + userId + " [member]");
   }
 
   private TaskUpdateDetail activity(UUID authorId, String kind, String body) {
@@ -357,7 +440,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
     call("list_tasks_v2", "{\"assignee\":\"Target\"}");
     verify(tasks).listPage(workspaceId, null, target, false, null, null, null, 21);
     verify(memberships).listPage(workspaceId, now, first.getLast().userId(), 100);
@@ -567,7 +651,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now),
+                    now,
+                    false),
                 new UserProfile(
                     otherUserId,
                     "alice@example.com",
@@ -576,7 +661,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
     JsonNode result = call("list_tasks", "{\"assignee\":\"alice@example.com\"}");
     assertThat(result.path("isError").asBoolean()).isTrue();
     assertThat(text(result)).isEqualTo("This reference matches several members — use their id");
@@ -604,7 +690,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now),
+                    now,
+                    false),
                 new UserProfile(
                     otherUserId,
                     "other@example.com",
@@ -613,7 +700,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
     JsonNode result = call("list_tasks", "{\"assignee\":\"" + reference + "\"}");
     assertThat(result.path("isError").asBoolean()).isTrue();
     assertThat(text(result))
@@ -878,7 +966,8 @@ class McpReadToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
     when(milestones.listByIds(List.of(projectId), List.of(milestoneId)))
         .thenReturn(
             List.of(

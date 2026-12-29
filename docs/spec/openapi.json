@@ -61,6 +61,51 @@
         ],
         "type" : "object"
       },
+      "AccountDeletionCheck" : {
+        "description" : "회원 탈퇴 전에 확인할 워크스페이스",
+        "properties" : {
+          "ownership_transfer_required" : {
+            "description" : "다른 멤버가 있어 소유권을 먼저 이전해야 하는 워크스페이스. 비어 있어야 탈퇴할 수 있음",
+            "items" : {
+              "$ref" : "#/components/schemas/AccountDeletionWorkspace"
+            },
+            "type" : "array"
+          },
+          "workspaces_to_delete" : {
+            "description" : "혼자 쓰고 있어 탈퇴하면 함께 삭제되는 워크스페이스",
+            "items" : {
+              "$ref" : "#/components/schemas/AccountDeletionWorkspace"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "ownership_transfer_required",
+          "workspaces_to_delete"
+        ],
+        "type" : "object"
+      },
+      "AccountDeletionWorkspace" : {
+        "description" : "워크스페이스",
+        "properties" : {
+          "id" : {
+            "description" : "워크스페이스 식별자",
+            "example" : "5d2f7f3a-5db1-4f2c-8b9e-13607dd1f5e8",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "이름",
+            "example" : "모먼스",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "name"
+        ],
+        "type" : "object"
+      },
       "AddWorkspaceMemberRequest" : {
         "description" : "초대 없이 워크스페이스 멤버를 바로 추가하는 요청",
         "properties" : {
@@ -97,6 +142,70 @@
         ],
         "type" : "object"
       },
+      "AppleAccountNotificationRequest" : {
+        "description" : "Apple 계정 변경 알림 요청",
+        "properties" : {
+          "payload" : {
+            "description" : "Apple이 서명한 JWT입니다. 알림 유형, 알림 발생 시각, Apple 사용자 식별자를 포함합니다.",
+            "example" : "eyJraWQiOiJXNldjT0tC...",
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "payload"
+        ],
+        "type" : "object"
+      },
+      "AppleTokenRequest" : {
+        "description" : "모바일 Apple 로그인 요청",
+        "properties" : {
+          "authorization_code" : {
+            "description" : "Sign in with Apple 인증 과정에서 발급받은 인가 코드입니다. 한 번만 사용할 수 있습니다.",
+            "example" : "c1a2b3d4e5f6.0.mrtx.AbCd...",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "device" : {
+            "description" : "클라이언트 기기 식별용 표시값",
+            "example" : "iPhone 15 Pro",
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "identity_token" : {
+            "description" : "Sign in with Apple 인증 과정에서 발급받은 identity token",
+            "example" : "eyJraWQiOiJXNldjT0tC...",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Apple에서 전달받은 사용자 이름입니다. 신규 계정 생성 시에만 반영하며, 이름이 없으면 이메일을 이름으로 사용합니다.",
+            "example" : "홍길동",
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "nonce" : {
+            "description" : "Apple 인증을 요청할 때마다 새로 생성하는 nonce의 원본 값입니다. Apple에는 이 값의 SHA-256 해시를 소문자 16진수 문자열로 전달합니다.",
+            "example" : "5f0c2b1e-8d3a-4c57-9b6e-2a7d1f4e8c90",
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "authorization_code",
+          "identity_token",
+          "nonce"
+        ],
+        "type" : "object"
+      },
       "AssigneeResponse" : {
         "description" : "담당자",
         "properties" : {
@@ -107,18 +216,23 @@
               "null"
             ]
           },
+          "deleted" : {
+            "description" : "탈퇴한 사용자인지 여부",
+            "type" : "boolean"
+          },
           "id" : {
             "description" : "사용자 식별자",
             "format" : "uuid",
             "type" : "string"
           },
           "name" : {
-            "description" : "이름",
+            "description" : "이름. 탈퇴한 사용자이면 `탈퇴한 사용자`",
             "type" : "string"
           }
         },
         "required" : [
           "avatar_url",
+          "deleted",
           "id",
           "name"
         ],
@@ -1214,6 +1328,31 @@
         ],
         "type" : "object"
       },
+      "DeleteAccountRequest" : {
+        "description" : "회원 탈퇴 요청",
+        "properties" : {
+          "confirmed_workspace_ids" : {
+            "description" : "함께 삭제하는 데 사용자가 동의한 워크스페이스의 식별자. 탈퇴 확인 응답의 `workspaces_to_delete`가 비어 있으면 빈 배열",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array",
+            "uniqueItems" : true
+          },
+          "user_id" : {
+            "description" : "사용자가 탈퇴하겠다고 확인한 계정의 식별자. 로그인한 계정과 다르면 거부",
+            "example" : "5d2f7f3a-5db1-4f2c-8b9e-13607dd1f5e8",
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "confirmed_workspace_ids",
+          "user_id"
+        ],
+        "type" : "object"
+      },
       "DevTokenRequest" : {
         "description" : "dev 전용 토큰 발급 요청",
         "properties" : {
@@ -1583,6 +1722,15 @@
       "LogoutRequest" : {
         "description" : "로그아웃 요청",
         "properties" : {
+          "firebase_installation_id" : {
+            "description" : "로그아웃하는 기기의 Firebase Installation ID",
+            "example" : "cXyZ1234567890AbCdEfGh",
+            "pattern" : "\\s*\\S[\\s\\S]*",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "refresh_token" : {
             "description" : "폐기할 refresh token",
             "example" : "mF_9.B5f-4.1JqM",
@@ -2145,6 +2293,67 @@
           "summary",
           "task_id",
           "title"
+        ],
+        "type" : "object"
+      },
+      "MobileAccountDeletionCheck" : {
+        "description" : "회원 탈퇴 전에 확인할 워크스페이스",
+        "properties" : {
+          "ownership_transfer_required" : {
+            "description" : "다른 멤버가 있어 소유권을 먼저 이전해야 하는 워크스페이스. 비어 있어야 탈퇴할 수 있음",
+            "items" : {
+              "$ref" : "#/components/schemas/MobileAccountDeletionWorkspace"
+            },
+            "type" : "array"
+          },
+          "workspaces_to_delete" : {
+            "description" : "혼자 쓰고 있어 탈퇴하면 함께 삭제되는 워크스페이스",
+            "items" : {
+              "$ref" : "#/components/schemas/MobileAccountDeletionWorkspace"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "ownership_transfer_required",
+          "workspaces_to_delete"
+        ],
+        "type" : "object"
+      },
+      "MobileAccountDeletionWorkspace" : {
+        "description" : "워크스페이스",
+        "properties" : {
+          "id" : {
+            "description" : "워크스페이스 식별자",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "이름",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "name"
+        ],
+        "type" : "object"
+      },
+      "MobileDeleteAccountRequest" : {
+        "description" : "회원 탈퇴 요청",
+        "properties" : {
+          "confirmed_workspace_ids" : {
+            "description" : "함께 삭제하는 데 사용자가 동의한 워크스페이스의 식별자. 탈퇴 확인 응답의 `workspaces_to_delete`가 비어 있으면 빈 배열",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array",
+            "uniqueItems" : true
+          }
+        },
+        "required" : [
+          "confirmed_workspace_ids"
         ],
         "type" : "object"
       },
@@ -3029,6 +3238,7 @@
             "type" : "string"
           },
           "owner_user_ids" : {
+            "description" : "소유자 식별자 목록. owner_id에 해당하는 사용자가 맨 앞에 위치합니다.",
             "items" : {
               "format" : "uuid",
               "type" : "string"
@@ -3650,17 +3860,22 @@
       "TaskCardAssignee" : {
         "description" : "카드에 표시할 담당자 정보",
         "properties" : {
+          "deleted" : {
+            "description" : "탈퇴한 사용자인지 여부",
+            "type" : "boolean"
+          },
           "id" : {
             "description" : "사용자 식별자",
             "format" : "uuid",
             "type" : "string"
           },
           "name" : {
-            "description" : "담당자 이름",
+            "description" : "담당자 이름. 탈퇴한 사용자이면 `탈퇴한 사용자`",
             "type" : "string"
           }
         },
         "required" : [
+          "deleted",
           "id",
           "name"
         ],
@@ -4120,13 +4335,60 @@
             "example" : "홍길동",
             "maxLength" : 255,
             "minLength" : 0,
-            "pattern" : "(?U).*\\S.*",
+            "pattern" : "(?U)[^\\S\\r\\n]*\\S.*",
             "type" : [
               "string",
               "null"
             ]
           }
         },
+        "type" : "object"
+      },
+      "UpdateMilestoneOwnersRequest" : {
+        "description" : "마일스톤 소유자 변경 요청",
+        "properties" : {
+          "owner_user_ids" : {
+            "description" : "새 소유자 식별자 목록. 보낸 목록으로 교체합니다. 모두 워크스페이스 멤버여야 하므로, 워크스페이스를 떠난 기존 소유자는 빼고 보냅니다.",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "minItems" : 1,
+            "type" : "array",
+            "uniqueItems" : true
+          },
+          "version" : {
+            "description" : "조회한 마일스톤 버전. 생략하거나 null이면 요청 처리 중의 동시 변경만 검사합니다.",
+            "format" : "int64",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "owner_user_ids"
+        ],
+        "type" : "object"
+      },
+      "UpdateProjectOwnersRequest" : {
+        "description" : "프로젝트 소유자 변경 요청",
+        "properties" : {
+          "owner_user_ids" : {
+            "description" : "새 소유자 식별자 목록. 보낸 목록으로 교체하며, 첫 번째 사용자가 owner_id가 됩니다. 모두 워크스페이스 멤버여야 하므로, 워크스페이스를 떠난 기존 소유자는 빼고 보냅니다.",
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "minItems" : 1,
+            "type" : "array",
+            "uniqueItems" : true
+          }
+        },
+        "required" : [
+          "owner_user_ids"
+        ],
         "type" : "object"
       },
       "UpdateResponse" : {
@@ -4694,6 +4956,7 @@
             "type" : "string"
           },
           "owner_user_ids" : {
+            "description" : "소유자 식별자 목록. owner_id에 해당하는 사용자가 맨 앞에 위치합니다.",
             "items" : {
               "format" : "uuid",
               "type" : "string"
@@ -5330,6 +5593,593 @@
         ]
       }
     },
+    "/api/auth/apple/notifications" : {
+      "post" : {
+        "description" : "Apple 서버에서 계정 변경 알림을 전달하기 위해 호출하는 API입니다. 사용자가 Apple 계정과 모먼스의 연결을 해제하거나 Apple 계정을 삭제하면, 알림 발생 시각까지 로그인한 모든 세션의 토큰 재발급을 차단하고 해당 시각까지 저장된 Apple refresh token을 삭제합니다. 이미 발급된 access token은 만료될 때까지 사용할 수 있습니다. 이메일 전달 설정 변경 알림, 지원하지 않는 유형의 알림, 연결된 모먼스 계정이 없는 알림은 데이터를 변경하지 않습니다. Apple은 HTTP 200 이외의 응답을 받으면 알림을 다시 전송하므로, 응답 본문이 없더라도 HTTP 204 대신 HTTP 200을 반환합니다.",
+        "operationId" : "receiveAppleAccountNotification",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AppleAccountNotificationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "알림 처리가 완료되었거나 별도의 처리가 필요하지 않음"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
+                  "AUTH_APPLE_TOKEN_INVALID" : {
+                    "description" : "Apple 인증 정보가 유효하지 않습니다.",
+                    "summary" : "AUTH_APPLE_TOKEN_INVALID",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_TOKEN_INVALID",
+                        "message" : "Apple 인증 정보가 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_APPLE_UNCONFIGURED" : {
+                    "description" : "Apple 로그인 설정이 완료되지 않았습니다.",
+                    "summary" : "AUTH_APPLE_UNCONFIGURED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_UNCONFIGURED",
+                        "message" : "Apple 로그인 설정이 완료되지 않았습니다."
+                      }
+                    }
+                  },
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_APPLE_EXCHANGE_FAILED" : {
+                    "description" : "Apple 서버 요청에 실패했습니다.",
+                    "summary" : "AUTH_APPLE_EXCHANGE_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_EXCHANGE_FAILED",
+                        "message" : "Apple 서버 요청에 실패했습니다."
+                      }
+                    }
+                  },
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Apple 계정 변경 알림 수신",
+        "tags" : [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/apple/token" : {
+      "post" : {
+        "description" : "Apple 인증 정보를 검증하고 Momens access token과 refresh token을 발급합니다. Apple 계정에 연결된 모먼스 계정이 없으면 신규 계정을 생성합니다. 동일한 이메일을 사용하는 Google 계정이 있더라도 별도의 계정으로 관리합니다.",
+        "operationId" : "loginWithAppleToken",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AppleTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "토큰 발급 성공"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
+                  "AUTH_APPLE_EMAIL_NOT_VERIFIED" : {
+                    "description" : "Apple 계정의 이메일 인증이 완료되지 않았습니다.",
+                    "summary" : "AUTH_APPLE_EMAIL_NOT_VERIFIED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_EMAIL_NOT_VERIFIED",
+                        "message" : "Apple 계정의 이메일 인증이 완료되지 않았습니다."
+                      }
+                    }
+                  },
+                  "AUTH_APPLE_TOKEN_INVALID" : {
+                    "description" : "Apple 인증 정보가 유효하지 않습니다.",
+                    "summary" : "AUTH_APPLE_TOKEN_INVALID",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_TOKEN_INVALID",
+                        "message" : "Apple 인증 정보가 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "USER_NOT_FOUND" : {
+                    "description" : "사용자를 찾을 수 없습니다.",
+                    "summary" : "USER_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "USER_NOT_FOUND",
+                        "message" : "사용자를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_APPLE_UNCONFIGURED" : {
+                    "description" : "Apple 로그인 설정이 완료되지 않았습니다.",
+                    "summary" : "AUTH_APPLE_UNCONFIGURED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_UNCONFIGURED",
+                        "message" : "Apple 로그인 설정이 완료되지 않았습니다."
+                      }
+                    }
+                  },
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_APPLE_EXCHANGE_FAILED" : {
+                    "description" : "Apple 서버 요청에 실패했습니다.",
+                    "summary" : "AUTH_APPLE_EXCHANGE_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_APPLE_EXCHANGE_FAILED",
+                        "message" : "Apple 서버 요청에 실패했습니다."
+                      }
+                    }
+                  },
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "security" : [ ],
+        "summary" : "모바일 Apple 로그인",
+        "tags" : [
+          "Auth"
+        ]
+      }
+    },
     "/api/auth/google/callback" : {
       "get" : {
         "description" : "code를 교환해 WEB 세션 토큰을 발급합니다. 성공: access/refresh HttpOnly 쿠키 설정 후 success-uri로 리다이렉트. 실패: `failure-uri`로 리다이렉트하며 `?error=`에 다음 값 중 하나를 전달합니다. `invalid_state`: state·PKCE 쿠키나 state가 없거나 일치하지 않음, 또는 code 누락. `email_not_verified`: Google 계정 이메일이 검증되지 않음. `google_error`: code 교환 또는 사용자 정보 조회 실패, 또는 사용자 정보에 sub·email·email_verified가 없음. `server_error`: 그 밖의 예기치 못한 오류.",
@@ -5487,6 +6337,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_GOOGLE_EMAIL_NOT_VERIFIED" : {
                     "description" : "Google 계정 이메일이 검증되지 않았습니다.",
                     "summary" : "AUTH_GOOGLE_EMAIL_NOT_VERIFIED",
@@ -5695,7 +6555,7 @@
     },
     "/api/auth/logout" : {
       "post" : {
-        "description" : "Refresh token을 폐기합니다.",
+        "description" : "Refresh token을 폐기하고, Firebase Installation ID를 보내면 그 token의 사용자가 소유한 설치의 push 연결도 함께 해제합니다. 처리 중 하나라도 실패하면 둘 다 반영하지 않습니다. 이미 폐기되었거나 만료된 refresh token으로도 push 연결을 해제하므로 같은 요청을 다시 보낼 수 있습니다. 서버에 기록이 없는 refresh token이면 push 연결을 바꾸지 않고 200으로 응답합니다.",
         "operationId" : "logout",
         "parameters" : [
           {
@@ -5764,6 +6624,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -6011,6 +6881,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -6228,7 +7108,7 @@
     },
     "/api/auth/web/refresh" : {
       "post" : {
-        "description" : "refresh 쿠키를 회전해 새 access/refresh HttpOnly 쿠키를 설정합니다. 본문은 없습니다. 제출된 refresh 쿠키가 무효해 실패(401)하면 access/refresh 쿠키를 정리합니다.",
+        "description" : "refresh 쿠키를 회전해 새 access/refresh HttpOnly 쿠키를 설정합니다. 본문은 없습니다. 제출된 refresh 쿠키를 거부(401)하면 access/refresh 쿠키를 정리합니다.",
         "operationId" : "webRefreshSession",
         "parameters" : [
           {
@@ -6280,6 +7160,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -6539,6 +7429,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -6797,6 +7697,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -7061,6 +7971,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_DEV_TOKEN_SECRET_INVALID" : {
                     "description" : "dev 토큰 시크릿이 유효하지 않습니다.",
                     "summary" : "AUTH_DEV_TOKEN_SECRET_INVALID",
@@ -7402,6 +8322,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -7678,6 +8608,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -8276,6 +9216,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -8530,6 +9480,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -8715,9 +9675,564 @@
         ]
       }
     },
+    "/api/me/deletion" : {
+      "post" : {
+        "description" : "현재 로그인한 사용자의 계정을 즉시 삭제합니다. 복구할 수 없습니다. 요청 시점에 워크스페이스를 다시 검사하며, 거부되면 아무것도 삭제하지 않습니다. 워크스페이스 때문에 거부한 409 응답은 `details.workspace_ids`에 원인이 된 워크스페이스의 식별자를 담습니다. 응답을 받지 못했으면 다시 요청하고, `AUTH_ACCOUNT_DELETED`(401)를 받으면 탈퇴가 완료된 것입니다.",
+        "operationId" : "deleteAccount",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "탈퇴 성공(access/refresh 쿠키 정리)"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "USER_NOT_FOUND" : {
+                    "description" : "사용자를 찾을 수 없습니다.",
+                    "summary" : "USER_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "USER_NOT_FOUND",
+                        "message" : "사용자를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "WORKSPACE_MEMBER_NOT_FOUND" : {
+                    "description" : "워크스페이스 멤버를 찾을 수 없습니다.",
+                    "summary" : "WORKSPACE_MEMBER_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "WORKSPACE_MEMBER_NOT_FOUND",
+                        "message" : "워크스페이스 멤버를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  },
+                  "USER_DELETION_TARGET_MISMATCH" : {
+                    "description" : "탈퇴할 계정과 로그인한 계정이 다릅니다.",
+                    "summary" : "USER_DELETION_TARGET_MISMATCH",
+                    "value" : {
+                      "error" : {
+                        "code" : "USER_DELETION_TARGET_MISMATCH",
+                        "message" : "탈퇴할 계정과 로그인한 계정이 다릅니다."
+                      }
+                    }
+                  },
+                  "WORKSPACE_DELETION_NOT_CONFIRMED" : {
+                    "description" : "함께 삭제할 워크스페이스를 모두 확인해야 합니다.",
+                    "summary" : "WORKSPACE_DELETION_NOT_CONFIRMED",
+                    "value" : {
+                      "error" : {
+                        "code" : "WORKSPACE_DELETION_NOT_CONFIRMED",
+                        "message" : "함께 삭제할 워크스페이스를 모두 확인해야 합니다."
+                      }
+                    }
+                  },
+                  "WORKSPACE_OWNERSHIP_TRANSFER_REQUIRED" : {
+                    "description" : "다른 멤버가 있는 워크스페이스의 소유권을 먼저 이전해야 합니다.",
+                    "summary" : "WORKSPACE_OWNERSHIP_TRANSFER_REQUIRED",
+                    "value" : {
+                      "error" : {
+                        "code" : "WORKSPACE_OWNERSHIP_TRANSFER_REQUIRED",
+                        "message" : "다른 멤버가 있는 워크스페이스의 소유권을 먼저 이전해야 합니다."
+                      }
+                    }
+                  },
+                  "WORKSPACE_OWNER_CANNOT_LEAVE" : {
+                    "description" : "owner는 소유권을 이전한 뒤에 워크스페이스에서 나갈 수 있습니다.",
+                    "summary" : "WORKSPACE_OWNER_CANNOT_LEAVE",
+                    "value" : {
+                      "error" : {
+                        "code" : "WORKSPACE_OWNER_CANNOT_LEAVE",
+                        "message" : "owner는 소유권을 이전한 뒤에 워크스페이스에서 나갈 수 있습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "summary" : "회원 탈퇴",
+        "tags" : [
+          "User"
+        ]
+      }
+    },
+    "/api/me/deletion-check" : {
+      "get" : {
+        "description" : "소유권을 먼저 이전해야 하는 워크스페이스와 탈퇴하면 함께 삭제되는 워크스페이스를 조회합니다.",
+        "operationId" : "checkAccountDeletion",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountDeletionCheck"
+                }
+              }
+            },
+            "description" : "조회 성공"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "summary" : "회원 탈퇴 가능 여부 확인",
+        "tags" : [
+          "User"
+        ]
+      }
+    },
     "/api/me/push-devices/{firebaseInstallationId}" : {
       "delete" : {
-        "description" : "현재 인증 사용자가 소유한 설치를 비활성화합니다. Android 앱은 로그아웃 직전에 호출합니다. 이미 비활성화됐거나 없는 설치도 204로 멱등 처리하며, 다른 사용자가 소유한 활성 설치는 해제하지 않습니다.",
+        "description" : "현재 인증 사용자가 소유한 설치를 비활성화합니다. 로그아웃할 때는 로그아웃 API로 함께 해제할 수 있습니다. 이미 비활성화됐거나 없는 설치도 204로 멱등 처리하며, 다른 사용자가 소유한 활성 설치는 해제하지 않습니다.",
         "operationId" : "unregisterPushDevice",
         "parameters" : [
           {
@@ -8778,6 +10293,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -9024,6 +10549,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -9270,6 +10805,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -9555,6 +11100,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -9820,6 +11375,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -10104,6 +11669,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -10378,6 +11953,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -10662,6 +12247,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -10945,6 +12540,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -11221,6 +12826,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -11495,6 +13110,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -11680,6 +13305,272 @@
         ]
       }
     },
+    "/api/milestones/{milestoneId}/owners" : {
+      "patch" : {
+        "description" : "마일스톤의 소유자 목록을 교체하고 변경된 마일스톤을 반환합니다. 워크스페이스 멤버면 변경할 수 있습니다. 목록이 그대로면 version과 수정 시각을 바꾸지 않습니다. 마일스톤이나 소속 프로젝트가 없으면 COMMON_NOT_FOUND로 응답합니다.",
+        "operationId" : "updateMilestoneOwners",
+        "parameters" : [
+          {
+            "description" : "마일스톤 식별자",
+            "in" : "path",
+            "name" : "milestoneId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateMilestoneOwnersRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WebMilestoneResponse"
+                }
+              }
+            },
+            "description" : "변경 성공"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "summary" : "마일스톤 소유자 변경",
+        "tags" : [
+          "Web"
+        ]
+      }
+    },
     "/api/milestones/{milestoneId}/projects/{projectId}" : {
       "delete" : {
         "description" : "워크스페이스 멤버가 마일스톤과 관련 프로젝트의 연결을 해제하고 마일스톤의 수정 시각을 갱신합니다. 해제할 연결이 없으면 404로 응답합니다. 마일스톤이나 소속 프로젝트가 없으면 COMMON_NOT_FOUND로 응답합니다.",
@@ -11761,6 +13652,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -12035,6 +13936,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -12301,6 +14212,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -12557,6 +14478,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -12827,6 +14758,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -13064,6 +15005,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -13310,6 +15261,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -13495,6 +15456,551 @@
         ]
       }
     },
+    "/api/mobile/me/deletion" : {
+      "post" : {
+        "description" : "현재 로그인한 사용자의 계정을 즉시 삭제합니다. 복구할 수 없습니다. 요청 시점에 워크스페이스를 다시 검사하며, 거부되면 아무것도 삭제하지 않습니다. 409 응답의 `details.workspace_ids`에 원인이 된 워크스페이스의 식별자를 담습니다.",
+        "operationId" : "mobileDeleteAccount",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MobileDeleteAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "탈퇴 성공"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "USER_NOT_FOUND" : {
+                    "description" : "사용자를 찾을 수 없습니다.",
+                    "summary" : "USER_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "USER_NOT_FOUND",
+                        "message" : "사용자를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "WORKSPACE_MEMBER_NOT_FOUND" : {
+                    "description" : "워크스페이스 멤버를 찾을 수 없습니다.",
+                    "summary" : "WORKSPACE_MEMBER_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "WORKSPACE_MEMBER_NOT_FOUND",
+                        "message" : "워크스페이스 멤버를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  },
+                  "WORKSPACE_DELETION_NOT_CONFIRMED" : {
+                    "description" : "함께 삭제할 워크스페이스를 모두 확인해야 합니다.",
+                    "summary" : "WORKSPACE_DELETION_NOT_CONFIRMED",
+                    "value" : {
+                      "error" : {
+                        "code" : "WORKSPACE_DELETION_NOT_CONFIRMED",
+                        "message" : "함께 삭제할 워크스페이스를 모두 확인해야 합니다."
+                      }
+                    }
+                  },
+                  "WORKSPACE_OWNERSHIP_TRANSFER_REQUIRED" : {
+                    "description" : "다른 멤버가 있는 워크스페이스의 소유권을 먼저 이전해야 합니다.",
+                    "summary" : "WORKSPACE_OWNERSHIP_TRANSFER_REQUIRED",
+                    "value" : {
+                      "error" : {
+                        "code" : "WORKSPACE_OWNERSHIP_TRANSFER_REQUIRED",
+                        "message" : "다른 멤버가 있는 워크스페이스의 소유권을 먼저 이전해야 합니다."
+                      }
+                    }
+                  },
+                  "WORKSPACE_OWNER_CANNOT_LEAVE" : {
+                    "description" : "owner는 소유권을 이전한 뒤에 워크스페이스에서 나갈 수 있습니다.",
+                    "summary" : "WORKSPACE_OWNER_CANNOT_LEAVE",
+                    "value" : {
+                      "error" : {
+                        "code" : "WORKSPACE_OWNER_CANNOT_LEAVE",
+                        "message" : "owner는 소유권을 이전한 뒤에 워크스페이스에서 나갈 수 있습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "summary" : "회원 탈퇴",
+        "tags" : [
+          "Mobile"
+        ]
+      }
+    },
+    "/api/mobile/me/deletion-check" : {
+      "get" : {
+        "description" : "소유권을 먼저 이전해야 하는 워크스페이스와 탈퇴하면 함께 삭제되는 워크스페이스를 조회합니다.",
+        "operationId" : "mobileCheckAccountDeletion",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MobileAccountDeletionCheck"
+                }
+              }
+            },
+            "description" : "조회 성공"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "summary" : "회원 탈퇴 가능 여부 확인",
+        "tags" : [
+          "Mobile"
+        ]
+      }
+    },
     "/api/mobile/me/onboarding-completion" : {
       "put" : {
         "description" : "현재 로그인한 사용자의 모바일 앱 온보딩(코치마크) 완료를 기록합니다. 완료 여부는 기기가 아니라 계정 단위로 기록하므로 앱을 재설치하거나 다른 기기에서 로그인해도 유지됩니다. 동일한 요청을 여러 번 보내더라도 최초 완료 시각을 유지합니다.",
@@ -13549,6 +16055,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -13805,6 +16321,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -14091,6 +16617,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -14356,6 +16892,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -14632,6 +17178,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -14977,6 +17533,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -15241,6 +17807,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -15497,6 +18073,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -15763,6 +18349,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -16029,6 +18625,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -16299,6 +18905,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -16553,6 +19169,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -16820,6 +19446,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -17106,6 +19742,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -17375,6 +20021,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -17610,6 +20266,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -17725,6 +20391,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -17759,6 +20435,25 @@
               }
             },
             "description" : "워크스페이스 멤버가 아님"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "USER_NOT_FOUND" : {
+                    "description" : "사용자를 찾을 수 없습니다.",
+                    "summary" : "USER_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "USER_NOT_FOUND",
+                        "message" : "사용자를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
           },
           "409" : {
             "content" : {
@@ -17837,6 +20532,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -17861,6 +20566,25 @@
               }
             },
             "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "USER_NOT_FOUND" : {
+                    "description" : "사용자를 찾을 수 없습니다.",
+                    "summary" : "USER_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "USER_NOT_FOUND",
+                        "message" : "사용자를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
           },
           "409" : {
             "content" : {
@@ -17986,6 +20710,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -18252,6 +20986,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -18536,6 +21280,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -18812,6 +21566,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -18997,6 +21761,282 @@
         ]
       }
     },
+    "/api/projects/{projectId}/owners" : {
+      "patch" : {
+        "description" : "프로젝트의 소유자 목록을 교체하고 변경된 프로젝트를 반환합니다. 워크스페이스 admin 이상의 권한이 필요합니다. 소유자 구성과 목록의 첫 번째 사용자가 모두 같으면 수정 시각을 바꾸지 않습니다.",
+        "operationId" : "updateProjectOwners",
+        "parameters" : [
+          {
+            "description" : "프로젝트 식별자",
+            "in" : "path",
+            "name" : "projectId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateProjectOwnersRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WebProjectResponse"
+                }
+              }
+            },
+            "description" : "변경 성공"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "PROJECT_NOT_FOUND" : {
+                    "description" : "프로젝트를 찾을 수 없습니다.",
+                    "summary" : "PROJECT_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "PROJECT_NOT_FOUND",
+                        "message" : "프로젝트를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "summary" : "프로젝트 소유자 변경",
+        "tags" : [
+          "Web"
+        ]
+      }
+    },
     "/api/projects/{projectId}/tasks" : {
       "get" : {
         "description" : "프로젝트의 소프트 삭제되지 않은 작업을 생성 시각 내림차순으로 조회합니다.",
@@ -19068,6 +22108,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -19332,6 +22382,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -19764,6 +22824,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -20076,6 +23146,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -20395,6 +23475,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -20674,6 +23764,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -20990,6 +24090,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -21256,6 +24366,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -21510,6 +24630,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -21774,6 +24904,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -22059,6 +25199,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -22315,6 +25465,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -22581,6 +25741,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -22865,6 +26035,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -23141,6 +26321,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -23407,6 +26597,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -23673,6 +26873,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -23937,6 +27147,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -24203,6 +27423,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -24449,6 +27679,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -24713,6 +27953,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -24768,6 +28018,16 @@
                       "error" : {
                         "code" : "COMMON_NOT_FOUND",
                         "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "USER_NOT_FOUND" : {
+                    "description" : "사용자를 찾을 수 없습니다.",
+                    "summary" : "USER_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "USER_NOT_FOUND",
+                        "message" : "사용자를 찾을 수 없습니다."
                       }
                     }
                   }
@@ -24968,6 +28228,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -25144,6 +28414,270 @@
       }
     },
     "/api/workspaces/{workspaceId}" : {
+      "delete" : {
+        "description" : "owner가 워크스페이스와 그 안의 데이터를 삭제합니다. 삭제한 데이터는 복구할 수 없습니다. 연결된 외부 서비스에는 권한 해제를 요청하지 않습니다.",
+        "operationId" : "deleteWorkspace",
+        "parameters" : [
+          {
+            "description" : "워크스페이스 식별자",
+            "in" : "path",
+            "name" : "workspaceId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WebMessageResponse"
+                }
+              }
+            },
+            "description" : "삭제 성공"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "WORKSPACE_NOT_FOUND" : {
+                    "description" : "워크스페이스를 찾을 수 없습니다.",
+                    "summary" : "WORKSPACE_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "WORKSPACE_NOT_FOUND",
+                        "message" : "워크스페이스를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "summary" : "워크스페이스 삭제",
+        "tags" : [
+          "Web"
+        ]
+      },
       "get" : {
         "description" : "워크스페이스 한 건을 조회합니다.",
         "operationId" : "getWorkspace",
@@ -25214,6 +28748,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -25498,6 +29042,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -25764,6 +29318,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -26038,6 +29602,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -26334,6 +29908,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -26650,6 +30234,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -26936,6 +30530,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -26991,6 +30595,16 @@
                       "error" : {
                         "code" : "COMMON_NOT_FOUND",
                         "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "USER_NOT_FOUND" : {
+                    "description" : "사용자를 찾을 수 없습니다.",
+                    "summary" : "USER_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "USER_NOT_FOUND",
+                        "message" : "사용자를 찾을 수 없습니다."
                       }
                     }
                   },
@@ -27214,6 +30828,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -27347,6 +30971,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -27482,6 +31116,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -27738,6 +31382,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -28024,6 +31678,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -28328,6 +31992,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -28614,6 +32288,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -28911,6 +32595,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -29225,6 +32919,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -29481,6 +33185,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -29737,6 +33451,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",
@@ -30012,6 +33736,16 @@
             "content" : {
               "application/json" : {
                 "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
                   "AUTH_INVALID_TOKEN" : {
                     "description" : "토큰이 유효하지 않습니다.",
                     "summary" : "AUTH_INVALID_TOKEN",

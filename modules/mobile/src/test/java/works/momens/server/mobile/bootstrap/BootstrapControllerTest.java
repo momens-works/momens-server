@@ -93,7 +93,8 @@ class BootstrapControllerTest {
             "https://cdn.momens.works/avatars/minji.png",
             AvatarPreference.INITIALS,
             Instant.now(),
-            Instant.now());
+            Instant.now(),
+            false);
     when(bootstrapService.load(eq(USER_ID)))
         .thenReturn(new BootstrapContext(initials, false, null, List.of(), false));
 
@@ -112,7 +113,8 @@ class BootstrapControllerTest {
         null,
         AvatarPreference.PHOTO,
         Instant.now(),
-        Instant.now());
+        Instant.now(),
+        false);
   }
 
   @TestConfiguration

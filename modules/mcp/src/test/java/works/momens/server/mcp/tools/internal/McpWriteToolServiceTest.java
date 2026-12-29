@@ -441,7 +441,8 @@ class McpWriteToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now),
+                    now,
+                    false),
                 new UserProfile(
                     otherUserId,
                     "alice@example.com",
@@ -450,11 +451,29 @@ class McpWriteToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
     JsonNode result =
         call("update_task", "{\"task\":\"MOM-0993\",\"assignee\":\"alice@example.com\"}");
     assertThat(result.path("isError").asBoolean()).isTrue();
     assertThat(text(result)).isEqualTo("This reference matches several members — use their id");
+    verifyNoInteractions(taskWriter);
+  }
+
+  @Test
+  @DisplayName("멤버 목록을 읽은 뒤 탈퇴한 사용자는 담당자로 지정하지 않고 writer 호출 전에 거부한다")
+  void deletedAssigneeCannotReachWriter() {
+    seed();
+    when(users.getProfiles(List.of(userId)))
+        .thenReturn(
+            List.of(
+                new UserProfile(
+                    userId, null, null, null, null, AvatarPreference.PHOTO, now, now, true)));
+
+    for (String reference : List.of("alice", userId.toString())) {
+      String args = "{\"task\":\"MOM-0993\",\"assignee\":\"" + reference + "\"}";
+      assertThat(call("update_task", args).path("isError").asBoolean()).isTrue();
+    }
     verifyNoInteractions(taskWriter);
   }
 
@@ -695,7 +714,8 @@ class McpWriteToolServiceTest {
                     null,
                     AvatarPreference.PHOTO,
                     now,
-                    now)));
+                    now,
+                    false)));
   }
 
   private TaskSnapshot task() {

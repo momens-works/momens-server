@@ -145,14 +145,25 @@ Legacy compatible 대상은 아래 형태를 사용합니다.
 `GET /api/auth/google/login`·`GET /api/auth/google/callback`은 브라우저 리다이렉트(302)로 동작하므로
 JSON 에러 본문을 쓰지 않습니다. 실패 시 `?error=`에 실패 사유를 포함해 리다이렉트하며, 민감정보는 포함하지 않습니다. `?error=` 값 목록은 OpenAPI 스냅샷의 `completeGoogleLogin` 설명에서 확인합니다.
 
-## 웹 쿠키 세션 갱신·로그아웃 계약
+## 웹 쿠키 세션 갱신·로그아웃·회원 탈퇴 계약
 
-웹은 access 만료 시 refresh 쿠키로 회전 재발급하고, 로그아웃하거나 제출한 refresh 쿠키가 무효할 때 세션 쿠키를 정리합니다. 두 경로 모두
-`/api/auth` 하위라 refresh 쿠키(`Path=/api/auth`)가 전송되며, same-domain 배포라 CSRF는 SameSite로
-충족합니다(별도 토큰 없음). 토큰이 HttpOnly 쿠키에 있어 본문은 없습니다.
+웹은 access 만료 시 refresh 쿠키로 회전 재발급합니다. 로그아웃하거나, 제출한 refresh 쿠키를 거부하거나, 회원 탈퇴에
+성공하면 세션 쿠키를 정리합니다. 갱신과 로그아웃은 `/api/auth` 하위라 refresh 쿠키(`Path=/api/auth`)가 전송되며,
+토큰이 HttpOnly 쿠키에 있어 요청 본문이 없습니다. same-domain 배포라 CSRF는 SameSite로 충족합니다(별도 토큰 없음).
 
-갱신·로그아웃의 경로, 성공 status, 오류는 [OpenAPI 스냅샷](openapi.json)의
-`webRefreshSession`·`webLogout`에서 확인합니다.
+탈퇴 응답을 받지 못해 다시 요청했을 때, 탈퇴가 이미 완료됐다면 쿠키 상태에 따라 응답이 다릅니다.
+
+- access token이 유효하면 탈퇴 API가 `AUTH_ACCOUNT_DELETED`를 반환합니다.
+- access token이 만료됐으면 탈퇴 API는 다른 401을 반환하고, 세션 갱신 API가 `AUTH_ACCOUNT_DELETED`를 반환합니다. 이 응답은
+  쿠키도 함께 지우므로 한 번만 받을 수 있습니다.
+- 탈퇴에 성공한 응답이나 세션 갱신의 401 응답으로 쿠키가 이미 지워졌으면 두 API 모두 `AUTH_ACCOUNT_DELETED`를 반환하지
+  않습니다. 로그인하지 않은 상태와 구분할 수 없습니다.
+
+다시 요청할 때도 처음에 확인한 계정의 `user_id`를 보냅니다. 그 사이 다른 계정으로 로그인했다면
+`USER_DELETION_TARGET_MISMATCH`로 거부하며, 이 응답으로는 처음 요청한 탈퇴가 완료됐는지 알 수 없습니다.
+
+갱신·로그아웃·탈퇴의 경로, 성공 status, 오류는 [OpenAPI 스냅샷](openapi.json)의
+`webRefreshSession`·`webLogout`·`deleteAccount`에서 확인합니다.
 
 ## Validation details
 
@@ -187,7 +198,7 @@ Bean Validation과 `FieldValidationException`을 통한 필드 단위 검증 실
 
 ## 권한 details
 
-`web`의 `WorkspaceAccessChecker`나 `workspace`의 소유권 이전이 워크스페이스 권한 부족으로 `AUTH_FORBIDDEN`을 반환할 때는
+`web`의 `WorkspaceAccessChecker`나 `workspace`의 소유권 이전·워크스페이스 삭제가 워크스페이스 권한 부족으로 `AUTH_FORBIDDEN`을 반환할 때는
 `details.required_role`에 요청을 처리하는 데 필요한 최소 권한을 포함합니다. 모든 403 응답에 이 필드가 있는 것은 아닙니다.
 
 memory 쓰기의 도메인 인가 거부는 `details`를 포함하지 않고, Signal action의 멤버십 거부는
@@ -240,6 +251,10 @@ memory 쓰기의 도메인 인가 거부는 `details`를 포함하지 않고, Si
 버전에 반영됩니다. 단, AI 초안의 반영 허용 조건은 버전 비교가 아니라 기존 title·role·priority
 baseline 비교입니다. 다른 필드만 수정했거나 세 필드를 원래 값으로 되돌렸다면 초안이 반영될 수
 있습니다. 버전은 비교용 값이며 클라이언트가 다음 값을 계산하지 않습니다.
+
+마일스톤 소유자 변경도 마일스톤 버전에 반영됩니다. 프로젝트는 버전을 관리하지 않으므로 동시에
+들어온 소유자 변경 요청을 차례로 처리하며, 나중에 처리한 목록이 남습니다. 따라서 최신 상태가
+반영되지 않은 화면에서 프로젝트 소유자를 변경하면 다른 사용자의 변경을 덮어쓸 수 있습니다.
 
 조회 응답의 `version`을 수정 요청에 함께 보내면 조회 이후의 변경을 감지합니다. 웹 태스크
 삭제는 선택 쿼리 파라미터로 전달합니다. HTTP JSON 본문은 생략과 `null`을 허용하고, 삭제 쿼리와

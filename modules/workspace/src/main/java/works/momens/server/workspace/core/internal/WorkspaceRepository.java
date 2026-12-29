@@ -5,12 +5,20 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 interface WorkspaceRepository extends JpaRepository<Workspace, UUID> {
 
   Optional<Workspace> findBySlug(String slug);
 
   boolean existsBySlug(String slug);
+
+  /** 행을 잠가 외래 키로 참조하는 멤버십이 새로 추가되지 못하게 합니다. */
+  @Query(
+      value = "SELECT id FROM workspaces WHERE id IN (:ids) ORDER BY id FOR UPDATE",
+      nativeQuery = true)
+  List<UUID> lockAll(@Param("ids") Collection<UUID> ids);
 
   /**
    * 전달받은 ID에 해당하는 워크스페이스를 조회합니다.

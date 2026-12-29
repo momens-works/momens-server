@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
-import works.momens.server.user.UserService;
+import works.momens.server.user.IdentityProvider;
 
 /** 제약 위반은 assertion 안에서 flush해 검증합니다. 트랜잭션 종료 시점까지 미루면 해당 assertion이 SQL 실패를 확인하지 못합니다. */
 @DataJpaTest
@@ -32,7 +32,7 @@ class UserIdentityRepositoryIntegrationTest extends AbstractPostgresIntegrationT
     UUID userId = persistUser("identity-save@momens.works");
 
     UserIdentity saved =
-        userIdentityRepository.save(identity(userId, UserService.PROVIDER_GOOGLE, "sub-save"));
+        userIdentityRepository.save(identity(userId, IdentityProvider.GOOGLE, "sub-save"));
     entityManager.flush();
     entityManager.clear();
 
@@ -48,17 +48,17 @@ class UserIdentityRepositoryIntegrationTest extends AbstractPostgresIntegrationT
   @DisplayName("저장한 로그인 수단을 provider와 provider_user_id로 조회할 수 있다")
   void readsBackByProviderAndProviderUserId() {
     UUID userId = persistUser("identity-read@momens.works");
-    userIdentityRepository.save(identity(userId, UserService.PROVIDER_GOOGLE, "sub-read"));
+    userIdentityRepository.save(identity(userId, IdentityProvider.GOOGLE, "sub-read"));
     entityManager.flush();
     entityManager.clear();
 
     UserIdentity found =
         userIdentityRepository
-            .findByProviderAndProviderUserId(UserService.PROVIDER_GOOGLE, "sub-read")
+            .findByProviderAndProviderUserId(IdentityProvider.GOOGLE, "sub-read")
             .orElseThrow();
 
     assertThat(found.getUserId()).isEqualTo(userId);
-    assertThat(found.getProvider()).isEqualTo(UserService.PROVIDER_GOOGLE);
+    assertThat(found.getProvider()).isEqualTo(IdentityProvider.GOOGLE);
     assertThat(found.getProviderUserId()).isEqualTo("sub-read");
   }
 
@@ -67,11 +67,11 @@ class UserIdentityRepositoryIntegrationTest extends AbstractPostgresIntegrationT
   void rejectsDuplicateProviderUserId() {
     UUID first = persistUser("identity-dup-1@momens.works");
     UUID second = persistUser("identity-dup-2@momens.works");
-    userIdentityRepository.saveAndFlush(identity(first, UserService.PROVIDER_GOOGLE, "sub-dup"));
+    userIdentityRepository.saveAndFlush(identity(first, IdentityProvider.GOOGLE, "sub-dup"));
 
     assertThatThrownBy(() ->
             userIdentityRepository.saveAndFlush(
-                identity(second, UserService.PROVIDER_GOOGLE, "sub-dup")))
+                identity(second, IdentityProvider.GOOGLE, "sub-dup")))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
@@ -80,40 +80,26 @@ class UserIdentityRepositoryIntegrationTest extends AbstractPostgresIntegrationT
   void insertIgnoringConflictReturnsZeroOnDuplicate() {
     UUID first = persistUser("identity-conflict-1@momens.works");
     UUID second = persistUser("identity-conflict-2@momens.works");
-    userIdentityRepository.saveAndFlush(
-        identity(first, UserService.PROVIDER_GOOGLE, "sub-conflict"));
+    userIdentityRepository.saveAndFlush(identity(first, IdentityProvider.GOOGLE, "sub-conflict"));
 
     int inserted =
         userIdentityRepository.insertIgnoringConflict(
-            UUID.randomUUID(), second, UserService.PROVIDER_GOOGLE, "sub-conflict");
+            UUID.randomUUID(), second, IdentityProvider.GOOGLE.value(), "sub-conflict");
 
     assertThat(inserted).isZero();
     assertThat(
             userIdentityRepository
-                .findByProviderAndProviderUserId(UserService.PROVIDER_GOOGLE, "sub-conflict")
+                .findByProviderAndProviderUserId(IdentityProvider.GOOGLE, "sub-conflict")
                 .orElseThrow()
                 .getUserId())
         .isEqualTo(first);
   }
 
   @Test
-  @DisplayName("허용되지 않은 provider를 저장하면 CHECK 제약 위반으로 실패한다")
-  void rejectsUnknownProvider() {
-    UUID userId = persistUser("identity-check@momens.works");
-
-    // provider를 문자열로 저장하므로 허용 목록에 없는 값도 엔티티에 설정할 수 있다.
-    // 실제로 저장할 수 있는 값의 범위는 DB의 CHECK 제약이 제한한다.
-    assertThatThrownBy(
-            () -> userIdentityRepository.saveAndFlush(identity(userId, "apple", "sub-check")))
-        .rootCause()
-        .hasMessageContaining("user_identities_provider_check");
-  }
-
-  @Test
   @DisplayName("사용자를 삭제하면 해당 사용자의 로그인 수단도 함께 삭제된다")
   void cascadesDeleteFromUser() {
     UUID userId = persistUser("identity-cascade@momens.works");
-    userIdentityRepository.save(identity(userId, UserService.PROVIDER_GOOGLE, "sub-cascade"));
+    userIdentityRepository.save(identity(userId, IdentityProvider.GOOGLE, "sub-cascade"));
     entityManager.flush();
 
     userRepository.deleteById(userId);
@@ -124,7 +110,7 @@ class UserIdentityRepositoryIntegrationTest extends AbstractPostgresIntegrationT
 
     assertThat(
             userIdentityRepository.findByProviderAndProviderUserId(
-                UserService.PROVIDER_GOOGLE, "sub-cascade"))
+                IdentityProvider.GOOGLE, "sub-cascade"))
         .isEmpty();
   }
 
@@ -132,7 +118,8 @@ class UserIdentityRepositoryIntegrationTest extends AbstractPostgresIntegrationT
     return userRepository.save(User.builder().email(email).name("이름").build()).getId();
   }
 
-  private static UserIdentity identity(UUID userId, String provider, String providerUserId) {
+  private static UserIdentity identity(
+      UUID userId, IdentityProvider provider, String providerUserId) {
     return UserIdentity.builder()
         .userId(userId)
         .provider(provider)

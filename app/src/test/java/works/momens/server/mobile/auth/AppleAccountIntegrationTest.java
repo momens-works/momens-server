@@ -1,0 +1,435 @@
+package works.momens.server.mobile.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Date;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.encrypt.AesGcmBytesEncryptor;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import works.momens.server.auth.MobileAuthService;
+import works.momens.server.auth.internal.apple.AppleRefreshTokenStore;
+import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
+
+  private static final String CLIENT_ID = "works.momens.test";
+  private static final String NONCE = "raw-nonce";
+  private static final String NONCE_SHA256 =
+      "2c5d107938053a2275f022c153c9a71f65ee07754b8bca543ee97a0c3cc66990";
+  private static final byte[] TOKEN_KEY = new byte[32];
+  private static final RSAKey APPLE_KEY;
+  private static final HttpServer APPLE_SERVER;
+
+  static {
+    new SecureRandom().nextBytes(TOKEN_KEY);
+    try {
+      APPLE_KEY = new RSAKeyGenerator(2048).keyID("apple-key").generate();
+      APPLE_SERVER = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    } catch (JOSEException | IOException e) {
+      throw new ExceptionInInitializerError(e);
+    }
+    APPLE_SERVER.createContext(
+        "/auth/keys",
+        exchange -> respond(exchange, new JWKSet(APPLE_KEY.toPublicJWK()).toString()));
+    APPLE_SERVER.createContext("/auth/token", AppleAccountIntegrationTest::exchangeCode);
+    APPLE_SERVER.start();
+  }
+
+  @Autowired private MockMvc mockMvc;
+  @Autowired private JdbcTemplate jdbcTemplate;
+  @Autowired private MobileAuthService mobileAuthService;
+  @Autowired private PlatformTransactionManager transactionManager;
+  @MockitoSpyBean private AppleRefreshTokenStore appleRefreshTokenStore;
+
+  @DynamicPropertySource
+  static void appleProperties(DynamicPropertyRegistry registry) throws JOSEException {
+    String privateKey =
+        "-----BEGIN PRIVATE KEY-----\n"
+            + Base64.getEncoder()
+                .encodeToString(
+                    new ECKeyGenerator(Curve.P_256).generate().toPrivateKey().getEncoded())
+            + "\n-----END PRIVATE KEY-----";
+    String appleUri = "http://127.0.0.1:" + APPLE_SERVER.getAddress().getPort();
+    registry.add("momens.auth.apple.client-id", () -> CLIENT_ID);
+    registry.add("momens.auth.apple.team-id", () -> "test-team-id");
+    registry.add("momens.auth.apple.key-id", () -> "test-key-id");
+    registry.add("momens.auth.apple.private-key", () -> privateKey);
+    registry.add(
+        "momens.auth.apple.token-key", () -> Base64.getEncoder().encodeToString(TOKEN_KEY));
+    registry.add("momens.auth.apple.jwk-set-uri", () -> appleUri + "/auth/keys");
+    registry.add("momens.auth.apple.token-uri", () -> appleUri + "/auth/token");
+  }
+
+  @AfterAll
+  static void stopAppleServer() {
+    APPLE_SERVER.stop(0);
+  }
+
+  @Test
+  @DisplayName("동일한 Apple 계정으로 다시 로그인하면 기존 계정과 이름이 유지되고 새로 발급받은 Apple refresh token이 암호화되어 저장된다")
+  void reloginKeepsAccountAndReplacesEncryptedToken() throws Exception {
+    login("relogin-sub", codeFor("relogin-sub", "first-refresh"), "first login name")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.access_token").isNotEmpty())
+        .andExpect(jsonPath("$.refresh_token").isNotEmpty());
+    UUID userId = userIdOf("relogin-sub");
+
+    login("relogin-sub", codeFor("relogin-sub", "second-refresh"), "second login name")
+        .andExpect(status().isOk());
+
+    assertThat(userIdOf("relogin-sub")).isEqualTo(userId);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT name FROM users WHERE id = ?", String.class, userId))
+        .isEqualTo("first login name");
+    byte[] encrypted =
+        jdbcTemplate.queryForObject(
+            "SELECT refresh_token_enc FROM apple_refresh_tokens WHERE user_id = ?",
+            byte[].class,
+            userId);
+    byte[] decrypted =
+        AesGcmBytesEncryptor.withSecretKey(new SecretKeySpec(TOKEN_KEY, "AES"))
+            .build()
+            .decrypt(encrypted);
+    assertThat(new String(decrypted, StandardCharsets.UTF_8)).isEqualTo("second-refresh");
+  }
+
+  @Test
+  @DisplayName(
+      "다른 Apple 계정에서 발급받은 인가 코드로 로그인을 요청하면 HTTP 401 AUTH_APPLE_TOKEN_INVALID를 반환하고 신규 계정을 생성하지 않는다")
+  void rejectsCodeOfAnotherAppleAccountWithoutCreatingUser() throws Exception {
+    login("victim-sub", codeFor("attacker-sub", "attacker-refresh"), "")
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_APPLE_TOKEN_INVALID"));
+
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM users WHERE email IN (?, ?)",
+                Integer.class,
+                emailOf("victim-sub"),
+                emailOf("attacker-sub")))
+        .isZero();
+  }
+
+  @Test
+  @DisplayName("Apple refresh token 저장에 실패하면 로그인 요청을 거부하고 모먼스 세션을 발급하지 않는다")
+  void failsLoginWithoutIssuingSessionWhenAppleRefreshTokenIsNotSaved() throws Exception {
+    doThrow(new DataAccessResourceFailureException("save failed"))
+        .when(appleRefreshTokenStore)
+        .save(any(), any());
+
+    login("unsaved-sub", codeFor("unsaved-sub", "unsaved-refresh"), "")
+        .andExpect(status().isInternalServerError());
+
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM refresh_tokens WHERE user_id = ?",
+                Integer.class,
+                userIdOf("unsaved-sub")))
+        .isZero();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"consent-revoked", "account-deleted"})
+  @DisplayName(
+      "연결 해제 또는 계정 삭제 알림을 중복 수신하더라도 해당 사용자의 세션 종료와 Apple refresh token 삭제 결과는 동일하며 다른 사용자에게는 영향을 주지 않는다")
+  void endsSessionsAndDeletesAppleTokenOfNotifiedUserOnly(String type) throws Exception {
+    String sub = type + "-sub";
+    String otherSub = type + "-other-sub";
+    String refreshToken = loginAndGetRefreshToken(sub);
+    String otherRefreshToken = loginAndGetRefreshToken(otherSub);
+    String payload = notification(APPLE_KEY, type, sub, Instant.now().plusSeconds(1));
+
+    notifyAccountChange(payload).andExpect(status().isOk());
+    notifyAccountChange(payload).andExpect(status().isOk());
+
+    refresh(refreshToken)
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_REFRESH_TOKEN_INVALID"));
+    assertThat(countAppleTokens(sub)).isZero();
+    refresh(otherRefreshToken).andExpect(status().isOk());
+    assertThat(countAppleTokens(otherSub)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("알림 수신이 지연되더라도 알림 발생 전에 로그인한 세션은 토큰 재발급 여부와 관계없이 종료하고 알림 발생 이후 로그인한 세션은 유지한다")
+  void lateNotificationKeepsSessionStartedAfterEvent() throws Exception {
+    String oldSession = loginAndGetRefreshToken("late-sub");
+    jdbcTemplate.update(
+        "UPDATE refresh_tokens SET authenticated_at = authenticated_at - INTERVAL '1 hour'"
+            + " WHERE user_id = ?",
+        userIdOf("late-sub"));
+    String refreshedOldSession = refreshTokenOf(refresh(oldSession));
+    String newSession = loginAndGetRefreshToken("late-sub");
+
+    notifyAccountChange(
+            notification(
+                APPLE_KEY, "consent-revoked", "late-sub", Instant.now().minusSeconds(1800)))
+        .andExpect(status().isOk());
+
+    refresh(refreshedOldSession).andExpect(status().isUnauthorized());
+    refresh(newSession).andExpect(status().isOk());
+    assertThat(countAppleTokens("late-sub")).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("서명이 유효하지 않은 알림은 HTTP 401 AUTH_APPLE_TOKEN_INVALID로 거부하고 기존 세션은 유지한다")
+  void rejectsNotificationSignedWithAnotherKey() throws Exception {
+    String refreshToken = loginAndGetRefreshToken("forged-sub");
+    RSAKey otherKey = new RSAKeyGenerator(2048).keyID(APPLE_KEY.getKeyID()).generate();
+
+    notifyAccountChange(
+            notification(otherKey, "consent-revoked", "forged-sub", Instant.now().plusSeconds(1)))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_APPLE_TOKEN_INVALID"));
+
+    refresh(refreshToken).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("이메일 전달 설정 변경 알림, 지원하지 않는 유형의 알림, 연결된 사용자가 없는 알림은 HTTP 200으로 응답하고 기존 세션은 유지한다")
+  void acceptsNotificationsThatDoNotEndAnySession() throws Exception {
+    String refreshToken = loginAndGetRefreshToken("email-sub");
+    Instant eventTime = Instant.now().plusSeconds(1);
+
+    notifyAccountChange(notification(APPLE_KEY, "email-disabled", "email-sub", eventTime))
+        .andExpect(status().isOk());
+    notifyAccountChange(notification(APPLE_KEY, "unsupported-type", "email-sub", eventTime))
+        .andExpect(status().isOk());
+    notifyAccountChange(notification(APPLE_KEY, "consent-revoked", "unknown-sub", eventTime))
+        .andExpect(status().isOk());
+
+    refresh(refreshToken).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("내용을 해석할 수 없는 알림은 HTTP 500으로 응답하고 기존 세션은 유지한다")
+  void rejectsUnreadableNotification() throws Exception {
+    String refreshToken = loginAndGetRefreshToken("unreadable-sub");
+    long eventTime = Instant.now().plusSeconds(1).getEpochSecond();
+
+    notifyAccountChange(
+            notification(APPLE_KEY, Map.of("sub", "unreadable-sub", "event_time", eventTime)))
+        .andExpect(status().isInternalServerError());
+
+    refresh(refreshToken).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("연결 해제 알림 처리와 토큰 재발급이 동시에 진행되더라도 종료 대상 세션에서 새로 발급된 refresh token까지 폐기한다")
+  void endsSessionRefreshedDuringNotification() throws Exception {
+    String refreshToken = loginAndGetRefreshToken("race-sub");
+    String payload =
+        notification(APPLE_KEY, "consent-revoked", "race-sub", Instant.now().plusSeconds(1));
+    AtomicReference<String> refreshedToken = new AtomicReference<>();
+
+    try (var executor = Executors.newSingleThreadExecutor()) {
+      Future<ResultActions> notified =
+          new TransactionTemplate(transactionManager)
+              .execute(status -> {
+                refreshedToken.set(mobileAuthService.refresh(refreshToken).refreshToken());
+                status.flush();
+                Future<ResultActions> submitted =
+                    executor.submit(() -> notifyAccountChange(payload));
+                awaitLockWaiter();
+                return submitted;
+              });
+      notified.get(10, TimeUnit.SECONDS).andExpect(status().isOk());
+    }
+
+    refresh(refreshedToken.get()).andExpect(status().isUnauthorized());
+  }
+
+  private void awaitLockWaiter() {
+    await()
+        .pollInSameThread()
+        .atMost(Duration.ofSeconds(5))
+        .until(() ->
+            jdbcTemplate.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks waiter WHERE NOT waiter.granted"
+                    + " AND pg_backend_pid() = ANY (pg_blocking_pids(waiter.pid)))",
+                Boolean.class));
+  }
+
+  private String loginAndGetRefreshToken(String sub) throws Exception {
+    return refreshTokenOf(login(sub, codeFor(sub, "apple-refresh"), ""));
+  }
+
+  private static String refreshTokenOf(ResultActions result) throws Exception {
+    return JsonPath.read(
+        result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
+        "$.refresh_token");
+  }
+
+  private ResultActions refresh(String refreshToken) throws Exception {
+    return mockMvc.perform(
+        post("/api/auth/refresh")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"refresh_token\":\"%s\"}".formatted(refreshToken)));
+  }
+
+  private ResultActions notifyAccountChange(String payload) throws Exception {
+    return mockMvc.perform(
+        post("/api/auth/apple/notifications")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"payload\":\"%s\"}".formatted(payload)));
+  }
+
+  private Integer countAppleTokens(String sub) {
+    return jdbcTemplate.queryForObject(
+        "SELECT count(*) FROM apple_refresh_tokens WHERE user_id = ?",
+        Integer.class,
+        userIdOf(sub));
+  }
+
+  private ResultActions login(String sub, String code, String name) throws Exception {
+    return mockMvc.perform(
+        post("/api/auth/apple/token")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                """
+                {"identity_token":"%s","authorization_code":"%s","nonce":"%s","name":"%s"}\
+                """
+                    .formatted(idToken(sub, NONCE_SHA256), code, NONCE, name)));
+  }
+
+  private UUID userIdOf(String sub) {
+    return jdbcTemplate.queryForObject(
+        "SELECT user_id FROM user_identities WHERE provider = 'apple' AND provider_user_id = ?",
+        UUID.class,
+        sub);
+  }
+
+  private static String codeFor(String sub, String refreshToken) {
+    return sub + ":" + refreshToken;
+  }
+
+  private static String emailOf(String sub) {
+    return sub + "@example.com";
+  }
+
+  private static void exchangeCode(HttpExchange exchange) throws IOException {
+    String form = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+    String code =
+        Arrays.stream(form.split("&"))
+            .filter(parameter -> parameter.startsWith("code="))
+            .map(parameter -> URLDecoder.decode(parameter.substring(5), StandardCharsets.UTF_8))
+            .findFirst()
+            .orElseThrow();
+    String[] subAndRefreshToken = code.split(":");
+    respond(
+        exchange,
+        """
+        {"access_token":"access","refresh_token":"%s","id_token":"%s"}\
+        """
+            .formatted(subAndRefreshToken[1], idToken(subAndRefreshToken[0], null)));
+  }
+
+  private static String idToken(String sub, String nonce) {
+    Instant now = Instant.now();
+    return sign(
+        APPLE_KEY,
+        new JWTClaimsSet.Builder()
+            .issuer("https://appleid.apple.com")
+            .audience(CLIENT_ID)
+            .subject(sub)
+            .claim("email", emailOf(sub))
+            .claim("email_verified", true)
+            .claim("nonce", nonce)
+            .issueTime(Date.from(now))
+            .expirationTime(Date.from(now.plusSeconds(600)))
+            .build());
+  }
+
+  private static String notification(RSAKey key, String type, String sub, Instant eventTime) {
+    return notification(
+        key, Map.of("type", type, "sub", sub, "event_time", eventTime.getEpochSecond()));
+  }
+
+  private static String notification(RSAKey key, Map<String, Object> events) {
+    return sign(
+        key,
+        new JWTClaimsSet.Builder()
+            .issuer("https://appleid.apple.com")
+            .audience(CLIENT_ID)
+            .issueTime(new Date())
+            .claim("events", events)
+            .build());
+  }
+
+  private static String sign(RSAKey key, JWTClaimsSet claims) {
+    try {
+      SignedJWT jwt =
+          new SignedJWT(
+              new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.getKeyID()).build(), claims);
+      jwt.sign(new RSASSASigner(key));
+      return jwt.serialize();
+    } catch (JOSEException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private static void respond(HttpExchange exchange, String json) throws IOException {
+    byte[] body = json.getBytes(StandardCharsets.UTF_8);
+    exchange.getResponseHeaders().add("Content-Type", "application/json");
+    exchange.sendResponseHeaders(200, body.length);
+    exchange.getResponseBody().write(body);
+    exchange.close();
+  }
+}

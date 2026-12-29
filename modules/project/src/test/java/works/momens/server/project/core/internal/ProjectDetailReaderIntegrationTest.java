@@ -126,6 +126,22 @@ class ProjectDetailReaderIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
+  @DisplayName("owner_id인 소유자는 나중에 추가됐어도 owner_user_ids의 맨 앞에 둔다")
+  void putsPrimaryOwnerFirst() {
+    UUID primary = ProjectSeedSql.insertUser(entityManager, "primary-owner@momens.works");
+    UUID earlier = ProjectSeedSql.insertUser(entityManager, "earlier-owner@momens.works");
+    UUID middle = ProjectSeedSql.insertUser(entityManager, "middle-owner@momens.works");
+    UUID workspaceId = ProjectSeedSql.insertWorkspace(entityManager, "primary-owner-first");
+    UUID projectId = ProjectSeedSql.insertProject(entityManager, workspaceId, primary);
+    Instant base = Instant.parse("2026-08-01T00:00:00Z");
+    ProjectSeedSql.insertProjectOwner(entityManager, projectId, earlier, base);
+    ProjectSeedSql.insertProjectOwner(entityManager, projectId, middle, base.plusSeconds(1));
+    ProjectSeedSql.insertProjectOwner(entityManager, projectId, primary, base.plusSeconds(2));
+
+    assertThat(onlyDetailOf(workspaceId).ownerUserIds()).containsExactly(primary, earlier, middle);
+  }
+
+  @Test
   @DisplayName("소유자 행이 없으면 owner_user_ids를 owner_id로 채운다")
   void ownerUserIdsFallBackToOwnerIdWhenNoRows() {
     UUID ownerId = ProjectSeedSql.insertUser(entityManager, "fallback-owner@momens.works");

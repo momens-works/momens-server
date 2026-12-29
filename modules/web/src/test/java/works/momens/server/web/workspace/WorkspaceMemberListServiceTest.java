@@ -102,11 +102,28 @@ class WorkspaceMemberListServiceTest {
     verifyNoInteractions(userService);
   }
 
+  @Test
+  @DisplayName("멤버 목록을 읽은 뒤 탈퇴한 사용자는 목록에서 뺀다")
+  void listSkipsMemberDeletedAfterMembershipRead() {
+    when(workspaceMembershipReader.listMembershipDetails(WORKSPACE_ID))
+        .thenReturn(List.of(membership(OTHER_ID, "member"), membership(CALLER_ID, "owner")));
+    when(userService.getProfiles(any()))
+        .thenReturn(
+            List.of(
+                new UserProfile(
+                    OTHER_ID, null, null, null, null, AvatarPreference.PHOTO, NOW, NOW, true),
+                profile(CALLER_ID, "cheolsu@momens.works", "김철수")));
+
+    assertThat(workspaceMemberListService.list(WORKSPACE_ID, CALLER_ID))
+        .extracting(WorkspaceMemberView::userId)
+        .containsExactly(CALLER_ID);
+  }
+
   private static WorkspaceMembershipDetail membership(UUID userId, String role) {
     return new WorkspaceMembershipDetail(userId, role, NOW, NOW);
   }
 
   private static UserProfile profile(UUID id, String email, String name) {
-    return new UserProfile(id, email, name, null, null, AvatarPreference.PHOTO, NOW, NOW);
+    return new UserProfile(id, email, name, null, null, AvatarPreference.PHOTO, NOW, NOW, false);
   }
 }

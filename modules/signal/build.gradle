@@ -40,6 +40,8 @@ dependencies {
     testImplementation testFixtures(project(':common'))
     // 슬라이스 통합 테스트에서 project/workspace Flyway 체인(users FK)을 만족시키기 위해 필요.
     testImplementation project(':user')
+    // workspaces를 참조하는 테이블의 테스트 시드에 사용합니다.
+    testImplementation testFixtures(project(':workspace'))
     // dev 생성 컨트롤러 web 슬라이스 테스트(@WebMvcTest).
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 }

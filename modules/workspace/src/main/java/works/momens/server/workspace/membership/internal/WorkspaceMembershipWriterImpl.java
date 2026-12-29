@@ -2,11 +2,13 @@ package works.momens.server.workspace.membership.internal;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
@@ -20,6 +22,7 @@ import works.momens.server.workspace.membership.MembershipErrorCode;
 import works.momens.server.workspace.membership.PendingInvitationRevoker;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
 import works.momens.server.workspace.membership.TransferOwnershipCommand;
+import works.momens.server.workspace.membership.UserWorkspaceMembership;
 import works.momens.server.workspace.membership.WorkspaceMembershipDetail;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 import works.momens.server.workspace.membership.WorkspaceRole;
@@ -54,6 +57,7 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
           MembershipErrorCode.WORKSPACE_MEMBER_ROLE_CONFLICT,
           Map.of("user_id", invitee.id().toString()));
     }
+    userService.preventDeletion(invitee.id());
     workspaceMemberRepository.insertIfAbsent(
         command.workspaceId(), invitee.id(), command.role().value(), clock.instant());
   }
@@ -61,6 +65,7 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
   @Override
   @Transactional
   public Optional<WorkspaceMembershipDetail> addIfAbsent(AddMembershipCommand command) {
+    userService.preventDeletion(command.userId());
     int inserted =
         workspaceMemberRepository.insertIfAbsent(
             command.workspaceId(), command.userId(), command.role().value(), clock.instant());
@@ -110,13 +115,7 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
             WorkspaceRole.ADMIN.value(),
             now);
     if (demoted == 0) {
-      throw new BusinessException(
-          CommonErrorCode.AUTH_FORBIDDEN,
-          Map.of(
-              "workspace_id",
-              workspaceId.toString(),
-              "required_role",
-              WorkspaceRole.OWNER.value()));
+      throw ownerRequired(workspaceId);
     }
     int promoted =
         workspaceMemberRepository.replaceRole(
@@ -131,6 +130,22 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
           command.targetUserId(),
           MembershipErrorCode.WORKSPACE_OWNERSHIP_TARGET_NOT_ADMIN);
     }
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockOwner(UUID workspaceId, UUID ownerUserId) {
+    if (workspaceMemberRepository.lockOwner(workspaceId, ownerUserId).isEmpty()) {
+      throw ownerRequired(workspaceId);
+    }
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<UserWorkspaceMembership> lockUserMemberships(UUID userId) {
+    return workspaceMemberRepository.findByUserIdOrderByWorkspaceIdAsc(userId).stream()
+        .map(member -> new UserWorkspaceMembership(member.getWorkspaceId(), member.getRole()))
+        .toList();
   }
 
   @Override
@@ -181,5 +196,12 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
           Map.of("workspace_id", workspaceId.toString(), "user_id", targetUserId.toString()));
     }
     return new BusinessException(codeForMember, Map.of("user_id", targetUserId.toString()));
+  }
+
+  private static BusinessException ownerRequired(UUID workspaceId) {
+    return new BusinessException(
+        CommonErrorCode.AUTH_FORBIDDEN,
+        Map.of(
+            "workspace_id", workspaceId.toString(), "required_role", WorkspaceRole.OWNER.value()));
   }
 }

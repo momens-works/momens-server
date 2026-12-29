@@ -4,6 +4,7 @@ import java.security.Principal;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import works.momens.server.common.api.CurrentUser;
+import works.momens.server.web.dto.response.WebMessageResponse;
 import works.momens.server.web.workspace.dto.request.CreateWorkspaceRequest;
 import works.momens.server.web.workspace.dto.request.UpdateWorkspaceRequest;
 import works.momens.server.web.workspace.dto.response.WorkspaceListResponse;
@@ -83,5 +85,12 @@ class WorkspaceController implements WorkspaceControllerDocs {
             request.name(),
             request.description(),
             request.slug()));
+  }
+
+  @Override
+  @DeleteMapping(path = "/{workspaceId}", version = "1")
+  public WebMessageResponse delete(@PathVariable UUID workspaceId, Principal principal) {
+    workspaceService.delete(workspaceId, CurrentUser.id(principal));
+    return new WebMessageResponse("deleted");
   }
 }

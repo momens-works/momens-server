@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.common.api.ApiException;
 import works.momens.server.common.api.CommonErrorCode;
+import works.momens.server.mobile.auth.dto.request.AppleTokenRequest;
 import works.momens.server.mobile.auth.dto.request.GoogleTokenRequest;
 import works.momens.server.mobile.auth.dto.request.LogoutRequest;
 import works.momens.server.mobile.auth.dto.request.RefreshTokenRequest;
@@ -43,6 +44,30 @@ interface AuthControllerDocs {
   TokenResponse loginWithGoogleToken(GoogleTokenRequest request);
 
   @Operation(
+      operationId = "loginWithAppleToken",
+      summary = "모바일 Apple 로그인",
+      description =
+          "Apple 인증 정보를 검증하고 Momens access token과 refresh token을 발급합니다. Apple 계정에 연결된 모먼스 계정이 없으면 신규 계정을 생성합니다. 동일한 이메일을 사용하는 Google 계정이 있더라도 별도의 계정으로 관리합니다.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "토큰 발급 성공",
+      content = @Content(schema = @Schema(implementation = TokenResponse.class)))
+  @SecurityRequirements
+  @ApiException(
+      value = AuthErrorCode.class,
+      codes = {
+        "AUTH_APPLE_TOKEN_INVALID",
+        "AUTH_APPLE_EMAIL_NOT_VERIFIED",
+        "AUTH_APPLE_EXCHANGE_FAILED",
+        "AUTH_APPLE_UNCONFIGURED"
+      })
+  @ApiException(
+      value = UserErrorCode.class,
+      codes = {"USER_NOT_FOUND"})
+  @ApiException(CommonErrorCode.class)
+  TokenResponse loginWithAppleToken(AppleTokenRequest request);
+
+  @Operation(
       operationId = "refreshAccessToken",
       summary = "Access token 재발급",
       description = "Refresh token을 회전하고 새 access/refresh token을 발급합니다.")
@@ -57,7 +82,13 @@ interface AuthControllerDocs {
   @ApiException(CommonErrorCode.class)
   TokenResponse refresh(RefreshTokenRequest request);
 
-  @Operation(operationId = "logout", summary = "로그아웃", description = "Refresh token을 폐기합니다.")
+  @Operation(
+      operationId = "logout",
+      summary = "로그아웃",
+      description =
+          "Refresh token을 폐기하고, Firebase Installation ID를 보내면 그 token의 사용자가 소유한 설치의 push 연결도 함께 해제합니다."
+              + " 처리 중 하나라도 실패하면 둘 다 반영하지 않습니다. 이미 폐기되었거나 만료된 refresh token으로도 push 연결을 해제하므로 같은 요청을"
+              + " 다시 보낼 수 있습니다. 서버에 기록이 없는 refresh token이면 push 연결을 바꾸지 않고 200으로 응답합니다.")
   @ApiResponse(
       responseCode = "200",
       description = "로그아웃 성공",

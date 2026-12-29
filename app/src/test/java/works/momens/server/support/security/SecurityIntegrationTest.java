@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import works.momens.server.accountdeletion.AccountDeletion;
 import works.momens.server.auth.AccessTokenTestFactory;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.user.UserProfile;
@@ -39,6 +41,7 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private MockMvc mockMvc;
   @Autowired private AccessTokenTestFactory accessTokens;
+  @Autowired private AccountDeletion accountDeletion;
   @Autowired private UserService userService;
 
   @Test
@@ -103,6 +106,51 @@ class SecurityIntegrationTest extends AbstractPostgresIntegrationTest {
         .perform(get("/api/me").header("Authorization", "Bearer " + expired))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.error.code").value("AUTH_INVALID_TOKEN"));
+  }
+
+  @Test
+  @DisplayName("탈퇴하기 전에 발급한 access token은 헤더와 쿠키 모두 401 AUTH_ACCOUNT_DELETED로 응답한다")
+  void rejectsAccessTokenOfDeletedAccount() throws Exception {
+    UUID userId = userService.findOrCreate("auth-it-deleted@momens.works", "홍길동", null).id();
+    String token = accessTokens.issueAccessToken(userId);
+    accountDeletion.delete(userId, Set.of());
+
+    mockMvc
+        .perform(get("/api/me").header("Authorization", "Bearer " + token))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_ACCOUNT_DELETED"));
+    mockMvc
+        .perform(get("/api/me").cookie(new Cookie("access_token", token)))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_ACCOUNT_DELETED"));
+  }
+
+  @Test
+  @DisplayName("탈퇴한 사용자의 refresh token으로 갱신하면 401 AUTH_ACCOUNT_DELETED로 응답하고 웹은 두 쿠키를 지운다")
+  void rejectsRefreshOfDeletedAccount() throws Exception {
+    UUID userId =
+        userService.findOrCreate("auth-it-deleted-refresh@momens.works", "홍길동", null).id();
+    String mobileToken = accessTokens.issueMobileRefreshToken(userId);
+    String webToken = accessTokens.issueWebRefreshToken(userId);
+    accountDeletion.delete(userId, Set.of());
+
+    mockMvc
+        .perform(
+            post("/api/auth/refresh")
+                .header(API_VERSION_HEADER, API_VERSION)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refresh_token\":\"" + mobileToken + "\"}"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_ACCOUNT_DELETED"));
+    mockMvc
+        .perform(
+            post("/api/auth/web/refresh")
+                .header(API_VERSION_HEADER, API_VERSION)
+                .cookie(new Cookie("refresh_token", webToken)))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_ACCOUNT_DELETED"))
+        .andExpect(cookie().maxAge("access_token", 0))
+        .andExpect(cookie().maxAge("refresh_token", 0));
   }
 
   @Test

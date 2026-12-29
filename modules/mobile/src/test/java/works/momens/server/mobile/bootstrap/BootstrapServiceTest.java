@@ -104,7 +104,8 @@ class BootstrapServiceTest {
         null,
         AvatarPreference.PHOTO,
         Instant.now(),
-        Instant.now());
+        Instant.now(),
+        false);
   }
 
   private static ProjectSnapshot snapshot(UUID id, UUID workspaceId, String name) {

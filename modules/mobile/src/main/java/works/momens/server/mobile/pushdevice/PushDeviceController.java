@@ -23,6 +23,7 @@ import works.momens.server.notification.PushDeviceRegistrar;
 @RequestMapping("/api/me/push-devices")
 class PushDeviceController implements PushDeviceControllerDocs {
 
+  private final PushDeviceRegistrationService pushDeviceRegistrationService;
   private final PushDeviceRegistrar pushDeviceRegistrar;
 
   @Override
@@ -34,7 +35,7 @@ class PushDeviceController implements PushDeviceControllerDocs {
       Principal principal) {
     UUID userId = CurrentUser.id(principal);
     validateInstallationId(firebaseInstallationId);
-    pushDeviceRegistrar.register(
+    pushDeviceRegistrationService.register(
         userId, firebaseInstallationId, request.fcmRegistrationToken(), request.platform());
   }
 

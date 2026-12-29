@@ -106,6 +106,14 @@ class McpGrantService implements McpGrantWriter, McpGrantReader {
   }
 
   @Override
+  @Transactional
+  public void revokeAllByUserId(UUID userId) {
+    // Same grant-before-token lock order as revoke.
+    mcpGrantRepository.revokeActiveByUserId(userId, clock.instant());
+    tokenFamilyRevoker.deleteByUserId(userId);
+  }
+
+  @Override
   @Transactional(readOnly = true)
   public Optional<McpGrantDetail> findActive(UUID grantId) {
     return mcpGrantRepository.findByIdAndRevokedAtIsNull(grantId).map(McpGrantService::toDetail);

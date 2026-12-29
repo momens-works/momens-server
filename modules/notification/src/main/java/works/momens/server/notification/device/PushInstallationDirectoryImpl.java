@@ -42,6 +42,12 @@ class PushInstallationDirectoryImpl implements PushInstallationDirectory {
     pushInstallationRepository.deactivateIfTokenMatches(installationId, claimedToken);
   }
 
+  @Override
+  @Transactional
+  public void deleteAllByUserId(UUID userId) {
+    pushInstallationRepository.deleteAllByUserId(userId);
+  }
+
   private static InstallationSnapshot toSnapshot(PushInstallation installation) {
     return new InstallationSnapshot(
         installation.getId(),

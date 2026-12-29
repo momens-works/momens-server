@@ -2,17 +2,22 @@ package works.momens.server.source.connection.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.equalTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -228,6 +233,30 @@ class WebFigmaConfigureIntegrationTest extends AbstractPostgresIntegrationTest {
                     workspaceId, connectionId, new ConfigureFigmaCommand("team", List.of("f1")))))
         .isInstanceOf(IllegalTransactionStateException.class);
     verifyNoInteractions(client);
+  }
+
+  @Test
+  @DisplayName("워크스페이스를 삭제하면 commit한 뒤 저장된 토큰으로 webhook을 삭제한다")
+  void deletingWorkspaceDeletesWebhookAfterCommit() throws Exception {
+    jdbc.update(
+        "UPDATE source_connections SET metadata='{\"webhook_id\":\"wh-1\"}'::jsonb WHERE id=?",
+        connectionId);
+    AtomicInteger workspacesSeenByCleanup = new AtomicInteger(-1);
+    when(client.delete("secret-token", "wh-1"))
+        .thenAnswer(call -> {
+          workspacesSeenByCleanup.set(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM workspaces WHERE id=?", Integer.class, workspaceId));
+          return 200;
+        });
+
+    mvc.perform(
+            delete("/api/workspaces/{id}", workspaceId)
+                .header("API-Version", "1")
+                .header("Authorization", "Bearer " + tokens.issueAccessToken(userId)))
+        .andExpect(status().isOk());
+
+    await().atMost(Duration.ofSeconds(5)).untilAtomic(workspacesSeenByCleanup, equalTo(0));
   }
 
   private MockHttpServletRequestBuilder request(Object id) {

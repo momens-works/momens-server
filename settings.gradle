@@ -6,6 +6,7 @@ include 'app'
 include 'common'
 
 def capabilityModules = [
+    'accountdeletion',
     'auth',
     'context',
     'memory',

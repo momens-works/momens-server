@@ -1,14 +1,23 @@
 package works.momens.server.auth.internal.application;
 
+import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import works.momens.server.auth.AppleLoginCommand;
 import works.momens.server.auth.AuthTokens;
 import works.momens.server.auth.MobileAuthService;
+import works.momens.server.auth.internal.apple.AppleOAuthClient;
+import works.momens.server.auth.internal.apple.AppleRefreshTokenStore;
+import works.momens.server.auth.internal.apple.AppleTokenVerifier;
+import works.momens.server.auth.internal.apple.AppleTokens;
+import works.momens.server.auth.internal.apple.AppleUserInfo;
 import works.momens.server.auth.internal.google.GoogleIdTokenVerifier;
 import works.momens.server.auth.internal.google.GoogleUserInfo;
 import works.momens.server.auth.internal.jwt.JwtTokenService;
 import works.momens.server.auth.internal.jwt.TokenPair;
 import works.momens.server.auth.internal.refresh.ClientType;
+import works.momens.server.user.IdentityProvider;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 
@@ -17,6 +26,9 @@ import works.momens.server.user.UserService;
 class MobileAuthServiceImpl implements MobileAuthService {
 
   private final GoogleIdTokenVerifier googleIdTokenVerifier;
+  private final AppleTokenVerifier appleTokenVerifier;
+  private final AppleOAuthClient appleOAuthClient;
+  private final AppleRefreshTokenStore appleRefreshTokenStore;
   private final UserService userService;
   private final JwtTokenService jwtTokenService;
 
@@ -29,12 +41,24 @@ class MobileAuthServiceImpl implements MobileAuthService {
     GoogleUserInfo googleUser = googleIdTokenVerifier.verify(idToken);
     UserProfile user =
         userService.findOrCreateByIdentity(
-            UserService.PROVIDER_GOOGLE,
+            IdentityProvider.GOOGLE,
             googleUser.sub(),
             googleUser.email(),
-            displayName(googleUser),
+            googleUser.name(),
             googleUser.picture());
     return toTokens(jwtTokenService.issueTokenPair(user.id(), ClientType.MOBILE, device));
+  }
+
+  @Override
+  public AuthTokens loginWithAppleToken(AppleLoginCommand command) {
+    AppleUserInfo appleUser = appleTokenVerifier.verify(command.identityToken(), command.nonce());
+    AppleTokens appleTokens = appleOAuthClient.exchangeCode(command.authorizationCode());
+    appleTokenVerifier.verifyExchangedToken(appleTokens.idToken(), appleUser.sub());
+    UserProfile user =
+        userService.findOrCreateByIdentity(
+            IdentityProvider.APPLE, appleUser.sub(), appleUser.email(), command.name(), null);
+    appleRefreshTokenStore.save(user.id(), appleTokens.refreshToken());
+    return toTokens(jwtTokenService.issueTokenPair(user.id(), ClientType.MOBILE, command.device()));
   }
 
   @Override
@@ -43,19 +67,12 @@ class MobileAuthServiceImpl implements MobileAuthService {
   }
 
   @Override
-  public void logout(String refreshToken) {
-    jwtTokenService.revoke(refreshToken);
+  public Optional<UUID> logout(String refreshToken) {
+    return jwtTokenService.revoke(refreshToken);
   }
 
   private static AuthTokens toTokens(TokenPair tokenPair) {
     return new AuthTokens(
         tokenPair.accessToken(), tokenPair.refreshToken(), tokenPair.expiresInSeconds());
-  }
-
-  private static String displayName(GoogleUserInfo googleUser) {
-    if (googleUser.name() == null || googleUser.name().isBlank()) {
-      return googleUser.email();
-    }
-    return googleUser.name();
   }
 }

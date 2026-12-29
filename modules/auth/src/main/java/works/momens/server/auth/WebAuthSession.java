@@ -1,6 +1,7 @@
 package works.momens.server.auth;
 
 import jakarta.servlet.http.HttpServletRequest;
+import works.momens.server.common.api.CommonErrorCode;
 
 /**
  * 웹 인증 세션 public API(서버 주도 Authorization Code + HttpOnly 쿠키, ADR-0003).
@@ -26,7 +27,8 @@ public interface WebAuthSession {
 
   /**
    * refresh 쿠키를 회전해 새 access/refresh 쿠키를 돌려줍니다. 쿠키가 없거나 무효면 {@link
-   * AuthErrorCode#AUTH_REFRESH_TOKEN_INVALID}로 실패합니다. 제출된 쿠키가 무효했다면 {@link
+   * AuthErrorCode#AUTH_REFRESH_TOKEN_INVALID}로, 탈퇴한 사용자의 쿠키면 {@link
+   * CommonErrorCode#AUTH_ACCOUNT_DELETED}로 실패합니다. 제출된 쿠키를 거부했다면 {@link
    * WebAuthRefreshFailedException}으로 던지며, 표면은 예외의 쿠키 삭제 헤더를 응답에 붙인 뒤 다시 던져 Standard 에러 body로 응답합니다.
    */
   WebAuthCookieUpdate refresh(HttpServletRequest request);

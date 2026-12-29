@@ -12,11 +12,13 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.cors.CorsConfigurationSource;
 import works.momens.server.auth.internal.config.AuthProperties;
+import works.momens.server.user.UserService;
 
 /**
  * 공개 경로에는 resource-server 필터를 적용하지 않습니다. 만료된 Bearer 헤더가 붙은 refresh 요청도 인증 필터가 먼저 거부하지 않아야 합니다.
@@ -31,6 +33,8 @@ class SecurityConfig {
     "/actuator/health/**",
     "/api/health",
     "/api/auth/google/token",
+    "/api/auth/apple/token",
+    "/api/auth/apple/notifications",
     "/api/auth/google/login",
     "/api/auth/google/callback",
     "/api/auth/refresh",
@@ -60,6 +64,8 @@ class SecurityConfig {
   SecurityFilterChain apiSecurityFilterChain(
       HttpSecurity http,
       JwtDecoder accessTokenDecoder,
+      UserService userService,
+      SecurityErrorWriter errorWriter,
       BearerTokenResolver bearerTokenResolver,
       AuthenticationEntryPoint authenticationEntryPoint,
       AccessDeniedHandler accessDeniedHandler)
@@ -76,6 +82,10 @@ class SecurityConfig {
                 .accessDeniedHandler(accessDeniedHandler)
                 .bearerTokenResolver(bearerTokenResolver)
                 .jwt(jwt -> jwt.decoder(accessTokenDecoder)))
+        // 빈으로 등록하면 서블릿 필터로도 등록되어 공개 경로까지 적용되므로 이 체인에서만 생성합니다.
+        .addFilterAfter(
+            new DeletedAccountFilter(userService, errorWriter),
+            BearerTokenAuthenticationFilter.class)
         .exceptionHandling(ex ->
             ex.authenticationEntryPoint(authenticationEntryPoint)
                 .accessDeniedHandler(accessDeniedHandler));

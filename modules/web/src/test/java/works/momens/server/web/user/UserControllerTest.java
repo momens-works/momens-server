@@ -55,7 +55,8 @@ class UserControllerTest {
                 null,
                 AvatarPreference.PHOTO,
                 Instant.parse("2026-06-24T00:00:00Z"),
-                Instant.parse("2026-06-24T00:00:00Z")));
+                Instant.parse("2026-06-24T00:00:00Z"),
+                false));
 
     mockMvc
         .perform(get("/api/me").principal(principal).header("API-Version", "1"))
@@ -81,7 +82,8 @@ class UserControllerTest {
                 "https://a/gildong.png",
                 AvatarPreference.INITIALS,
                 Instant.now(),
-                Instant.now()));
+                Instant.now(),
+                false));
 
     mockMvc
         .perform(
@@ -108,7 +110,8 @@ class UserControllerTest {
                 null,
                 AvatarPreference.PHOTO,
                 Instant.now(),
-                Instant.now()));
+                Instant.now(),
+                false));
 
     mockMvc
         .perform(
@@ -135,7 +138,8 @@ class UserControllerTest {
                 null,
                 AvatarPreference.PHOTO,
                 Instant.parse("2026-06-24T00:00:00Z"),
-                Instant.parse("2026-06-24T00:00:00Z")));
+                Instant.parse("2026-06-24T00:00:00Z"),
+                false));
 
     // API-Version 헤더가 없어도 setDefaultVersion("1") 덕에 v1으로 라우팅된다(전이 구간 계약).
     mockMvc
