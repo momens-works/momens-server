@@ -22,6 +22,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import works.momens.server.auth.AuthErrorCode;
+import works.momens.server.auth.internal.config.AppleClientRegistration;
 import works.momens.server.auth.internal.config.AppleProperties;
 import works.momens.server.common.api.BusinessException;
 
@@ -42,11 +43,11 @@ public class AppleOAuthClient {
         properties.isConfigured() ? clientSecretSigner(properties.privateKey()) : null;
   }
 
-  public AppleTokens exchangeCode(String code) {
+  public AppleTokens exchangeCode(AppleClientRegistration client, String code) {
     if (clientSecretSigner == null) {
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_UNCONFIGURED);
     }
-    TokenResponse response = requestToken(code);
+    TokenResponse response = requestToken(client, code);
     if (!StringUtils.hasText(response.refreshToken()) || !StringUtils.hasText(response.idToken())) {
       log.warn("apple code exchange failed: error={}", response.error());
       if ("invalid_grant".equals(response.error())) {
@@ -61,7 +62,7 @@ public class AppleOAuthClient {
   public void revoke(String refreshToken) {
     MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
     form.add("client_id", properties.clientId());
-    form.add("client_secret", clientSecret());
+    form.add("client_secret", clientSecret(properties.app()));
     form.add("token", refreshToken);
     form.add("token_type_hint", "refresh_token");
     restClient
@@ -73,12 +74,15 @@ public class AppleOAuthClient {
         .toBodilessEntity();
   }
 
-  private TokenResponse requestToken(String code) {
+  private TokenResponse requestToken(AppleClientRegistration client, String code) {
     MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
     form.add("grant_type", "authorization_code");
-    form.add("client_id", properties.clientId());
-    form.add("client_secret", clientSecret());
+    form.add("client_id", client.clientId());
+    form.add("client_secret", clientSecret(client));
     form.add("code", code);
+    if (client.redirectUri() != null) {
+      form.add("redirect_uri", client.redirectUri());
+    }
     try {
       return restClient
           .post()
@@ -95,14 +99,14 @@ public class AppleOAuthClient {
     }
   }
 
-  private String clientSecret() {
+  private String clientSecret(AppleClientRegistration client) {
     Instant now = Instant.now();
     SignedJWT jwt =
         new SignedJWT(
             new JWSHeader.Builder(JWSAlgorithm.ES256).keyID(properties.keyId()).build(),
             new JWTClaimsSet.Builder()
                 .issuer(properties.teamId())
-                .subject(properties.clientId())
+                .subject(client.clientId())
                 .audience(CLIENT_SECRET_AUDIENCE)
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(now.plus(CLIENT_SECRET_TTL)))

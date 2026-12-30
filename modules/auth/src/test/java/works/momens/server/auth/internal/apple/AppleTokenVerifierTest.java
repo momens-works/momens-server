@@ -29,12 +29,16 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import works.momens.server.auth.AuthErrorCode;
+import works.momens.server.auth.internal.config.AppleClientRegistration;
 import works.momens.server.auth.internal.config.AppleProperties;
 import works.momens.server.common.api.BusinessException;
 
 class AppleTokenVerifierTest {
 
-  private static final String CLIENT_ID = "works.momens.test";
+  private static final AppleClientRegistration APP =
+      new AppleClientRegistration("works.momens.test", null);
+  private static final AppleClientRegistration WEB =
+      new AppleClientRegistration("works.momens.test.web", "https://api.example.com/callback");
   private static final String NONCE = "raw-nonce";
   private static final String NONCE_SHA256 =
       "2c5d107938053a2275f022c153c9a71f65ee07754b8bca543ee97a0c3cc66990";
@@ -61,14 +65,15 @@ class AppleTokenVerifierTest {
     verifier =
         new AppleTokenVerifier(
             new AppleProperties(
-                CLIENT_ID,
+                APP.clientId(),
                 "team-id",
                 "key-id",
                 "private-key",
                 "token-key",
                 "http://127.0.0.1:" + appleServer.getAddress().getPort() + "/auth/keys",
                 null,
-                null));
+                null,
+                WEB));
   }
 
   @AfterEach
@@ -82,7 +87,7 @@ class AppleTokenVerifierTest {
   void extractsSubAndEmailFromValidToken(Object emailVerified) throws Exception {
     String token = identityToken(claims -> claims.claim("email_verified", emailVerified));
 
-    AppleUserInfo user = verifier.verify(token, NONCE);
+    AppleUserInfo user = verifier.verify(APP, token, NONCE);
 
     assertThat(user).isEqualTo(new AppleUserInfo("apple-sub", "user@example.com"));
   }
@@ -97,7 +102,7 @@ class AppleTokenVerifierTest {
   void rejectsInvalidToken(UnaryOperator<JWTClaimsSet.Builder> invalidClaim) throws Exception {
     String token = identityToken(invalidClaim);
 
-    assertThatThrownBy(() -> verifier.verify(token, NONCE))
+    assertThatThrownBy(() -> verifier.verify(APP, token, NONCE))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID));
@@ -106,7 +111,7 @@ class AppleTokenVerifierTest {
   static Stream<Arguments> invalidClaims() {
     return Stream.of(
         invalidClaim("iss", claims -> claims.issuer("https://accounts.google.com")),
-        invalidClaim("aud", claims -> claims.audience("works.momens.other")),
+        invalidClaim("aud", claims -> claims.audience(WEB.clientId())),
         invalidClaim(
             "exp",
             claims ->
@@ -123,7 +128,7 @@ class AppleTokenVerifierTest {
     RSAKey otherKey = new RSAKeyGenerator(2048).keyID(key.getKeyID()).generate();
     String token = identityToken(otherKey, UnaryOperator.identity());
 
-    assertThatThrownBy(() -> verifier.verify(token, NONCE))
+    assertThatThrownBy(() -> verifier.verify(APP, token, NONCE))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID));
@@ -135,7 +140,7 @@ class AppleTokenVerifierTest {
     keysStatus = 503;
     String token = identityToken(UnaryOperator.identity());
 
-    assertThatThrownBy(() -> verifier.verify(token, NONCE))
+    assertThatThrownBy(() -> verifier.verify(APP, token, NONCE))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_EXCHANGE_FAILED));
@@ -148,7 +153,7 @@ class AppleTokenVerifierTest {
       throws Exception {
     String token = identityToken(invalidClaim);
 
-    assertThatThrownBy(() -> verifier.verify(token, NONCE))
+    assertThatThrownBy(() -> verifier.verify(APP, token, NONCE))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e ->
@@ -170,22 +175,22 @@ class AppleTokenVerifierTest {
   void rejectsExchangedTokenOfAnotherAccount() throws Exception {
     String exchangedToken = identityToken(claims -> claims.subject("other-sub"));
 
-    assertThatThrownBy(() -> verifier.verifyExchangedToken(exchangedToken, "apple-sub"))
+    assertThatThrownBy(() -> verifier.verifyExchangedToken(APP, exchangedToken, "apple-sub"))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID));
   }
 
   @ParameterizedTest
-  @DisplayName("지원하는 알림 형식에 관계없이 동일한 내용의 알림은 같은 의미로 해석한다")
+  @DisplayName("지원하는 알림 형식과 대상 클라이언트에 관계없이 동일한 내용의 Apple 계정 변경 알림은 같은 의미로 해석한다")
   @MethodSource("accountDeletedEvents")
-  void readsSameNotificationFromEveryKnownFormat(Object events) throws Exception {
+  void readsSameNotificationFromEveryKnownFormat(String audience, Object events) throws Exception {
     String payload =
         sign(
             key,
             new JWTClaimsSet.Builder()
                 .issuer("https://appleid.apple.com")
-                .audience(CLIENT_ID)
+                .audience(audience)
                 .issueTime(new Date())
                 .claim("events", events)
                 .build());
@@ -198,9 +203,11 @@ class AppleTokenVerifierTest {
   static Stream<Arguments> accountDeletedEvents() {
     long seconds = Instant.parse("2026-12-27T09:00:00Z").getEpochSecond();
     return Stream.of(
-        argumentSet("documented format", events(seconds)),
-        argumentSet("events as JSON string", JSONObjectUtils.toJSONString(events(seconds))),
-        argumentSet("event_time in milliseconds", events(seconds * 1000)));
+        argumentSet("documented format", APP.clientId(), events(seconds)),
+        argumentSet(
+            "events as JSON string", APP.clientId(), JSONObjectUtils.toJSONString(events(seconds))),
+        argumentSet("event_time in milliseconds", APP.clientId(), events(seconds * 1000)),
+        argumentSet("sent for the web client", WEB.clientId(), events(seconds)));
   }
 
   @Test
@@ -233,7 +240,7 @@ class AppleTokenVerifierTest {
     JWTClaimsSet.Builder claims =
         new JWTClaimsSet.Builder()
             .issuer("https://appleid.apple.com")
-            .audience(CLIENT_ID)
+            .audience(APP.clientId())
             .subject("apple-sub")
             .issueTime(Date.from(now))
             .expirationTime(Date.from(now.plusSeconds(300)))

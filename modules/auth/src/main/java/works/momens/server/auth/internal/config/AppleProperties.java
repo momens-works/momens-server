@@ -16,7 +16,8 @@ public record AppleProperties(
     String tokenKey,
     @NotBlank String jwkSetUri,
     @NotBlank String tokenUri,
-    @NotBlank String revokeUri) {
+    @NotBlank String revokeUri,
+    AppleClientRegistration web) {
 
   static final String DEFAULT_JWK_SET_URI = "https://appleid.apple.com/auth/keys";
   static final String DEFAULT_TOKEN_URI = "https://appleid.apple.com/auth/token";
@@ -32,6 +33,9 @@ public record AppleProperties(
     if (revokeUri == null) {
       revokeUri = DEFAULT_REVOKE_URI;
     }
+    if (web == null) {
+      web = new AppleClientRegistration(null, null);
+    }
   }
 
   /**
@@ -40,5 +44,9 @@ public record AppleProperties(
    */
   public boolean isConfigured() {
     return Stream.of(clientId, teamId, keyId, privateKey, tokenKey).allMatch(StringUtils::hasText);
+  }
+
+  public AppleClientRegistration app() {
+    return new AppleClientRegistration(clientId, null);
   }
 }

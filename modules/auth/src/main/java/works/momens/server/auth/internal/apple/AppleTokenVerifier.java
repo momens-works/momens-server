@@ -3,12 +3,19 @@ package works.momens.server.auth.internal.apple;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HexFormat;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
@@ -18,6 +25,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import works.momens.server.auth.AuthErrorCode;
+import works.momens.server.auth.internal.config.AppleClientRegistration;
 import works.momens.server.auth.internal.config.AppleProperties;
 import works.momens.server.common.api.BusinessException;
 
@@ -33,8 +41,8 @@ public class AppleTokenVerifier {
     this.decoder = properties.isConfigured() ? appleJwtDecoder(properties) : null;
   }
 
-  public AppleUserInfo verify(String identityToken, String nonce) {
-    Jwt jwt = decode("identity", identityToken);
+  public AppleUserInfo verify(AppleClientRegistration client, String identityToken, String nonce) {
+    Jwt jwt = decodeIssuedTo(client, "identity", identityToken);
     if (!sha256Hex(nonce).equals(jwt.getClaimAsString("nonce"))) {
       log.warn(
           "apple token rejected: token=identity reason={}",
@@ -55,8 +63,9 @@ public class AppleTokenVerifier {
    *
    * <p>Apple 문서에는 인가 코드 교환으로 발급받은 ID token에 nonce가 포함되는지 명시되어 있지 않으므로, 교환 응답의 nonce는 검증하지 않습니다.
    */
-  public void verifyExchangedToken(String exchangedIdToken, String sub) {
-    Jwt jwt = decode("exchanged", exchangedIdToken);
+  public void verifyExchangedToken(
+      AppleClientRegistration client, String exchangedIdToken, String sub) {
+    Jwt jwt = decodeIssuedTo(client, "exchanged", exchangedIdToken);
     if (!sub.equals(jwt.getSubject())) {
       log.warn("apple token rejected: token=exchanged reason=sub mismatch");
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
@@ -70,6 +79,15 @@ public class AppleTokenVerifier {
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
     }
     return AppleAccountNotification.from(jwt);
+  }
+
+  private Jwt decodeIssuedTo(AppleClientRegistration client, String tokenType, String token) {
+    Jwt jwt = decode(tokenType, token);
+    if (!jwt.getAudience().contains(client.clientId())) {
+      log.warn("apple token rejected: token={} reason=audience mismatch", tokenType);
+      throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
+    }
+    return jwt;
   }
 
   private Jwt decode(String tokenType, String token) {
@@ -98,8 +116,19 @@ public class AppleTokenVerifier {
         new DelegatingOAuth2TokenValidator<>(
             new JwtTimestampValidator(),
             new JwtIssuerValidator(ISSUER),
-            new JwtAudienceValidator(properties.clientId())));
+            issuedToAppOrWeb(properties)));
     return jwtDecoder;
+  }
+
+  private static OAuth2TokenValidator<Jwt> issuedToAppOrWeb(AppleProperties properties) {
+    Set<String> clientIds =
+        Stream.of(properties.app(), properties.web())
+            .map(AppleClientRegistration::clientId)
+            .filter(StringUtils::hasText)
+            .collect(Collectors.toUnmodifiableSet());
+    return new JwtClaimValidator<Collection<String>>(
+        JwtClaimNames.AUD,
+        audiences -> audiences != null && !Collections.disjoint(audiences, clientIds));
   }
 
   private static String sha256Hex(String value) {

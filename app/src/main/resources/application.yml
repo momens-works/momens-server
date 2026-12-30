@@ -138,6 +138,10 @@ momens:
       key-id: ${MOMENS_AUTH_APPLE_KEY_ID:}
       private-key: ${MOMENS_AUTH_APPLE_PRIVATE_KEY:}
       token-key: ${MOMENS_AUTH_APPLE_TOKEN_KEY:}
+      # 웹 Apple 로그인을 사용하려면 기존 Apple 로그인 설정과 함께 Services ID와 Redirect URI가 필요합니다. 웹 전용 설정이 누락되더라도 다른 로그인 수단에는 영향을 주지 않습니다.
+      web:
+        client-id: ${MOMENS_AUTH_APPLE_WEB_CLIENT_ID:}
+        redirect-uri: ${MOMENS_AUTH_APPLE_WEB_REDIRECT_URI:}
     # 웹 Authorization Code 플로우(서버 주도 code 교환 + HttpOnly 쿠키 전송, MOM-22).
     web:
       google-oauth:

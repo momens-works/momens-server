@@ -31,10 +31,14 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 import works.momens.server.auth.AuthErrorCode;
+import works.momens.server.auth.internal.config.AppleClientRegistration;
 import works.momens.server.auth.internal.config.AppleProperties;
 import works.momens.server.common.api.BusinessException;
 
 class AppleOAuthClientTest {
+
+  private static final AppleClientRegistration APP =
+      new AppleClientRegistration("works.momens.test", null);
 
   private ECKey key;
   private HttpServer appleServer;
@@ -73,34 +77,46 @@ class AppleOAuthClientTest {
     appleServer.stop(0);
   }
 
-  @Test
-  @DisplayName("Apple 인증 규격을 준수하여 인가 코드를 토큰으로 교환한다")
-  void exchangesCodeWithSignedClientSecret() throws Exception {
+  @ParameterizedTest
+  @DisplayName("앱과 웹에서 발급받은 인가 코드를 각각의 클라이언트에 해당하는 Apple 인증 규격에 따라 토큰으로 교환한다")
+  @MethodSource("clients")
+  void exchangesCodeWithSignedClientSecret(
+      AppleClientRegistration client, String encodedRedirectUri) throws Exception {
     responseStatus = 200;
     responseBody =
         """
         {"access_token":"access","refresh_token":"apple-refresh","id_token":"apple-id-token"}\
         """;
 
-    AppleTokens tokens = client().exchangeCode("auth-code");
+    AppleTokens tokens = client().exchangeCode(client, "auth-code");
 
     assertThat(tokens).isEqualTo(new AppleTokens("apple-refresh", "apple-id-token"));
     MultiValueMap<String, String> form =
         UriComponentsBuilder.newInstance().query(requestBody).build().getQueryParams();
     assertThat(form.getFirst("grant_type")).isEqualTo("authorization_code");
-    assertThat(form.getFirst("client_id")).isEqualTo("works.momens.test");
+    assertThat(form.getFirst("client_id")).isEqualTo(client.clientId());
     assertThat(form.getFirst("code")).isEqualTo("auth-code");
+    assertThat(form.getFirst("redirect_uri")).isEqualTo(encodedRedirectUri);
     SignedJWT clientSecret = SignedJWT.parse(form.getFirst("client_secret"));
     assertThat(clientSecret.verify(new ECDSAVerifier(key))).isTrue();
     assertThat(clientSecret.getHeader().getAlgorithm()).isEqualTo(JWSAlgorithm.ES256);
     assertThat(clientSecret.getHeader().getKeyID()).isEqualTo("test-key-id");
     JWTClaimsSet claims = clientSecret.getJWTClaimsSet();
     assertThat(claims.getIssuer()).isEqualTo("test-team-id");
-    assertThat(claims.getSubject()).isEqualTo("works.momens.test");
+    assertThat(claims.getSubject()).isEqualTo(client.clientId());
     assertThat(claims.getAudience()).containsExactly("https://appleid.apple.com");
     assertThat(claims.getIssueTime()).isNotNull();
     assertThat(claims.getExpirationTime())
         .isBetween(Date.from(Instant.now()), Date.from(Instant.now().plusSeconds(15_777_000)));
+  }
+
+  static Stream<Arguments> clients() {
+    return Stream.of(
+        arguments(APP, null),
+        arguments(
+            new AppleClientRegistration(
+                "works.momens.test.web", "https://api.example.com/callback"),
+            "https%3A%2F%2Fapi.example.com%2Fcallback"));
   }
 
   @ParameterizedTest
@@ -112,7 +128,7 @@ class AppleOAuthClientTest {
     responseStatus = status;
     responseBody = body;
 
-    assertThatThrownBy(() -> client().exchangeCode("auth-code"))
+    assertThatThrownBy(() -> client().exchangeCode(APP, "auth-code"))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.getErrorCode()).isEqualTo(expected));
   }
@@ -160,13 +176,14 @@ class AppleOAuthClientTest {
     return new AppleOAuthClient(
         RestClient.create(),
         new AppleProperties(
-            "works.momens.test",
+            APP.clientId(),
             "test-team-id",
             "test-key-id",
             privateKey,
             "token-key",
             null,
             "http://127.0.0.1:" + appleServer.getAddress().getPort() + "/auth/token",
-            "http://127.0.0.1:" + appleServer.getAddress().getPort() + "/auth/revoke"));
+            "http://127.0.0.1:" + appleServer.getAddress().getPort() + "/auth/revoke",
+            null));
   }
 }
