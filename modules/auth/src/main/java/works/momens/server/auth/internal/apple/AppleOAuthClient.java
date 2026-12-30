@@ -57,6 +57,22 @@ public class AppleOAuthClient {
     return new AppleTokens(response.refreshToken(), response.idToken());
   }
 
+  /** 이미 폐기된 토큰에도 Apple은 성공으로 응답합니다. 폐기하지 못하면 예외를 발생시킵니다. */
+  public void revoke(String refreshToken) {
+    MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+    form.add("client_id", properties.clientId());
+    form.add("client_secret", clientSecret());
+    form.add("token", refreshToken);
+    form.add("token_type_hint", "refresh_token");
+    restClient
+        .post()
+        .uri(properties.revokeUri())
+        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+        .body(form)
+        .retrieve()
+        .toBodilessEntity();
+  }
+
   private TokenResponse requestToken(String code) {
     MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
     form.add("grant_type", "authorization_code");

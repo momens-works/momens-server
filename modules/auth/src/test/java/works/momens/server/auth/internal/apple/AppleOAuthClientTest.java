@@ -25,8 +25,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.internal.config.AppleProperties;
@@ -53,6 +55,14 @@ class AppleOAuthClientTest {
           exchange.getResponseHeaders().add("Content-Type", "application/json");
           exchange.sendResponseHeaders(responseStatus, body.length);
           exchange.getResponseBody().write(body);
+          exchange.close();
+        });
+    appleServer.createContext(
+        "/auth/revoke",
+        exchange -> {
+          requestBody =
+              new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(responseStatus, -1);
           exchange.close();
         });
     appleServer.start();
@@ -116,6 +126,32 @@ class AppleOAuthClientTest {
         arguments(200, "{\"refresh_token\":\"rt\"}", AuthErrorCode.AUTH_APPLE_EXCHANGE_FAILED));
   }
 
+  @Test
+  @DisplayName("refresh token을 발급받은 client ID로 폐기를 요청한다")
+  void revokesRefreshToken() throws Exception {
+    responseStatus = 200;
+
+    client().revoke("apple-refresh");
+
+    MultiValueMap<String, String> form =
+        UriComponentsBuilder.newInstance().query(requestBody).build().getQueryParams();
+    assertThat(form.getFirst("client_id")).isEqualTo("works.momens.test");
+    assertThat(form.getFirst("token")).isEqualTo("apple-refresh");
+    assertThat(form.getFirst("token_type_hint")).isEqualTo("refresh_token");
+    assertThat(SignedJWT.parse(form.getFirst("client_secret")).verify(new ECDSAVerifier(key)))
+        .isTrue();
+  }
+
+  @ParameterizedTest
+  @DisplayName("Apple이 폐기 요청을 거부하거나 처리하지 못하면 예외를 발생시킨다")
+  @ValueSource(ints = {400, 503})
+  void failsWhenRevocationIsNotAccepted(int status) {
+    responseStatus = status;
+
+    assertThatThrownBy(() -> client().revoke("apple-refresh"))
+        .isInstanceOf(RestClientResponseException.class);
+  }
+
   private AppleOAuthClient client() throws Exception {
     String privateKey =
         "-----BEGIN PRIVATE KEY-----\n"
@@ -130,6 +166,7 @@ class AppleOAuthClientTest {
             privateKey,
             "token-key",
             null,
-            "http://127.0.0.1:" + appleServer.getAddress().getPort() + "/auth/token"));
+            "http://127.0.0.1:" + appleServer.getAddress().getPort() + "/auth/token",
+            "http://127.0.0.1:" + appleServer.getAddress().getPort() + "/auth/revoke"));
   }
 }

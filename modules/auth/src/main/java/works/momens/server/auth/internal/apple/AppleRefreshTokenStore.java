@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -18,10 +19,10 @@ import works.momens.server.common.api.BusinessException;
  * 회원 탈퇴 시 Apple 계정과의 연결을 해제하는 데 필요한 refresh token을 관리합니다.
  *
  * <p>동일한 사용자의 로그인 요청이 동시에 들어오더라도 refresh token이 중복 저장되지 않도록 단일 UPSERT 문으로 처리합니다. JPA에서 UPSERT를 직접
- * 지원하지 않으므로 SQL을 사용합니다.
+ * 지원하지 않으므로 SQL을 사용합니다. 토큰을 교체해도 폐기 표시는 유지합니다.
  *
  * <p>회원 탈퇴로 사용자 데이터가 삭제된 이후에도 Apple 토큰 폐기를 재시도할 수 있어야 합니다. 따라서 {@code users} 테이블을 참조하는 외래 키를 설정하지
- * 않으며, 토큰 폐기가 완료되거나 Apple 계정의 연결 해제 또는 삭제 알림을 수신할 때까지 refresh token을 보관합니다.
+ * 않으며, 토큰 폐기가 완료되거나 재시도를 포기하거나 Apple 계정의 연결 해제 또는 삭제 알림을 수신할 때까지 refresh token을 보관합니다.
  */
 @Repository
 public class AppleRefreshTokenStore {
@@ -67,6 +68,57 @@ public class AppleRefreshTokenStore {
         .update();
   }
 
+  public void requestRevocation(UUID userId, Instant requestedAt) {
+    jdbcClient
+        .sql(
+            "UPDATE apple_refresh_tokens"
+                + " SET revocation_requested_at = :requestedAt, next_revocation_at = :requestedAt"
+                + " WHERE user_id = :userId")
+        .param("userId", userId)
+        .param("requestedAt", Timestamp.from(requestedAt))
+        .update();
+  }
+
+  public List<PendingRevocation> findDueRevocations(Instant now, int limit) {
+    return jdbcClient
+        .sql(
+            "SELECT user_id, refresh_token_enc, revocation_requested_at FROM apple_refresh_tokens"
+                + " WHERE next_revocation_at <= :now ORDER BY next_revocation_at LIMIT :limit")
+        .param("now", Timestamp.from(now))
+        .param("limit", limit)
+        .query((rs, rowNum) ->
+            new PendingRevocation(
+                rs.getObject("user_id", UUID.class),
+                rs.getBytes("refresh_token_enc"),
+                rs.getTimestamp("revocation_requested_at").toInstant()))
+        .list();
+  }
+
+  public String decrypt(PendingRevocation pending) {
+    return new String(encryptor.decrypt(pending.refreshTokenEnc()), StandardCharsets.UTF_8);
+  }
+
+  public void postponeRevocation(PendingRevocation pending, Instant nextAttemptAt) {
+    jdbcClient
+        .sql(
+            "UPDATE apple_refresh_tokens SET next_revocation_at = :nextAttemptAt"
+                + " WHERE user_id = :userId")
+        .param("userId", pending.userId())
+        .param("nextAttemptAt", Timestamp.from(nextAttemptAt))
+        .update();
+  }
+
+  /** 조회한 뒤 교체된 토큰은 아직 폐기하지 않았으므로 남깁니다. */
+  public void delete(PendingRevocation pending) {
+    jdbcClient
+        .sql(
+            "DELETE FROM apple_refresh_tokens"
+                + " WHERE user_id = :userId AND refresh_token_enc = :refreshTokenEnc")
+        .param("userId", pending.userId())
+        .param("refreshTokenEnc", pending.refreshTokenEnc())
+        .update();
+  }
+
   private static BytesEncryptor encryptor(String base64Key) {
     byte[] key = Base64.getDecoder().decode(base64Key);
     if (key.length != KEY_BYTES) {
@@ -74,4 +126,6 @@ public class AppleRefreshTokenStore {
     }
     return AesGcmBytesEncryptor.withSecretKey(new SecretKeySpec(key, "AES")).build();
   }
+
+  public record PendingRevocation(UUID userId, byte[] refreshTokenEnc, Instant requestedAt) {}
 }
