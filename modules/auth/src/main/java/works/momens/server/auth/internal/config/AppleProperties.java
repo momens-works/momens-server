@@ -15,10 +15,12 @@ public record AppleProperties(
     String privateKey,
     String tokenKey,
     @NotBlank String jwkSetUri,
-    @NotBlank String tokenUri) {
+    @NotBlank String tokenUri,
+    @NotBlank String revokeUri) {
 
   static final String DEFAULT_JWK_SET_URI = "https://appleid.apple.com/auth/keys";
   static final String DEFAULT_TOKEN_URI = "https://appleid.apple.com/auth/token";
+  static final String DEFAULT_REVOKE_URI = "https://appleid.apple.com/auth/revoke";
 
   public AppleProperties {
     if (jwkSetUri == null) {
@@ -26,6 +28,9 @@ public record AppleProperties(
     }
     if (tokenUri == null) {
       tokenUri = DEFAULT_TOKEN_URI;
+    }
+    if (revokeUri == null) {
+      revokeUri = DEFAULT_REVOKE_URI;
     }
   }
 

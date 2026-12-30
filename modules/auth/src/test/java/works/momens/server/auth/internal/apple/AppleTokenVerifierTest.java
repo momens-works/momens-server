@@ -67,6 +67,7 @@ class AppleTokenVerifierTest {
                 "private-key",
                 "token-key",
                 "http://127.0.0.1:" + appleServer.getAddress().getPort() + "/auth/keys",
+                null,
                 null));
   }
 
