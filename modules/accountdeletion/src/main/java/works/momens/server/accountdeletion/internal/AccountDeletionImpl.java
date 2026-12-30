@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.accountdeletion.AccountDeletion;
+import works.momens.server.auth.AppleTokenRevocation;
 import works.momens.server.auth.UserSessionRevoker;
 import works.momens.server.mcp.grant.McpGrantWriter;
 import works.momens.server.notification.PushUserDataCleaner;
@@ -22,6 +23,7 @@ class AccountDeletionImpl implements AccountDeletion {
   private final UserDeleter userDeleter;
   private final WorkspaceDeparture workspaceDeparture;
   private final UserSessionRevoker userSessionRevoker;
+  private final AppleTokenRevocation appleTokenRevocation;
   private final McpGrantWriter mcpGrantWriter;
   private final PushUserDataCleaner pushUserDataCleaner;
 
@@ -38,6 +40,7 @@ class AccountDeletionImpl implements AccountDeletion {
     // 초대를 사용자의 이메일로 찾아 폐기하므로 개인정보보다 먼저 정리합니다.
     workspaceDeparture.departAll(userId, confirmedWorkspaceIds);
     userSessionRevoker.revokeAll(userId);
+    appleTokenRevocation.request(userId);
     mcpGrantWriter.revokeAllByUserId(userId);
     pushUserDataCleaner.cleanUp(userId);
     userDeleter.delete(userId);
