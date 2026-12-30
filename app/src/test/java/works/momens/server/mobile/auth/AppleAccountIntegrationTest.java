@@ -1,6 +1,7 @@
 package works.momens.server.mobile.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -29,8 +30,10 @@ import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Date;
@@ -359,6 +362,47 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("재시도 간격은 탈퇴한 뒤 지난 시간만큼 늘어나고 6시간을 넘지 않는다")
+  void retryDelayGrowsUpToSixHours() throws Exception {
+    UUID userId = loginAndGetUserId("delay-sub", "delay-refresh");
+    revokeStatus = 503;
+    accountDeletion.delete(userId, Set.of());
+
+    makeRevocationDue(userId, Duration.ofMinutes(10));
+    appleTokenRevocationService.revokeDue();
+    assertThat(nextRevocationAt(userId))
+        .isCloseTo(Instant.now().plus(Duration.ofMinutes(10)), within(1, ChronoUnit.MINUTES));
+
+    makeRevocationDue(userId, Duration.ofDays(29));
+    appleTokenRevocationService.revokeDue();
+    assertThat(nextRevocationAt(userId))
+        .isCloseTo(Instant.now().plus(Duration.ofHours(6)), within(1, ChronoUnit.MINUTES));
+  }
+
+  @Test
+  @DisplayName("폐기에 실패하는 사이에 토큰이 교체되면 새 토큰의 폐기를 미루지 않는다")
+  void failedRevocationDoesNotPostponeReplacedToken() throws Exception {
+    UUID userId = loginAndGetUserId("replaced-sub", "old-refresh");
+    revokeStatus = 503;
+    accountDeletion.delete(userId, Set.of());
+    doAnswer(
+            invocation -> {
+              appleRefreshTokenStore.save(userId, "new-refresh");
+              return invocation.callRealMethod();
+            })
+        .when(appleRefreshTokenStore)
+        .postponeRevocation(any(), any());
+
+    appleTokenRevocationService.revokeDue();
+    revokeStatus = 200;
+    appleTokenRevocationService.revokeDue();
+
+    assertThat(REVOKE_REQUESTS).hasSize(2);
+    assertThat(REVOKE_REQUESTS.getLast()).contains("token=new-refresh");
+    assertThat(countAppleTokens(userId)).isZero();
+  }
+
+  @Test
   @DisplayName("탈퇴한 지 30일이 지나도 폐기하지 못하면 토큰을 지운다")
   void abandonsRevocationAfterThirtyDays() throws Exception {
     UUID userId = loginAndGetUserId("abandoned-sub", "abandoned-refresh");
@@ -427,6 +471,15 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
             + " revocation_requested_at = NOW() - make_interval(secs => ?) WHERE user_id = ?",
         (double) sinceRequested.toSeconds(),
         userId);
+  }
+
+  private Instant nextRevocationAt(UUID userId) {
+    return jdbcTemplate
+        .queryForObject(
+            "SELECT next_revocation_at FROM apple_refresh_tokens WHERE user_id = ?",
+            Timestamp.class,
+            userId)
+        .toInstant();
   }
 
   private void awaitLockWaiter() {

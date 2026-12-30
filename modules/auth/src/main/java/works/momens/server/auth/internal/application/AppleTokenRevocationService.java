@@ -61,7 +61,7 @@ public class AppleTokenRevocationService implements AppleTokenRevocation {
     log.info("apple token revoked userId={}", pending.userId());
   }
 
-  /** 서버 설정 오류와 토큰 문제를 Apple의 오류 코드로 확실히 구분할 수 없으므로 모든 실패를 재시도합니다. */
+  /** 서버 설정 오류와 토큰 문제를 Apple의 오류 코드로 확실히 구분할 수 없으므로 어떤 실패든 30일까지는 재시도합니다. */
   private void handleFailure(PendingRevocation pending, RuntimeException e) {
     Instant now = clock.instant();
     Duration elapsed = Duration.between(pending.requestedAt(), now);
