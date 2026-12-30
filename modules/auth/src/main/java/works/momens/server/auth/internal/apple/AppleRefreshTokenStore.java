@@ -98,12 +98,14 @@ public class AppleRefreshTokenStore {
     return new String(encryptor.decrypt(pending.refreshTokenEnc()), StandardCharsets.UTF_8);
   }
 
+  /** 조회한 뒤 교체된 토큰의 폐기는 미루지 않습니다. */
   public void postponeRevocation(PendingRevocation pending, Instant nextAttemptAt) {
     jdbcClient
         .sql(
             "UPDATE apple_refresh_tokens SET next_revocation_at = :nextAttemptAt"
-                + " WHERE user_id = :userId")
+                + " WHERE user_id = :userId AND refresh_token_enc = :refreshTokenEnc")
         .param("userId", pending.userId())
+        .param("refreshTokenEnc", pending.refreshTokenEnc())
         .param("nextAttemptAt", Timestamp.from(nextAttemptAt))
         .update();
   }
