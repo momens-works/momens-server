@@ -169,11 +169,13 @@ class AppleTokenVerifierTest {
         invalidClaim("email_verified missing", claims -> claims.claim("email_verified", null)));
   }
 
-  @Test
+  @ParameterizedTest
   @DisplayName(
-      "인가 코드 교환으로 발급받은 ID token의 sub가 앱에서 전달한 identity token의 sub와 일치하지 않으면 AUTH_APPLE_TOKEN_INVALID로 거부한다")
-  void rejectsExchangedTokenOfAnotherAccount() throws Exception {
-    String exchangedToken = identityToken(claims -> claims.subject("other-sub"));
+      "인가 코드 교환으로 발급받은 identity token의 sub가 앱에서 전달한 identity token의 sub와 일치하지 않거나 aud가 로그인에 사용한 클라이언트 식별자와 일치하지 않으면 AUTH_APPLE_TOKEN_INVALID로 거부한다")
+  @MethodSource("exchangedTokenMismatches")
+  void rejectsExchangedTokenOfAnotherAccountOrClient(UnaryOperator<JWTClaimsSet.Builder> mismatch)
+      throws Exception {
+    String exchangedToken = identityToken(mismatch);
 
     assertThatThrownBy(() -> verifier.verifyExchangedToken(APP, exchangedToken, "apple-sub"))
         .isInstanceOfSatisfying(
@@ -181,19 +183,17 @@ class AppleTokenVerifierTest {
             e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID));
   }
 
+  static Stream<Arguments> exchangedTokenMismatches() {
+    return Stream.of(
+        invalidClaim("sub", claims -> claims.subject("other-sub")),
+        invalidClaim("aud", claims -> claims.audience(WEB.clientId())));
+  }
+
   @ParameterizedTest
   @DisplayName("지원하는 알림 형식과 대상 클라이언트에 관계없이 동일한 내용의 Apple 계정 변경 알림은 같은 의미로 해석한다")
   @MethodSource("accountDeletedEvents")
   void readsSameNotificationFromEveryKnownFormat(String audience, Object events) throws Exception {
-    String payload =
-        sign(
-            key,
-            new JWTClaimsSet.Builder()
-                .issuer("https://appleid.apple.com")
-                .audience(audience)
-                .issueTime(new Date())
-                .claim("events", events)
-                .build());
+    String payload = notification(audience, events);
 
     assertThat(verifier.verifyNotification(payload))
         .isEqualTo(
@@ -211,6 +211,17 @@ class AppleTokenVerifierTest {
   }
 
   @Test
+  @DisplayName("앱과 웹 이외의 클라이언트에 발급된 Apple 계정 변경 알림은 AUTH_APPLE_TOKEN_INVALID로 거부한다")
+  void rejectsNotificationIssuedToUnknownClient() throws Exception {
+    String payload = notification("works.momens.other", events(Instant.now().getEpochSecond()));
+
+    assertThatThrownBy(() -> verifier.verifyNotification(payload))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID));
+  }
+
+  @Test
   @DisplayName("로그인용 identity token을 계정 변경 알림으로 전달하면 AUTH_APPLE_TOKEN_INVALID로 거부한다")
   void rejectsIdentityTokenSentAsNotification() throws Exception {
     String token = identityToken(UnaryOperator.identity());
@@ -219,6 +230,17 @@ class AppleTokenVerifierTest {
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID));
+  }
+
+  private String notification(String audience, Object events) throws Exception {
+    return sign(
+        key,
+        new JWTClaimsSet.Builder()
+            .issuer("https://appleid.apple.com")
+            .audience(audience)
+            .issueTime(new Date())
+            .claim("events", events)
+            .build());
   }
 
   private static Map<String, Object> events(long eventTime) {

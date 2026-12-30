@@ -3,19 +3,12 @@ package works.momens.server.auth.internal.apple;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Collection;
-import java.util.Collections;
 import java.util.HexFormat;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtClaimNames;
-import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
@@ -35,14 +28,16 @@ public class AppleTokenVerifier {
 
   private static final String ISSUER = "https://appleid.apple.com";
 
+  private final AppleProperties properties;
   private final JwtDecoder decoder;
 
   AppleTokenVerifier(AppleProperties properties) {
+    this.properties = properties;
     this.decoder = properties.isConfigured() ? appleJwtDecoder(properties) : null;
   }
 
   public AppleUserInfo verify(AppleClientRegistration client, String identityToken, String nonce) {
-    Jwt jwt = decodeIssuedTo(client, "identity", identityToken);
+    Jwt jwt = decode("identity", identityToken, List.of(client));
     if (!sha256Hex(nonce).equals(jwt.getClaimAsString("nonce"))) {
       log.warn(
           "apple token rejected: token=identity reason={}",
@@ -65,7 +60,7 @@ public class AppleTokenVerifier {
    */
   public void verifyExchangedToken(
       AppleClientRegistration client, String exchangedIdToken, String sub) {
-    Jwt jwt = decodeIssuedTo(client, "exchanged", exchangedIdToken);
+    Jwt jwt = decode("exchanged", exchangedIdToken, List.of(client));
     if (!sub.equals(jwt.getSubject())) {
       log.warn("apple token rejected: token=exchanged reason=sub mismatch");
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
@@ -73,7 +68,7 @@ public class AppleTokenVerifier {
   }
 
   public AppleAccountNotification verifyNotification(String payload) {
-    Jwt jwt = decode("notification", payload);
+    Jwt jwt = decode("notification", payload, List.of(properties.app(), properties.web()));
     if (!jwt.hasClaim("events")) {
       log.warn("apple token rejected: token=notification reason=events missing");
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
@@ -81,21 +76,13 @@ public class AppleTokenVerifier {
     return AppleAccountNotification.from(jwt);
   }
 
-  private Jwt decodeIssuedTo(AppleClientRegistration client, String tokenType, String token) {
-    Jwt jwt = decode(tokenType, token);
-    if (!jwt.getAudience().contains(client.clientId())) {
-      log.warn("apple token rejected: token={} reason=audience mismatch", tokenType);
-      throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
-    }
-    return jwt;
-  }
-
-  private Jwt decode(String tokenType, String token) {
+  private Jwt decode(String tokenType, String token, List<AppleClientRegistration> allowedClients) {
     if (decoder == null) {
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_UNCONFIGURED);
     }
+    Jwt jwt;
     try {
-      return decoder.decode(token);
+      jwt = decoder.decode(token);
     } catch (BadJwtException e) {
       // 서명 검증 전에 발생한 예외의 메시지에는 외부에서 전달한 토큰의 값이 포함될 수 있으므로, 미리 정의한 거부 사유만 기록합니다.
       String reason =
@@ -108,27 +95,24 @@ public class AppleTokenVerifier {
       log.warn("apple public key lookup failed: {}", e.getMessage());
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_EXCHANGE_FAILED);
     }
+    List<String> audience = jwt.getAudience();
+    if (audience == null
+        || allowedClients.stream()
+            .map(AppleClientRegistration::clientId)
+            .filter(StringUtils::hasText)
+            .noneMatch(audience::contains)) {
+      log.warn("apple token rejected: token={} reason=audience mismatch", tokenType);
+      throw new BusinessException(AuthErrorCode.AUTH_APPLE_TOKEN_INVALID);
+    }
+    return jwt;
   }
 
   private static JwtDecoder appleJwtDecoder(AppleProperties properties) {
     NimbusJwtDecoder jwtDecoder = NimbusJwtDecoder.withJwkSetUri(properties.jwkSetUri()).build();
     jwtDecoder.setJwtValidator(
         new DelegatingOAuth2TokenValidator<>(
-            new JwtTimestampValidator(),
-            new JwtIssuerValidator(ISSUER),
-            issuedToAppOrWeb(properties)));
+            new JwtTimestampValidator(), new JwtIssuerValidator(ISSUER)));
     return jwtDecoder;
-  }
-
-  private static OAuth2TokenValidator<Jwt> issuedToAppOrWeb(AppleProperties properties) {
-    Set<String> clientIds =
-        Stream.of(properties.app(), properties.web())
-            .map(AppleClientRegistration::clientId)
-            .filter(StringUtils::hasText)
-            .collect(Collectors.toUnmodifiableSet());
-    return new JwtClaimValidator<Collection<String>>(
-        JwtClaimNames.AUD,
-        audiences -> audiences != null && !Collections.disjoint(audiences, clientIds));
   }
 
   private static String sha256Hex(String value) {
