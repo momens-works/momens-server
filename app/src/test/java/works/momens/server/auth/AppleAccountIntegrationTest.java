@@ -168,17 +168,22 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
             jdbcTemplate.queryForObject(
                 "SELECT name FROM users WHERE id = ?", String.class, userId))
         .isEqualTo("first login name");
-    byte[] encrypted =
-        jdbcTemplate.queryForObject(
-            "SELECT refresh_token_enc FROM apple_refresh_tokens WHERE user_id = ? AND client_id = ?",
-            byte[].class,
-            userId,
-            CLIENT_ID);
-    byte[] decrypted =
-        AesGcmBytesEncryptor.withSecretKey(new SecretKeySpec(TOKEN_KEY, "AES"))
-            .build()
-            .decrypt(encrypted);
-    assertThat(new String(decrypted, StandardCharsets.UTF_8)).isEqualTo("second-refresh");
+    assertThat(appleTokenOf(userId, CLIENT_ID)).isEqualTo("second-refresh");
+  }
+
+  @Test
+  @DisplayName("동일한 사용자가 앱에서 다시 로그인하더라도 웹에서 발급받은 Apple refresh token은 유지된다")
+  void reloginOnOneClientKeepsAppleTokenOfOtherClient() {
+    UUID userId = UUID.randomUUID();
+    AppleClientRegistration app = new AppleClientRegistration(CLIENT_ID, null);
+    AppleClientRegistration web = new AppleClientRegistration("works.momens.test.web", null);
+
+    appleRefreshTokenStore.save(userId, app, "first-app-refresh");
+    appleRefreshTokenStore.save(userId, web, "web-refresh");
+    appleRefreshTokenStore.save(userId, app, "second-app-refresh");
+
+    assertThat(appleTokenOf(userId, app.clientId())).isEqualTo("second-app-refresh");
+    assertThat(appleTokenOf(userId, web.clientId())).isEqualTo("web-refresh");
   }
 
   @Test
@@ -520,6 +525,20 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
         post("/api/auth/apple/notifications")
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"payload\":\"%s\"}".formatted(payload)));
+  }
+
+  private String appleTokenOf(UUID userId, String clientId) {
+    byte[] encrypted =
+        jdbcTemplate.queryForObject(
+            "SELECT refresh_token_enc FROM apple_refresh_tokens WHERE user_id = ? AND client_id = ?",
+            byte[].class,
+            userId,
+            clientId);
+    byte[] decrypted =
+        AesGcmBytesEncryptor.withSecretKey(new SecretKeySpec(TOKEN_KEY, "AES"))
+            .build()
+            .decrypt(encrypted);
+    return new String(decrypted, StandardCharsets.UTF_8);
   }
 
   private Integer countAppleTokens(String sub) {
