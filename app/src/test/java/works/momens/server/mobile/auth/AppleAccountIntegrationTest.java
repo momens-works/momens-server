@@ -3,6 +3,8 @@ package works.momens.server.mobile.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -32,14 +34,18 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -59,9 +65,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import works.momens.server.accountdeletion.AccountDeletion;
 import works.momens.server.auth.MobileAuthService;
 import works.momens.server.auth.internal.apple.AppleRefreshTokenStore;
+import works.momens.server.auth.internal.application.AppleTokenRevocationService;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.user.IdentityProvider;
+import works.momens.server.user.UserProfile;
+import works.momens.server.user.UserService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -75,6 +86,8 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
   private static final byte[] TOKEN_KEY = new byte[32];
   private static final RSAKey APPLE_KEY;
   private static final HttpServer APPLE_SERVER;
+  private static final List<String> REVOKE_REQUESTS = new CopyOnWriteArrayList<>();
+  private static volatile int revokeStatus;
 
   static {
     new SecureRandom().nextBytes(TOKEN_KEY);
@@ -88,6 +101,7 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
         "/auth/keys",
         exchange -> respond(exchange, new JWKSet(APPLE_KEY.toPublicJWK()).toString()));
     APPLE_SERVER.createContext("/auth/token", AppleAccountIntegrationTest::exchangeCode);
+    APPLE_SERVER.createContext("/auth/revoke", AppleAccountIntegrationTest::revokeToken);
     APPLE_SERVER.start();
   }
 
@@ -95,7 +109,10 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired private JdbcTemplate jdbcTemplate;
   @Autowired private MobileAuthService mobileAuthService;
   @Autowired private PlatformTransactionManager transactionManager;
+  @Autowired private AccountDeletion accountDeletion;
+  @Autowired private AppleTokenRevocationService appleTokenRevocationService;
   @MockitoSpyBean private AppleRefreshTokenStore appleRefreshTokenStore;
+  @MockitoSpyBean private UserService userService;
 
   @DynamicPropertySource
   static void appleProperties(DynamicPropertyRegistry registry) throws JOSEException {
@@ -114,6 +131,14 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
         "momens.auth.apple.token-key", () -> Base64.getEncoder().encodeToString(TOKEN_KEY));
     registry.add("momens.auth.apple.jwk-set-uri", () -> appleUri + "/auth/keys");
     registry.add("momens.auth.apple.token-uri", () -> appleUri + "/auth/token");
+    registry.add("momens.auth.apple.revoke-uri", () -> appleUri + "/auth/revoke");
+  }
+
+  @BeforeEach
+  void resetRevocation() {
+    revokeStatus = 200;
+    REVOKE_REQUESTS.clear();
+    jdbcTemplate.update("DELETE FROM apple_refresh_tokens");
   }
 
   @AfterAll
@@ -296,6 +321,114 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
     refresh(refreshedToken.get()).andExpect(status().isUnauthorized());
   }
 
+  @Test
+  @DisplayName("탈퇴한 사용자의 Apple 토큰만 폐기하고 DB에서 지운다")
+  void revokesTokenOfDeletedAccountOnly() throws Exception {
+    UUID deleted = loginAndGetUserId("deleted-sub", "deleted-refresh");
+    UUID active = loginAndGetUserId("active-sub", "active-refresh");
+
+    accountDeletion.delete(deleted, Set.of());
+    assertThat(REVOKE_REQUESTS).isEmpty();
+    appleTokenRevocationService.revokeDue();
+
+    assertThat(REVOKE_REQUESTS).singleElement().asString().contains("token=deleted-refresh");
+    assertThat(countAppleTokens(deleted)).isZero();
+    assertThat(countAppleTokens(active)).isOne();
+  }
+
+  @Test
+  @DisplayName("Apple이 폐기 요청을 처리하지 못해도 탈퇴는 완료되고, 재시도 시각이 지나면 다시 요청한다")
+  void retriesFailedRevocation() throws Exception {
+    UUID userId = loginAndGetUserId("retry-sub", "retry-refresh");
+    revokeStatus = 503;
+
+    accountDeletion.delete(userId, Set.of());
+    appleTokenRevocationService.revokeDue();
+    appleTokenRevocationService.revokeDue();
+
+    assertThat(userService.isDeleted(userId)).isTrue();
+    assertThat(REVOKE_REQUESTS).hasSize(1);
+    assertThat(countAppleTokens(userId)).isOne();
+
+    revokeStatus = 200;
+    makeRevocationDue(userId, Duration.ofMinutes(1));
+    appleTokenRevocationService.revokeDue();
+
+    assertThat(REVOKE_REQUESTS).hasSize(2);
+    assertThat(countAppleTokens(userId)).isZero();
+  }
+
+  @Test
+  @DisplayName("탈퇴한 지 30일이 지나도 폐기하지 못하면 토큰을 지운다")
+  void abandonsRevocationAfterThirtyDays() throws Exception {
+    UUID userId = loginAndGetUserId("abandoned-sub", "abandoned-refresh");
+    revokeStatus = 400;
+    accountDeletion.delete(userId, Set.of());
+
+    makeRevocationDue(userId, Duration.ofDays(29));
+    appleTokenRevocationService.revokeDue();
+    assertThat(countAppleTokens(userId)).isOne();
+
+    makeRevocationDue(userId, Duration.ofDays(30));
+    appleTokenRevocationService.revokeDue();
+    assertThat(countAppleTokens(userId)).isZero();
+  }
+
+  @Test
+  @DisplayName("복호화할 수 없는 토큰이 있어도 다른 토큰은 폐기한다")
+  void undecryptableTokenDoesNotBlockOthers() throws Exception {
+    UUID broken = loginAndGetUserId("broken-sub", "broken-refresh");
+    UUID healthy = loginAndGetUserId("healthy-sub", "healthy-refresh");
+    accountDeletion.delete(broken, Set.of());
+    accountDeletion.delete(healthy, Set.of());
+    jdbcTemplate.update(
+        "UPDATE apple_refresh_tokens SET refresh_token_enc = ? WHERE user_id = ?",
+        new byte[64],
+        broken);
+
+    appleTokenRevocationService.revokeDue();
+
+    assertThat(countAppleTokens(broken)).isOne();
+    assertThat(countAppleTokens(healthy)).isZero();
+  }
+
+  @Test
+  @DisplayName("Apple 로그인 중에 탈퇴가 끝나면 로그인을 거부하고 새로 받은 Apple 토큰도 폐기한다")
+  void revokesTokenSavedAfterDeletion() throws Exception {
+    UUID userId = loginAndGetUserId("overlap-sub", "old-refresh");
+    doAnswer(
+            invocation -> {
+              UserProfile user = (UserProfile) invocation.callRealMethod();
+              accountDeletion.delete(user.id(), Set.of());
+              appleTokenRevocationService.revokeDue();
+              return user;
+            })
+        .when(userService)
+        .findOrCreateByIdentity(eq(IdentityProvider.APPLE), eq("overlap-sub"), any(), any(), any());
+
+    login("overlap-sub", codeFor("overlap-sub", "new-refresh"), "")
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.error.code").value("AUTH_ACCOUNT_DELETED"));
+    appleTokenRevocationService.revokeDue();
+
+    assertThat(REVOKE_REQUESTS).hasSize(2);
+    assertThat(REVOKE_REQUESTS.getLast()).contains("token=new-refresh");
+    assertThat(countAppleTokens(userId)).isZero();
+  }
+
+  private UUID loginAndGetUserId(String sub, String appleRefreshToken) throws Exception {
+    login(sub, codeFor(sub, appleRefreshToken), "").andExpect(status().isOk());
+    return userIdOf(sub);
+  }
+
+  private void makeRevocationDue(UUID userId, Duration sinceRequested) {
+    jdbcTemplate.update(
+        "UPDATE apple_refresh_tokens SET next_revocation_at = NOW() - INTERVAL '1 second',"
+            + " revocation_requested_at = NOW() - make_interval(secs => ?) WHERE user_id = ?",
+        (double) sinceRequested.toSeconds(),
+        userId);
+  }
+
   private void awaitLockWaiter() {
     await()
         .pollInSameThread()
@@ -332,10 +465,12 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   private Integer countAppleTokens(String sub) {
+    return countAppleTokens(userIdOf(sub));
+  }
+
+  private Integer countAppleTokens(UUID userId) {
     return jdbcTemplate.queryForObject(
-        "SELECT count(*) FROM apple_refresh_tokens WHERE user_id = ?",
-        Integer.class,
-        userIdOf(sub));
+        "SELECT count(*) FROM apple_refresh_tokens WHERE user_id = ?", Integer.class, userId);
   }
 
   private ResultActions login(String sub, String code, String name) throws Exception {
@@ -379,6 +514,13 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
         {"access_token":"access","refresh_token":"%s","id_token":"%s"}\
         """
             .formatted(subAndRefreshToken[1], idToken(subAndRefreshToken[0], null)));
+  }
+
+  private static void revokeToken(HttpExchange exchange) throws IOException {
+    REVOKE_REQUESTS.add(
+        new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+    exchange.sendResponseHeaders(revokeStatus, -1);
+    exchange.close();
   }
 
   private static String idToken(String sub, String nonce) {
