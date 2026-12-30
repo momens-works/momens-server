@@ -12,11 +12,13 @@ import org.springframework.security.crypto.encrypt.AesGcmBytesEncryptor;
 import org.springframework.security.crypto.encrypt.BytesEncryptor;
 import org.springframework.stereotype.Repository;
 import works.momens.server.auth.AuthErrorCode;
+import works.momens.server.auth.internal.config.AppleClientRegistration;
 import works.momens.server.auth.internal.config.AppleProperties;
 import works.momens.server.common.api.BusinessException;
 
 /**
- * 회원 탈퇴 시 Apple 계정과의 연결을 해제하는 데 필요한 refresh token을 관리합니다.
+ * 회원 탈퇴 시 Apple 계정과의 연결을 해제하는 데 필요한 refresh token을 관리합니다. 동일한 사용자가 여러 클라이언트에서 로그인하더라도 각 클라이언트에서
+ * 발급받은 최신 토큰을 독립적으로 유지합니다.
  *
  * <p>동일한 사용자의 로그인 요청이 동시에 들어오더라도 refresh token이 중복 저장되지 않도록 단일 UPSERT 문으로 처리합니다. JPA에서 UPSERT를 직접
  * 지원하지 않으므로 SQL을 사용합니다. 토큰을 교체해도 폐기 표시는 유지합니다.
@@ -30,9 +32,9 @@ public class AppleRefreshTokenStore {
   private static final int KEY_BYTES = 32;
   private static final String UPSERT =
       """
-      INSERT INTO apple_refresh_tokens (user_id, refresh_token_enc)
-      VALUES (:userId, :refreshTokenEnc)
-      ON CONFLICT (user_id)
+      INSERT INTO apple_refresh_tokens (user_id, client_id, refresh_token_enc)
+      VALUES (:userId, :clientId, :refreshTokenEnc)
+      ON CONFLICT (user_id, client_id)
       DO UPDATE SET
           refresh_token_enc = EXCLUDED.refresh_token_enc,
           updated_at = NOW()
@@ -46,13 +48,14 @@ public class AppleRefreshTokenStore {
     this.encryptor = properties.isConfigured() ? encryptor(properties.tokenKey()) : null;
   }
 
-  public void save(UUID userId, String refreshToken) {
+  public void save(UUID userId, AppleClientRegistration client, String refreshToken) {
     if (encryptor == null) {
       throw new BusinessException(AuthErrorCode.AUTH_APPLE_UNCONFIGURED);
     }
     jdbcClient
         .sql(UPSERT)
         .param("userId", userId)
+        .param("clientId", client.clientId())
         .param("refreshTokenEnc", encryptor.encrypt(refreshToken.getBytes(StandardCharsets.UTF_8)))
         .update();
   }

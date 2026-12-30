@@ -41,15 +41,15 @@ class AppleLoginService {
     UserProfile user =
         userService.findOrCreateByIdentity(
             IdentityProvider.APPLE, appleUser.sub(), appleUser.email(), command.name(), null);
-    saveAppleToken(user.id(), appleTokens.refreshToken());
+    saveAppleToken(user.id(), app, appleTokens.refreshToken());
     return user;
   }
 
   /** 로그인하는 사이에 탈퇴가 끝났다면 새로 받은 토큰도 폐기되도록 함께 표시합니다. */
-  private void saveAppleToken(UUID userId, String refreshToken) {
+  private void saveAppleToken(UUID userId, AppleClientRegistration client, String refreshToken) {
     transactionTemplate.executeWithoutResult(status -> {
       boolean active = userService.preventDeletionIfActive(userId);
-      refreshTokenStore.save(userId, refreshToken);
+      refreshTokenStore.save(userId, client, refreshToken);
       if (!active) {
         tokenRevocation.request(userId);
       }
