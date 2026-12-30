@@ -1,4 +1,4 @@
-package works.momens.server.mobile.auth;
+package works.momens.server.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -69,9 +69,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.accountdeletion.AccountDeletion;
-import works.momens.server.auth.MobileAuthService;
 import works.momens.server.auth.internal.apple.AppleRefreshTokenStore;
 import works.momens.server.auth.internal.application.AppleTokenRevocationService;
+import works.momens.server.auth.internal.config.AppleClientRegistration;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.user.IdentityProvider;
 import works.momens.server.user.UserProfile;
@@ -170,9 +170,10 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
         .isEqualTo("first login name");
     byte[] encrypted =
         jdbcTemplate.queryForObject(
-            "SELECT refresh_token_enc FROM apple_refresh_tokens WHERE user_id = ?",
+            "SELECT refresh_token_enc FROM apple_refresh_tokens WHERE user_id = ? AND client_id = ?",
             byte[].class,
-            userId);
+            userId,
+            CLIENT_ID);
     byte[] decrypted =
         AesGcmBytesEncryptor.withSecretKey(new SecretKeySpec(TOKEN_KEY, "AES"))
             .build()
@@ -202,7 +203,7 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
   void failsLoginWithoutIssuingSessionWhenAppleRefreshTokenIsNotSaved() throws Exception {
     doThrow(new DataAccessResourceFailureException("save failed"))
         .when(appleRefreshTokenStore)
-        .save(any(), any());
+        .save(any(), any(), any());
 
     login("unsaved-sub", codeFor("unsaved-sub", "unsaved-refresh"), "")
         .andExpect(status().isInternalServerError());
@@ -389,7 +390,10 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID userId = loginAndGetUserId(sub, "old-refresh");
     accountDeletion.delete(userId, Set.of());
     revokeStatus = firstStatus;
-    onRevoke = () -> appleRefreshTokenStore.save(userId, "new-refresh");
+    onRevoke =
+        () ->
+            appleRefreshTokenStore.save(
+                userId, new AppleClientRegistration(CLIENT_ID, null), "new-refresh");
 
     appleTokenRevocationService.revokeDue();
     assertThat(countAppleTokens(userId)).isOne();
