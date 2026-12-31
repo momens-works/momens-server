@@ -37,6 +37,8 @@ class SecurityConfig {
     "/api/auth/apple/notifications",
     "/api/auth/google/login",
     "/api/auth/google/callback",
+    "/api/auth/apple/login",
+    "/api/auth/apple/callback",
     "/api/auth/refresh",
     "/api/auth/logout",
     "/api/auth/web/refresh",

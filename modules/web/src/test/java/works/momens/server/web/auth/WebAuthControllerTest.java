@@ -19,6 +19,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -115,6 +116,25 @@ class WebAuthControllerTest {
 
     assertThat(result.getResponse().getHeaders("Set-Cookie"))
         .containsExactly("access_token=access-jwt; Path=/; HttpOnly");
+  }
+
+  @Test
+  @DisplayName("Apple 인증 결과에 포함된 code, state, user, error를 누락하거나 변경하지 않고 인증 처리에 전달한다")
+  void appleCallbackPassesFormFieldsToAuth() throws Exception {
+    when(webAuthSession.completeAppleLogin(
+            any(), eq("auth-code"), eq("state-xyz"), eq("user-json"), eq("error-code")))
+        .thenReturn(new WebAuthRedirect(List.of(), SUCCESS_URI));
+
+    mockMvc
+        .perform(
+            post("/api/auth/apple/callback")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .header(API_VERSION_HEADER, API_VERSION)
+                .param("code", "auth-code")
+                .param("state", "state-xyz")
+                .param("user", "user-json")
+                .param("error", "error-code"))
+        .andExpect(redirectedUrl(SUCCESS_URI));
   }
 
   @Test
