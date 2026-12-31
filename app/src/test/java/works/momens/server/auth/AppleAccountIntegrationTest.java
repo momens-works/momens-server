@@ -7,8 +7,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
@@ -25,6 +28,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
@@ -46,6 +50,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,6 +64,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.crypto.encrypt.AesGcmBytesEncryptor;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -68,6 +74,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.util.UriComponentsBuilder;
 import works.momens.server.accountdeletion.AccountDeletion;
 import works.momens.server.auth.internal.apple.AppleRefreshTokenStore;
 import works.momens.server.auth.internal.application.AppleTokenRevocationService;
@@ -132,6 +140,10 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
             + "\n-----END PRIVATE KEY-----";
     String appleUri = "http://127.0.0.1:" + APPLE_SERVER.getAddress().getPort();
     registry.add("momens.auth.apple.client-id", () -> CLIENT_ID);
+    registry.add("momens.auth.apple.web.client-id", () -> WEB_CLIENT_ID);
+    registry.add(
+        "momens.auth.apple.web.redirect-uri",
+        () -> "https://api.example.com/api/auth/apple/callback");
     registry.add("momens.auth.apple.team-id", () -> "test-team-id");
     registry.add("momens.auth.apple.key-id", () -> "test-key-id");
     registry.add("momens.auth.apple.private-key", () -> privateKey);
@@ -186,6 +198,52 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
 
     assertThat(appleTokenOf(userId, CLIENT_ID)).isEqualTo("second-app-refresh");
     assertThat(appleTokenOf(userId, WEB_CLIENT_ID)).isEqualTo("web-refresh");
+  }
+
+  @Test
+  @DisplayName(
+      "앱에서 가입한 사용자가 웹에서도 동일한 Apple 계정으로 로그인하면 기존 모먼스 계정으로 웹 세션을 발급하고 앱과 웹에서 발급받은 Apple refresh token을 모두 유지한다")
+  void webLoginIssuesSessionOfAccountCreatedInApp() throws Exception {
+    login("web-sub", codeFor("web-sub", "app-refresh"), "").andExpect(status().isOk());
+    UUID userId = userIdOf("web-sub");
+    WebLogin webLogin = startWebLogin();
+
+    Cookie[] sessionCookies =
+        completeWebLogin(
+                webLogin.cookies(),
+                codeFor("web-sub", "web-refresh", webLogin.nonce()),
+                webLogin.state())
+            .andExpect(redirectedUrl("http://localhost:3000/auth/success"))
+            .andReturn()
+            .getResponse()
+            .getCookies();
+
+    assertThat(webLogin.cookies())
+        .isNotEmpty()
+        .allMatch(cookie -> cookie.getSecure() && "None".equals(cookie.getAttribute("SameSite")));
+    mockMvc
+        .perform(get("/api/me").cookie(sessionCookies))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.user.id").value(userId.toString()));
+    assertThat(appleTokenOf(userId, CLIENT_ID)).isEqualTo("app-refresh");
+    assertThat(appleTokenOf(userId, WEB_CLIENT_ID)).isEqualTo("web-refresh");
+  }
+
+  @Test
+  @DisplayName("다른 로그인 요청의 state 또는 인가 코드가 전달되면 인증을 거부하고 웹 세션을 발급하지 않는다")
+  void rejectsStateOrCodeOfAnotherWebLogin() throws Exception {
+    WebLogin webLogin = startWebLogin();
+    WebLogin otherLogin = startWebLogin();
+    String otherCode = codeFor("other-web-sub", "web-refresh", otherLogin.nonce());
+
+    completeWebLogin(webLogin.cookies(), otherCode, otherLogin.state())
+        .andExpect(redirectedUrl("http://localhost:3000/auth/failure?error=invalid_state"))
+        .andExpect(cookie().doesNotExist("access_token"))
+        .andExpect(cookie().doesNotExist("refresh_token"));
+    completeWebLogin(webLogin.cookies(), otherCode, webLogin.state())
+        .andExpect(redirectedUrl("http://localhost:3000/auth/failure?error=apple_error"))
+        .andExpect(cookie().doesNotExist("access_token"))
+        .andExpect(cookie().doesNotExist("refresh_token"));
   }
 
   @Test
@@ -565,7 +623,31 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
                 """
                 {"identity_token":"%s","authorization_code":"%s","nonce":"%s","name":"%s"}\
                 """
-                    .formatted(idToken(sub, NONCE_SHA256), code, NONCE, name)));
+                    .formatted(idToken(CLIENT_ID, sub, NONCE_SHA256), code, NONCE, name)));
+  }
+
+  private WebLogin startWebLogin() throws Exception {
+    MockHttpServletResponse response =
+        mockMvc
+            .perform(get("/api/auth/apple/login"))
+            .andExpect(status().isFound())
+            .andReturn()
+            .getResponse();
+    MultiValueMap<String, String> authorization =
+        UriComponentsBuilder.fromUriString(response.getRedirectedUrl()).build().getQueryParams();
+    return new WebLogin(
+        response.getCookies(), authorization.getFirst("state"), authorization.getFirst("nonce"));
+  }
+
+  private ResultActions completeWebLogin(Cookie[] cookies, String code, String state)
+      throws Exception {
+    return mockMvc.perform(
+        post("/api/auth/apple/callback")
+            .header("Origin", "https://appleid.apple.com")
+            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+            .param("code", code)
+            .param("state", state)
+            .cookie(cookies));
   }
 
   private UUID userIdOf(String sub) {
@@ -579,25 +661,31 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
     return sub + ":" + refreshToken;
   }
 
+  private static String codeFor(String sub, String refreshToken, String nonce) {
+    return codeFor(sub, refreshToken) + ":" + nonce;
+  }
+
   private static String emailOf(String sub) {
     return sub + "@example.com";
   }
 
   private static void exchangeCode(HttpExchange exchange) throws IOException {
     String form = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-    String code =
+    Map<String, String> parameters =
         Arrays.stream(form.split("&"))
-            .filter(parameter -> parameter.startsWith("code="))
-            .map(parameter -> URLDecoder.decode(parameter.substring(5), StandardCharsets.UTF_8))
-            .findFirst()
-            .orElseThrow();
-    String[] subAndRefreshToken = code.split(":");
+            .map(parameter -> parameter.split("=", 2))
+            .collect(
+                Collectors.toMap(
+                    parameter -> parameter[0],
+                    parameter -> URLDecoder.decode(parameter[1], StandardCharsets.UTF_8)));
+    String[] code = parameters.get("code").split(":");
+    String nonce = code.length > 2 ? code[2] : null;
     respond(
         exchange,
         """
         {"access_token":"access","refresh_token":"%s","id_token":"%s"}\
         """
-            .formatted(subAndRefreshToken[1], idToken(subAndRefreshToken[0], null)));
+            .formatted(code[1], idToken(parameters.get("client_id"), code[0], nonce)));
   }
 
   private static void revokeToken(HttpExchange exchange) throws IOException {
@@ -608,13 +696,13 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
     exchange.close();
   }
 
-  private static String idToken(String sub, String nonce) {
+  private static String idToken(String clientId, String sub, String nonce) {
     Instant now = Instant.now();
     return sign(
         APPLE_KEY,
         new JWTClaimsSet.Builder()
             .issuer("https://appleid.apple.com")
-            .audience(CLIENT_ID)
+            .audience(clientId)
             .subject(sub)
             .claim("email", emailOf(sub))
             .claim("email_verified", true)
@@ -659,4 +747,6 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
     exchange.getResponseBody().write(body);
     exchange.close();
   }
+
+  private record WebLogin(Cookie[] cookies, String state, String nonce) {}
 }

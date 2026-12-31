@@ -69,17 +69,19 @@ class OpenApiSecuritySchemeTest extends AbstractPostgresIntegrationTest {
     JsonNode paths = apiDocs().path("paths");
 
     Map<String, String> publicEndpoints =
-        Map.of(
-            "/api/auth/google/token", "post",
-            "/api/auth/apple/token", "post",
-            "/api/auth/apple/notifications", "post",
-            "/api/auth/refresh", "post",
-            "/api/auth/logout", "post",
-            "/api/auth/google/login", "get",
-            "/api/auth/google/callback", "get",
-            "/api/auth/web/refresh", "post",
-            "/api/auth/web/logout", "post",
-            "/api/mobile/app-update", "get");
+        Map.ofEntries(
+            Map.entry("/api/auth/google/token", "post"),
+            Map.entry("/api/auth/apple/token", "post"),
+            Map.entry("/api/auth/apple/notifications", "post"),
+            Map.entry("/api/auth/refresh", "post"),
+            Map.entry("/api/auth/logout", "post"),
+            Map.entry("/api/auth/google/login", "get"),
+            Map.entry("/api/auth/google/callback", "get"),
+            Map.entry("/api/auth/apple/login", "get"),
+            Map.entry("/api/auth/apple/callback", "post"),
+            Map.entry("/api/auth/web/refresh", "post"),
+            Map.entry("/api/auth/web/logout", "post"),
+            Map.entry("/api/mobile/app-update", "get"));
 
     for (Map.Entry<String, String> endpoint : publicEndpoints.entrySet()) {
       JsonNode security = paths.path(endpoint.getKey()).path(endpoint.getValue()).path("security");

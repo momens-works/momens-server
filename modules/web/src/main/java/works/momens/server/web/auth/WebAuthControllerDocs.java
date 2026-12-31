@@ -17,8 +17,7 @@ import works.momens.server.common.api.CommonErrorCode;
 /**
  * 웹 인증(Authorization Code 로그인 + 쿠키 세션) OpenAPI 문서.
  *
- * <p>네 엔드포인트 모두 공개이므로(SecurityConfig의 공개 체인) OpenApiConfig가 적용한 전역 Bearer 요구에서
- * {@code @SecurityRequirements}(빈 값)로 제외합니다.
+ * <p>모든 엔드포인트는 모먼스 인증 없이 호출할 수 있으므로 OpenAPI 명세의 전역 Bearer 인증 요구 사항에서 제외합니다.
  */
 @Tag(name = "Auth", description = "인증 API")
 interface WebAuthControllerDocs {
@@ -54,6 +53,42 @@ interface WebAuthControllerDocs {
   void googleCallback(
       String code,
       String state,
+      @Parameter(hidden = true) HttpServletRequest request,
+      HttpServletResponse response)
+      throws IOException;
+
+  @Operation(
+      operationId = "startAppleLogin",
+      summary = "웹 Apple 로그인 시작",
+      description =
+          "Apple 인증 결과를 검증하는 데 필요한 state와 nonce 쿠키를 설정하고 Apple 인증 화면으로 리다이렉트합니다."
+              + " 로그인을 시작할 수 없는 경우에는 `failure-uri`로 리다이렉트하며 `?error=server_error`를 전달합니다.")
+  @ApiResponse(responseCode = "302", description = "Apple 인증 화면 또는 로그인 실패 URL로 리다이렉트")
+  @SecurityRequirements
+  void appleLogin(HttpServletResponse response) throws IOException;
+
+  @Operation(
+      operationId = "completeAppleLogin",
+      summary = "웹 Apple 로그인 완료",
+      description =
+          """
+          Apple 인증 결과를 검증하고 웹 세션을 발급합니다. 웹 클라이언트가 직접 호출하는 API가 아니며, 사용자가 Apple 인증을 완료하거나 취소하면 브라우저를 통해 인증 결과가 전달됩니다.
+
+          로그인에 성공하면 access token과 refresh token을 HttpOnly 쿠키로 설정하고 `success-uri`로 리다이렉트합니다. 로그인에 실패하면 `failure-uri`로 리다이렉트하며, `error` 쿼리 파라미터로 다음 값 중 하나를 전달합니다.
+
+          - `access_denied`: 사용자가 Apple 인증을 취소한 경우
+          - `invalid_state`: state 쿠키, nonce 쿠키, state 또는 code가 누락되었거나 state가 일치하지 않는 경우
+          - `email_not_verified`: Apple 계정의 이메일 인증이 완료되지 않은 경우
+          - `apple_error`: 인가 코드 교환 또는 identity token 검증에 실패한 경우
+          - `server_error`: 웹 Apple 로그인 설정이 누락되었거나 그 외의 오류가 발생한 경우\
+          """)
+  @ApiResponse(responseCode = "302", description = "로그인 결과에 따라 성공 또는 실패 URL로 리다이렉트")
+  @SecurityRequirements
+  void appleCallback(
+      String code,
+      String state,
+      String user,
+      String error,
       @Parameter(hidden = true) HttpServletRequest request,
       HttpServletResponse response)
       throws IOException;

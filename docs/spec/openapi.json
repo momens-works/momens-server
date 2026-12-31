@@ -5383,6 +5383,87 @@
         ]
       }
     },
+    "/api/auth/apple/callback" : {
+      "post" : {
+        "description" : "Apple 인증 결과를 검증하고 웹 세션을 발급합니다. 웹 클라이언트가 직접 호출하는 API가 아니며, 사용자가 Apple 인증을 완료하거나 취소하면 브라우저를 통해 인증 결과가 전달됩니다.\n\n로그인에 성공하면 access token과 refresh token을 HttpOnly 쿠키로 설정하고 `success-uri`로 리다이렉트합니다. 로그인에 실패하면 `failure-uri`로 리다이렉트하며, `error` 쿼리 파라미터로 다음 값 중 하나를 전달합니다.\n\n- `access_denied`: 사용자가 Apple 인증을 취소한 경우\n- `invalid_state`: state 쿠키, nonce 쿠키, state 또는 code가 누락되었거나 state가 일치하지 않는 경우\n- `email_not_verified`: Apple 계정의 이메일 인증이 완료되지 않은 경우\n- `apple_error`: 인가 코드 교환 또는 identity token 검증에 실패한 경우\n- `server_error`: 웹 Apple 로그인 설정이 누락되었거나 그 외의 오류가 발생한 경우",
+        "operationId" : "completeAppleLogin",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/x-www-form-urlencoded" : {
+              "schema" : {
+                "properties" : {
+                  "code" : {
+                    "type" : "string"
+                  },
+                  "error" : {
+                    "type" : "string"
+                  },
+                  "state" : {
+                    "type" : "string"
+                  },
+                  "user" : {
+                    "type" : "string"
+                  }
+                },
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "302" : {
+            "description" : "로그인 결과에 따라 성공 또는 실패 URL로 리다이렉트"
+          }
+        },
+        "security" : [ ],
+        "summary" : "웹 Apple 로그인 완료",
+        "tags" : [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/apple/login" : {
+      "get" : {
+        "description" : "Apple 인증 결과를 검증하는 데 필요한 state와 nonce 쿠키를 설정하고 Apple 인증 화면으로 리다이렉트합니다. 로그인을 시작할 수 없는 경우에는 `failure-uri`로 리다이렉트하며 `?error=server_error`를 전달합니다.",
+        "operationId" : "startAppleLogin",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "302" : {
+            "description" : "Apple 인증 화면 또는 로그인 실패 URL로 리다이렉트"
+          }
+        },
+        "security" : [ ],
+        "summary" : "웹 Apple 로그인 시작",
+        "tags" : [
+          "Auth"
+        ]
+      }
+    },
     "/api/auth/apple/notifications" : {
       "post" : {
         "description" : "Apple 서버에서 계정 변경 알림을 전달하기 위해 호출하는 API입니다. 사용자가 Apple 계정과 모먼스의 연결을 해제하거나 Apple 계정을 삭제하면, 알림 발생 시각까지 로그인한 모든 세션의 토큰 재발급을 차단하고 해당 시각까지 저장된 Apple refresh token을 삭제합니다. 이미 발급된 access token은 만료될 때까지 사용할 수 있습니다. 이메일 전달 설정 변경 알림, 지원하지 않는 유형의 알림, 연결된 모먼스 계정이 없는 알림은 데이터를 변경하지 않습니다. Apple은 HTTP 200 이외의 응답을 받으면 알림을 다시 전송하므로, 응답 본문이 없더라도 HTTP 204 대신 HTTP 200을 반환합니다.",
