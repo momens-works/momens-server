@@ -38,13 +38,13 @@ class WebAuthSessionImpl implements WebAuthSession {
   private final AuthProperties properties;
 
   @Override
-  public WebAuthRedirect startLogin(String prompt) {
+  public WebAuthRedirect startGoogleLogin(String prompt) {
     try {
-      WebAuthService.LoginRedirect redirect =
-          webAuthService.startLogin(SELECT_ACCOUNT_PROMPT.equals(prompt));
+      WebAuthService.GoogleLoginRedirect redirect =
+          webAuthService.startGoogleLogin(SELECT_ACCOUNT_PROMPT.equals(prompt));
       return new WebAuthRedirect(
           List.of(
-              cookies.state(redirect.state()).toString(),
+              cookies.googleState(redirect.state()).toString(),
               cookies.pkceVerifier(redirect.codeVerifier()).toString()),
           redirect.authorizationUrl());
     } catch (RuntimeException e) {
@@ -55,14 +55,15 @@ class WebAuthSessionImpl implements WebAuthSession {
   }
 
   @Override
-  public WebAuthRedirect completeLogin(HttpServletRequest request, String code, String state) {
+  public WebAuthRedirect completeGoogleLogin(
+      HttpServletRequest request, String code, String state) {
     // 핸드셰이크 쿠키는 결과와 무관하게 정리합니다.
     List<String> setCookies =
         new ArrayList<>(
-            List.of(cookies.clearState().toString(), cookies.clearPkceVerifier().toString()));
+            List.of(cookies.clearGoogleState().toString(), cookies.clearPkceVerifier().toString()));
     try {
       TokenPair tokens =
-          webAuthService.completeLogin(
+          webAuthService.completeGoogleLogin(
               code,
               state,
               cookies.readState(request).orElse(null),

@@ -33,20 +33,20 @@ public class WebAuthService {
   private final JwtTokenService jwtTokenService;
   private final SecureRandom secureRandom = new SecureRandom();
 
-  public LoginRedirect startLogin(boolean selectAccount) {
+  public GoogleLoginRedirect startGoogleLogin(boolean selectAccount) {
     String state = randomToken();
     String codeVerifier = randomToken();
     String codeChallenge = codeChallenge(codeVerifier);
     String authorizationUrl =
         googleOAuthClient.authorizationUrl(state, codeChallenge, selectAccount);
-    return new LoginRedirect(authorizationUrl, state, codeVerifier);
+    return new GoogleLoginRedirect(authorizationUrl, state, codeVerifier);
   }
 
   /**
    * 콜백의 state/PKCE 핸드셰이크를 검증하고 code를 교환해 WEB 세션 토큰을 발급합니다. state는 쿠키에 보관한 값과 상수시간 비교하며, 불일치·누락은
    * {@link AuthErrorCode#AUTH_OAUTH_STATE_INVALID}로 막습니다.
    */
-  public TokenPair completeLogin(
+  public TokenPair completeGoogleLogin(
       String code, String state, String stateCookie, String codeVerifier) {
     requireValidHandshake(code, state, stateCookie, codeVerifier);
     String googleAccessToken = googleOAuthClient.exchangeCode(code, codeVerifier);
@@ -98,6 +98,6 @@ public class WebAuthService {
     }
   }
 
-  /** {@link #startLogin(boolean)} 결과: consent URL과 콜백 검증에 필요한 state·PKCE verifier. */
-  public record LoginRedirect(String authorizationUrl, String state, String codeVerifier) {}
+  /** {@link #startGoogleLogin(boolean)} 결과: consent URL과 콜백 검증에 필요한 state·PKCE verifier. */
+  public record GoogleLoginRedirect(String authorizationUrl, String state, String codeVerifier) {}
 }

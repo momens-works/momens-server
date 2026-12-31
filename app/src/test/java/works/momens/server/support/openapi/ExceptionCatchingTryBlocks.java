@@ -27,7 +27,7 @@ final class ExceptionCatchingTryBlocks {
   static final List<RegisteredTryBlock> REGISTERED =
       List.of(
           new RegisteredTryBlock(
-              "works.momens.server.auth.internal.web.WebAuthSessionImpl.completeLogin(jakarta.servlet.http.HttpServletRequest, java.lang.String, java.lang.String)",
+              "works.momens.server.auth.internal.web.WebAuthSessionImpl.completeGoogleLogin(jakarta.servlet.http.HttpServletRequest, java.lang.String, java.lang.String)",
               Handling.TRANSLATES,
               "Google OAuth 로그인이 실패하면 예외를 잡아 JSON 에러 응답 대신 실패 주소로 리다이렉트합니다."),
           new RegisteredTryBlock(
