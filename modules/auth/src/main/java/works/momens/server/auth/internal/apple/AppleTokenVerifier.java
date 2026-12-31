@@ -115,7 +115,7 @@ public class AppleTokenVerifier {
     return jwtDecoder;
   }
 
-  private static String sha256Hex(String value) {
+  static String sha256Hex(String value) {
     try {
       byte[] digest =
           MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));

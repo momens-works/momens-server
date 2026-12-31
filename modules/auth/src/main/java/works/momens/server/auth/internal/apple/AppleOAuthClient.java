@@ -21,6 +21,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.util.UriComponentsBuilder;
 import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.internal.config.AppleClientRegistration;
 import works.momens.server.auth.internal.config.AppleProperties;
@@ -29,6 +30,7 @@ import works.momens.server.common.api.BusinessException;
 @Slf4j
 public class AppleOAuthClient {
 
+  private static final String AUTHORIZATION_URI = "https://appleid.apple.com/auth/authorize";
   private static final String CLIENT_SECRET_AUDIENCE = "https://appleid.apple.com";
   private static final Duration CLIENT_SECRET_TTL = Duration.ofMinutes(5);
 
@@ -41,6 +43,21 @@ public class AppleOAuthClient {
     this.properties = properties;
     this.clientSecretSigner =
         properties.isConfigured() ? clientSecretSigner(properties.privateKey()) : null;
+  }
+
+  /** Apple 인증 규격에 따라 이름이나 이메일을 요청하는 경우에는 인증 결과를 {@code form_post} 방식으로 전달받아야 합니다. */
+  public String authorizationUrl(AppleClientRegistration client, String state, String nonce) {
+    return UriComponentsBuilder.fromUriString(AUTHORIZATION_URI)
+        .queryParam("client_id", client.clientId())
+        .queryParam("redirect_uri", client.redirectUri())
+        .queryParam("response_type", "code")
+        .queryParam("response_mode", "form_post")
+        .queryParam("scope", "name email")
+        .queryParam("state", state)
+        .queryParam("nonce", AppleTokenVerifier.sha256Hex(nonce))
+        .build()
+        .encode()
+        .toUriString();
   }
 
   public AppleTokens exchangeCode(AppleClientRegistration client, String code) {

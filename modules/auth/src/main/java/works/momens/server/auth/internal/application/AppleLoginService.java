@@ -6,13 +6,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.auth.AppleLoginCommand;
 import works.momens.server.auth.AppleTokenRevocation;
+import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.internal.apple.AppleOAuthClient;
 import works.momens.server.auth.internal.apple.AppleRefreshTokenStore;
 import works.momens.server.auth.internal.apple.AppleTokenVerifier;
 import works.momens.server.auth.internal.apple.AppleTokens;
 import works.momens.server.auth.internal.apple.AppleUserInfo;
+import works.momens.server.auth.internal.apple.AppleUserName;
 import works.momens.server.auth.internal.config.AppleClientRegistration;
 import works.momens.server.auth.internal.config.AppleProperties;
+import works.momens.server.common.api.BusinessException;
 import works.momens.server.user.IdentityProvider;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
@@ -38,10 +41,34 @@ class AppleLoginService {
     AppleUserInfo appleUser = tokenVerifier.verify(app, command.identityToken(), command.nonce());
     AppleTokens appleTokens = oauthClient.exchangeCode(app, command.authorizationCode());
     tokenVerifier.verifyExchangedToken(app, appleTokens.idToken(), appleUser.sub());
+    return connectAccount(app, appleUser, command.name(), appleTokens.refreshToken());
+  }
+
+  String webAuthorizationUrl(String state, String nonce) {
+    return oauthClient.authorizationUrl(web(), state, nonce);
+  }
+
+  UserProfile loginWithAuthorizationCode(String code, String nonce, String userJson) {
+    AppleClientRegistration web = web();
+    AppleTokens appleTokens = oauthClient.exchangeCode(web, code);
+    AppleUserInfo appleUser = tokenVerifier.verify(web, appleTokens.idToken(), nonce);
+    String name = AppleUserName.from(userJson).value();
+    return connectAccount(web, appleUser, name, appleTokens.refreshToken());
+  }
+
+  private AppleClientRegistration web() {
+    if (!properties.isWebConfigured()) {
+      throw new BusinessException(AuthErrorCode.AUTH_APPLE_UNCONFIGURED);
+    }
+    return properties.web();
+  }
+
+  private UserProfile connectAccount(
+      AppleClientRegistration client, AppleUserInfo appleUser, String name, String refreshToken) {
     UserProfile user =
         userService.findOrCreateByIdentity(
-            IdentityProvider.APPLE, appleUser.sub(), appleUser.email(), command.name(), null);
-    saveAppleToken(user.id(), app, appleTokens.refreshToken());
+            IdentityProvider.APPLE, appleUser.sub(), appleUser.email(), name, null);
+    saveAppleToken(user.id(), client, refreshToken);
     return user;
   }
 

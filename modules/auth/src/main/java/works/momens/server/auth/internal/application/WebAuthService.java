@@ -29,6 +29,7 @@ public class WebAuthService {
   private static final int TOKEN_BYTES = 32;
 
   private final GoogleOAuthClient googleOAuthClient;
+  private final AppleLoginService appleLoginService;
   private final UserService userService;
   private final JwtTokenService jwtTokenService;
   private final SecureRandom secureRandom = new SecureRandom();
@@ -40,6 +41,13 @@ public class WebAuthService {
     String authorizationUrl =
         googleOAuthClient.authorizationUrl(state, codeChallenge, selectAccount);
     return new GoogleLoginRedirect(authorizationUrl, state, codeVerifier);
+  }
+
+  public AppleLoginRedirect startAppleLogin() {
+    String state = randomToken();
+    String nonce = randomToken();
+    return new AppleLoginRedirect(
+        appleLoginService.webAuthorizationUrl(state, nonce), state, nonce);
   }
 
   /**
@@ -57,12 +65,19 @@ public class WebAuthService {
     return jwtTokenService.issueTokenPair(profile.id(), ClientType.WEB, null);
   }
 
+  public TokenPair completeAppleLogin(
+      String code, String state, String stateCookie, String nonce, String userJson) {
+    requireValidHandshake(code, state, stateCookie, nonce);
+    UserProfile profile = appleLoginService.loginWithAuthorizationCode(code, nonce, userJson);
+    return jwtTokenService.issueTokenPair(profile.id(), ClientType.WEB, null);
+  }
+
   private static void requireValidHandshake(
-      String code, String state, String stateCookie, String codeVerifier) {
+      String code, String state, String stateCookie, String secretCookie) {
     if (isBlank(code)
         || isBlank(state)
         || isBlank(stateCookie)
-        || isBlank(codeVerifier)
+        || isBlank(secretCookie)
         || !MessageDigest.isEqual(
             state.getBytes(StandardCharsets.UTF_8), stateCookie.getBytes(StandardCharsets.UTF_8))) {
       throw new BusinessException(AuthErrorCode.AUTH_OAUTH_STATE_INVALID);
@@ -100,4 +115,6 @@ public class WebAuthService {
 
   /** {@link #startGoogleLogin(boolean)} 결과: consent URL과 콜백 검증에 필요한 state·PKCE verifier. */
   public record GoogleLoginRedirect(String authorizationUrl, String state, String codeVerifier) {}
+
+  public record AppleLoginRedirect(String authorizationUrl, String state, String nonce) {}
 }
