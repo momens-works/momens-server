@@ -62,3 +62,9 @@
 **대체**한다(원문은 MOM-8 시점의 계획 기록으로 그대로 둔다). 구현은 `BearerTokenResolver`를 access
 쿠키도 읽도록 교체하되 CSRF 필터는 재활성화하지 않는다. 교차 도메인으로 배포 형태가 바뀌면 CSRF
 토큰을 다시 도입해야 한다.
+
+## 보강 (MOM-1484, 2026-12-31)
+
+웹 Apple 로그인의 인증 결과를 수신하는 요청에는 `SameSite` 쿠키 속성으로 CSRF를 방지하는 정책을 적용할 수 없습니다. Apple이 인증 결과를 cross-site POST 요청으로 전달하기 때문입니다. 따라서 이 요청에 필요한 state와 nonce 쿠키에만 `SameSite=None; Secure`를 적용하고, 위조된 요청은 state와 nonce를 검증하여 거부합니다. 인증 결과를 수신하는 엔드포인트에는 모든 `Origin`을 허용하되 credentials는 허용하지 않습니다.
+
+세션 쿠키의 `SameSite` 속성은 변경하지 않으며, 그 밖의 웹 API에는 기존 CSRF 정책을 그대로 적용합니다.
