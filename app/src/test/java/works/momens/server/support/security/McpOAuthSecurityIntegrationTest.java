@@ -244,7 +244,7 @@ class McpOAuthSecurityIntegrationTest extends AbstractPostgresIntegrationTest {
         projectId);
     mvc.perform(mcpRequest(token))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.result.tools.length()").value(13));
+        .andExpect(jsonPath("$.result.tools.length()").value(15));
     mvc.perform(toolRequest(token, "list_projects", Map.of()))
         .andExpect(status().isOk())
         .andExpect(

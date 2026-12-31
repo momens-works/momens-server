@@ -9,6 +9,7 @@ import java.util.Set;
 
 public enum McpScope {
   PROJECTS_READ("mcp:projects:read"),
+  PROJECTS_WRITE("mcp:projects:write"),
   MEMBERS_READ("mcp:members:read"),
   MILESTONES_READ("mcp:milestones:read"),
   MILESTONES_WRITE("mcp:milestones:write"),

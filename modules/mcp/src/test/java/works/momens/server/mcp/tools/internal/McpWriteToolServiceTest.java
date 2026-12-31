@@ -42,9 +42,16 @@ import works.momens.server.mcp.grant.McpGrantReader;
 import works.momens.server.mcp.grant.McpScope;
 import works.momens.server.mcp.transport.McpAuthenticationContext;
 import works.momens.server.mcp.transport.McpToolDefinition;
+import works.momens.server.project.core.CreateProjectCommand;
+import works.momens.server.project.core.ProjectCreator;
 import works.momens.server.project.core.ProjectDetail;
 import works.momens.server.project.core.ProjectDetailReader;
+import works.momens.server.project.core.ProjectErrorCode;
+import works.momens.server.project.core.ProjectHealthStatus;
 import works.momens.server.project.core.ProjectReader;
+import works.momens.server.project.core.ProjectStatus;
+import works.momens.server.project.core.ProjectWriter;
+import works.momens.server.project.core.UpdateProjectCommand;
 import works.momens.server.project.milestone.CreateMilestoneCommand;
 import works.momens.server.project.milestone.MilestoneDetail;
 import works.momens.server.project.milestone.MilestoneReader;
@@ -80,6 +87,8 @@ class McpWriteToolServiceTest {
   private final WorkspaceMembershipReader memberships = mock(WorkspaceMembershipReader.class);
   private final UserService users = mock(UserService.class);
   private final ProjectDetailReader projects = mock(ProjectDetailReader.class);
+  private final ProjectCreator projectCreator = mock(ProjectCreator.class);
+  private final ProjectWriter projectWriter = mock(ProjectWriter.class);
   private final MilestoneReader milestones = mock(MilestoneReader.class);
   private final TaskReader tasks = mock(TaskReader.class);
   private final TaskWriter taskWriter = mock(TaskWriter.class);
@@ -111,6 +120,7 @@ class McpWriteToolServiceTest {
             mapper,
             grants,
             memberships,
+            new McpProjectToolService(memberships, projects, projectCreator, projectWriter),
             new McpTaskToolService(
                 memberships, users, projects, milestones, tasks, taskWriter, updates, links),
             new McpMilestoneToolService(projects, milestones, milestoneWriter));
@@ -153,6 +163,7 @@ class McpWriteToolServiceTest {
         .containsExactly(
             "create_comment",
             "create_milestone",
+            "create_project",
             "create_task",
             "delete_milestone",
             "get_task",
@@ -163,6 +174,7 @@ class McpWriteToolServiceTest {
             "list_tasks",
             "list_tasks_v2",
             "update_milestone",
+            "update_project",
             "update_task");
     assertThat(service.list(context)).isEqualTo(service.list(context));
     ((ObjectNode) writes.list(context).getFirst().inputSchema()).put("type", "array");
@@ -174,12 +186,17 @@ class McpWriteToolServiceTest {
     assertThat(service.list(withScopes(Set.of(McpScope.MILESTONES_WRITE.value()))))
         .extracting(McpToolDefinition::name)
         .containsExactly("create_milestone", "delete_milestone", "update_milestone");
+    assertThat(service.list(withScopes(Set.of(McpScope.PROJECTS_WRITE.value()))))
+        .extracting(McpToolDefinition::name)
+        .containsExactly("create_project", "update_project");
     assertThat(service.call("unknown", mapper.createObjectNode(), context)).isEmpty();
   }
 
   @ParameterizedTest
   @ValueSource(
       strings = {
+        "create_project",
+        "update_project",
         "create_task",
         "update_task",
         "create_comment",
@@ -193,7 +210,16 @@ class McpWriteToolServiceTest {
     JsonNode result = call(name, "{}");
     assertThat(result.path("isError").asBoolean()).isTrue();
     assertThat(text(result)).isEqualTo("You don't have access to this tool.");
-    verifyNoInteractions(projects, tasks, milestones, users, taskWriter, milestoneWriter, updates);
+    verifyNoInteractions(
+        projects,
+        projectCreator,
+        projectWriter,
+        tasks,
+        milestones,
+        users,
+        taskWriter,
+        milestoneWriter,
+        updates);
   }
 
   @ParameterizedTest
@@ -671,6 +697,144 @@ class McpWriteToolServiceTest {
     doThrow(new IllegalStateException("private SQL")).when(taskWriter).patch(any());
     assertThatThrownBy(() -> call("update_task", "{\"task\":\"MOM-0993\"}"))
         .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  @DisplayName("프로젝트를 만들면 요청자를 소유자로 두고 생략한 값은 기본값에 맡긴다")
+  void createsProjectOwnedByRequester() {
+    ProjectDetail project = seedAdmin();
+    when(projectCreator.create(any())).thenReturn(project);
+
+    assertThat(
+            text(call("create_project", "{\"name\":\" Sprint \",\"health_status\":\"AT_RISK\"}")))
+        .isEqualTo(
+            "Created project PRJ-0003 Sprint ("
+                + projectId
+                + ").\nstatus: active · health: planned · target: none");
+    verify(projectCreator)
+        .create(
+            new CreateProjectCommand(
+                workspaceId,
+                userId,
+                "Sprint",
+                "",
+                null,
+                ProjectHealthStatus.AT_RISK,
+                null,
+                "",
+                null,
+                null,
+                null,
+                List.of(),
+                null));
+  }
+
+  @Test
+  @DisplayName("프로젝트 수정에서 생략한 필드는 유지하고 전달한 값만 writer에 넘긴다")
+  void mapsOmittedAndReplacedProjectFields() {
+    ProjectDetail project = seedAdmin();
+    when(projectWriter.update(any())).thenReturn(project);
+
+    assertThat(text(call("update_project", "{\"project\":\"prj-0003\",\"status\":\"Archived\"}")))
+        .isEqualTo(
+            "Updated project PRJ-0003 Sprint ("
+                + projectId
+                + ").\nstatus: active · health: planned · target: none");
+    verify(projectWriter)
+        .update(
+            new UpdateProjectCommand(
+                projectId, "", "", false, "", false, null, false, ProjectStatus.ARCHIVED, null));
+
+    call(
+        "update_project",
+        """
+        {"project":"Sprint","name":"New","description":"new description","summary":"new summary",
+         "target_date":"2027-01-31","health_status":"on_track"}
+        """);
+    verify(projectWriter)
+        .update(
+            new UpdateProjectCommand(
+                projectId,
+                "New",
+                "new description",
+                true,
+                "new summary",
+                true,
+                LocalDate.of(2027, 1, 31),
+                true,
+                null,
+                ProjectHealthStatus.ON_TRACK));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"null", "\"\""})
+  @DisplayName("프로젝트 수정에서 null이나 빈 문자열을 명시한 필드는 삭제한다")
+  void explicitNullAndEmptyClearProjectFields(String value) {
+    ProjectDetail project = seedAdmin();
+    when(projectWriter.update(any())).thenReturn(project);
+    call(
+        "update_project",
+        "{\"project\":\"Sprint\",\"description\":"
+            + value
+            + ",\"summary\":"
+            + value
+            + ",\"target_date\":"
+            + value
+            + "}");
+    verify(projectWriter)
+        .update(
+            new UpdateProjectCommand(projectId, "", "", true, "", true, null, true, null, null));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"status\":\"deleted\"}",
+        "{\"health_status\":\"unknown\"}",
+        "{\"target_date\":\"2026-02-30\"}",
+        "{\"name\":null}",
+        "{\"status\":null}",
+        "{\"progress\":10}",
+        "{\"owner\":\"me\"}",
+        "{\"project\":\"absent\"}"
+      })
+  @DisplayName("잘못된 프로젝트 값이나 참조는 writer 호출 전에 거부한다")
+  void invalidProjectValuesCannotReachWriter(String fields) {
+    seedAdmin();
+    ObjectNode args = mapper.createObjectNode().put("project", "Sprint");
+    args.setAll((ObjectNode) mapper.readTree(fields));
+    assertThat(call("update_project", args.toString()).path("isError").asBoolean()).isTrue();
+    verifyNoInteractions(projectWriter);
+  }
+
+  @Test
+  @DisplayName("admin보다 낮은 멤버의 프로젝트 쓰기는 프로젝트를 조회하기 전에 거부한다")
+  void memberCannotWriteProjects() {
+    for (JsonNode result :
+        List.of(
+            call("create_project", "{\"name\":\"New\"}"),
+            call("update_project", "{\"project\":\"Sprint\",\"name\":\"New\"}"))) {
+      assertThat(result.path("isError").asBoolean()).isTrue();
+      assertThat(text(result))
+          .isEqualTo("Only workspace admins and owners can create or update projects.");
+    }
+    verifyNoInteractions(projects, projectCreator, projectWriter);
+  }
+
+  @Test
+  @DisplayName("참조를 해석한 뒤 삭제된 프로젝트의 수정은 내부 오류가 아닌 도구 오류로 반환한다")
+  void projectDeletedAfterResolutionIsToolError() {
+    seedAdmin();
+    when(projectWriter.update(any()))
+        .thenThrow(new BusinessException(ProjectErrorCode.PROJECT_NOT_FOUND));
+    assertThat(text(call("update_project", "{\"project\":\"Sprint\",\"name\":\"New\"}")))
+        .isEqualTo("Resource not found in this workspace.");
+  }
+
+  private ProjectDetail seedAdmin() {
+    seed();
+    when(memberships.roleOf(workspaceId, userId)).thenReturn(Optional.of(WorkspaceRole.ADMIN));
+    return projects.listDetailsByWorkspaceId(workspaceId).getFirst();
   }
 
   private void seed() {

@@ -39,6 +39,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -57,8 +58,10 @@ import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.mcp.grant.McpGrantWriter;
 import works.momens.server.mcp.transport.McpAuthenticationContext;
 import works.momens.server.mcp.transport.McpBearerTokenVerifier;
+import works.momens.server.project.core.ProjectCreator;
 import works.momens.server.project.core.ProjectDetailReader;
 import works.momens.server.project.core.ProjectReader;
+import works.momens.server.project.core.ProjectWriter;
 import works.momens.server.project.milestone.MilestoneReader;
 import works.momens.server.project.milestone.MilestoneWriter;
 import works.momens.server.project.task.TaskReader;
@@ -90,6 +93,8 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired McpBearerTokenVerifier tokenVerifier;
   @MockitoBean ProjectDetailReader projects;
   @MockitoBean ProjectReader projectAccess;
+  @MockitoBean ProjectCreator projectCreator;
+  @MockitoBean ProjectWriter projectWriter;
   @MockitoBean MilestoneReader milestones;
   @MockitoBean TaskReader tasks;
   @MockitoBean TaskWriter taskWriter;
@@ -539,6 +544,31 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
     mvc.perform(authorizeRequest(Map.of("scope", "unknown:scope")))
         .andExpect(status().isFound())
         .andExpect(header().string("Location", containsString("error=invalid_scope")));
+  }
+
+  @Test
+  @DisplayName("새 scope가 생기기 전에 등록한 client도 마이그레이션 뒤에는 새 scope를 요청할 수 있다")
+  void clientRegisteredBeforeProjectsWriteCanRequestItAfterMigration() throws Exception {
+    jdbc.update(
+        "UPDATE oauth2_registered_client SET scopes = 'mcp:projects:read,mcp:tasks:write' WHERE client_id = ?",
+        clientId);
+    mvc.perform(authorizeRequest(Map.of("scope", "mcp:projects:write")))
+        .andExpect(header().string("Location", containsString("error=invalid_scope")));
+
+    String migration =
+        new ClassPathResource("db/migration/V20261231100000__add_mcp_projects_write_scope.sql")
+            .getContentAsString(StandardCharsets.UTF_8);
+    jdbc.execute(migration);
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT scopes FROM oauth2_registered_client WHERE client_id = ?",
+                String.class,
+                clientId))
+        .isEqualTo("mcp:projects:read,mcp:tasks:write,mcp:projects:write");
+    mvc.perform(authorizeRequest(Map.of("scope", "mcp:projects:write")))
+        .andExpect(status().isFound())
+        .andExpect(header().string("Location", containsString("interaction=")));
   }
 
   @Test
