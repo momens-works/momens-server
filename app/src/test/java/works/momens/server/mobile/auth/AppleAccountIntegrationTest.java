@@ -91,6 +91,7 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
   private static final HttpServer APPLE_SERVER;
   private static final List<String> REVOKE_REQUESTS = new CopyOnWriteArrayList<>();
   private static volatile int revokeStatus;
+  private static volatile Runnable onRevoke = () -> {};
 
   static {
     new SecureRandom().nextBytes(TOKEN_KEY);
@@ -140,6 +141,7 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
   @BeforeEach
   void resetRevocation() {
     revokeStatus = 200;
+    onRevoke = () -> {};
     REVOKE_REQUESTS.clear();
     jdbcTemplate.update("DELETE FROM apple_refresh_tokens");
   }
@@ -379,22 +381,21 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
         .isCloseTo(Instant.now().plus(Duration.ofHours(6)), within(1, ChronoUnit.MINUTES));
   }
 
-  @Test
-  @DisplayName("폐기에 실패하는 사이에 토큰이 교체되면 새 토큰의 폐기를 미루지 않는다")
-  void failedRevocationDoesNotPostponeReplacedToken() throws Exception {
-    UUID userId = loginAndGetUserId("replaced-sub", "old-refresh");
-    revokeStatus = 503;
+  @ParameterizedTest
+  @ValueSource(ints = {200, 503})
+  @DisplayName("폐기를 요청하는 사이에 토큰이 교체되면 결과와 관계없이 새 토큰을 남기고 바로 폐기한다")
+  void revokesTokenReplacedDuringRevocation(int firstStatus) throws Exception {
+    String sub = "replaced-sub-" + firstStatus;
+    UUID userId = loginAndGetUserId(sub, "old-refresh");
     accountDeletion.delete(userId, Set.of());
-    doAnswer(
-            invocation -> {
-              appleRefreshTokenStore.save(userId, "new-refresh");
-              return invocation.callRealMethod();
-            })
-        .when(appleRefreshTokenStore)
-        .postponeRevocation(any(), any());
+    revokeStatus = firstStatus;
+    onRevoke = () -> appleRefreshTokenStore.save(userId, "new-refresh");
 
     appleTokenRevocationService.revokeDue();
+    assertThat(countAppleTokens(userId)).isOne();
+
     revokeStatus = 200;
+    onRevoke = () -> {};
     appleTokenRevocationService.revokeDue();
 
     assertThat(REVOKE_REQUESTS).hasSize(2);
@@ -572,6 +573,7 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
   private static void revokeToken(HttpExchange exchange) throws IOException {
     REVOKE_REQUESTS.add(
         new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+    onRevoke.run();
     exchange.sendResponseHeaders(revokeStatus, -1);
     exchange.close();
   }
