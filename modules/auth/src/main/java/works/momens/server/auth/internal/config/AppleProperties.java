@@ -46,6 +46,12 @@ public record AppleProperties(
     return Stream.of(clientId, teamId, keyId, privateKey, tokenKey).allMatch(StringUtils::hasText);
   }
 
+  public boolean isWebConfigured() {
+    return isConfigured()
+        && StringUtils.hasText(web.clientId())
+        && StringUtils.hasText(web.redirectUri());
+  }
+
   public AppleClientRegistration app() {
     return new AppleClientRegistration(clientId, null);
   }

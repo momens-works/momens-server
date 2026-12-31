@@ -15,6 +15,9 @@ import works.momens.server.auth.internal.config.AuthProperties;
  * <p>access는 모든 보호 API로 보내야 해 {@code Path=/}, refresh는 인증 엔드포인트로만 좁혀 {@code Path=/api/auth}로 둡니다.
  * 핸드셰이크용 state/PKCE-verifier는 콜백 경로로만 가는 단명 쿠키이고 콜백에서 즉시 만료합니다. same-domain 배포라 CSRF는 SameSite로
  * 충족합니다(MOM-22, ADR-0003).
+ *
+ * <p>Apple은 인증 결과를 cross-site POST 요청으로 전달하므로, 인증 과정에서 필요한 state와 nonce 쿠키에만 {@code SameSite=None;
+ * Secure}를 적용합니다. 인증 요청과 응답의 일치 여부를 검증하여 위조된 인증 요청과 토큰의 재사용을 방지합니다.
  */
 @Component
 @RequiredArgsConstructor
@@ -22,13 +25,14 @@ public class WebAuthCookies {
 
   private static final String STATE_COOKIE = "oauth_state";
   private static final String PKCE_VERIFIER_COOKIE = "oauth_pkce_verifier";
+  private static final String NONCE_COOKIE = "oauth_nonce";
 
   private static final Duration HANDSHAKE_TTL = Duration.ofMinutes(10);
-  private static final String HANDSHAKE_SAME_SITE = "Lax";
   private static final String ACCESS_PATH = "/";
   private static final String REFRESH_PATH = "/api/auth";
   // handshake 쿠키는 콜백에서만 읽으므로 경로를 콜백으로 좁혀 다른 인증 엔드포인트로 전송되지 않게 합니다.
-  private static final String CALLBACK_PATH = "/api/auth/google/callback";
+  private static final String GOOGLE_CALLBACK_PATH = "/api/auth/google/callback";
+  private static final String APPLE_CALLBACK_PATH = "/api/auth/apple/callback";
 
   private final AuthProperties properties;
 
@@ -60,6 +64,10 @@ public class WebAuthCookies {
     return read(request, PKCE_VERIFIER_COOKIE);
   }
 
+  public Optional<String> readNonce(HttpServletRequest request) {
+    return read(request, NONCE_COOKIE);
+  }
+
   private static Optional<String> read(HttpServletRequest request, String name) {
     if (request.getCookies() == null) {
       return Optional.empty();
@@ -73,19 +81,35 @@ public class WebAuthCookies {
   }
 
   public ResponseCookie googleState(String value) {
-    return handshakeBase(STATE_COOKIE, value, HANDSHAKE_TTL).build();
+    return googleHandshake(STATE_COOKIE, value, HANDSHAKE_TTL).build();
   }
 
   public ResponseCookie pkceVerifier(String value) {
-    return handshakeBase(PKCE_VERIFIER_COOKIE, value, HANDSHAKE_TTL).build();
+    return googleHandshake(PKCE_VERIFIER_COOKIE, value, HANDSHAKE_TTL).build();
   }
 
   public ResponseCookie clearGoogleState() {
-    return handshakeBase(STATE_COOKIE, "", Duration.ZERO).build();
+    return googleHandshake(STATE_COOKIE, "", Duration.ZERO).build();
   }
 
   public ResponseCookie clearPkceVerifier() {
-    return handshakeBase(PKCE_VERIFIER_COOKIE, "", Duration.ZERO).build();
+    return googleHandshake(PKCE_VERIFIER_COOKIE, "", Duration.ZERO).build();
+  }
+
+  public ResponseCookie appleState(String value) {
+    return appleHandshake(STATE_COOKIE, value, HANDSHAKE_TTL).build();
+  }
+
+  public ResponseCookie nonce(String value) {
+    return appleHandshake(NONCE_COOKIE, value, HANDSHAKE_TTL).build();
+  }
+
+  public ResponseCookie clearAppleState() {
+    return appleHandshake(STATE_COOKIE, "", Duration.ZERO).build();
+  }
+
+  public ResponseCookie clearNonce() {
+    return appleHandshake(NONCE_COOKIE, "", Duration.ZERO).build();
   }
 
   private ResponseCookie.ResponseCookieBuilder base(
@@ -104,9 +128,14 @@ public class WebAuthCookies {
     return builder;
   }
 
-  private ResponseCookie.ResponseCookieBuilder handshakeBase(
+  private ResponseCookie.ResponseCookieBuilder googleHandshake(
       String name, String value, Duration maxAge) {
-    return base(name, value, CALLBACK_PATH, maxAge).sameSite(HANDSHAKE_SAME_SITE);
+    return base(name, value, GOOGLE_CALLBACK_PATH, maxAge).sameSite("Lax");
+  }
+
+  private ResponseCookie.ResponseCookieBuilder appleHandshake(
+      String name, String value, Duration maxAge) {
+    return base(name, value, APPLE_CALLBACK_PATH, maxAge).sameSite("None").secure(true);
   }
 
   private AuthProperties.Web.Cookie cookie() {

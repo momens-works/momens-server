@@ -151,6 +151,29 @@ class WebAuthSessionImplTest {
   }
 
   @Test
+  @DisplayName("웹 Apple 로그인 설정이 누락되면 인증용 쿠키를 발급하지 않고 로그인 실패 URL로 server_error를 전달한다")
+  void startAppleLoginRedirectsToServerErrorWhenUnconfigured() {
+    when(webAuthService.startAppleLogin())
+        .thenThrow(new BusinessException(AuthErrorCode.AUTH_APPLE_UNCONFIGURED));
+
+    WebAuthRedirect result = session.startAppleLogin();
+
+    assertThat(result.redirectUri()).isEqualTo(FAILURE_URI + "?error=server_error");
+    assertThat(result.setCookieHeaders()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("사용자가 Apple 인증을 취소하면 인증용 쿠키가 없더라도 웹 세션을 발급하지 않고 로그인 실패 URL로 access_denied를 전달한다")
+  void completeAppleLoginMapsCancellationToAccessDeniedWithoutHandshakeCookies() {
+    WebAuthRedirect result =
+        session.completeAppleLogin(
+            new MockHttpServletRequest(), null, null, null, "user_cancelled_authorize");
+
+    assertThat(result.redirectUri()).isEqualTo(FAILURE_URI + "?error=access_denied");
+    assertThat(result.setCookieHeaders()).allMatch(c -> c.contains("Max-Age=0"));
+  }
+
+  @Test
   @DisplayName("세션 갱신은 refresh 쿠키를 읽어 새 access·refresh 쿠키를 돌려준다")
   void refreshRotatesSessionCookiesFromRefreshCookie() {
     when(webAuthService.refresh("old-web-refresh"))

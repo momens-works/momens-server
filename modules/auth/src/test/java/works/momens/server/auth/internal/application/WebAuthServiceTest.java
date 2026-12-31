@@ -10,7 +10,16 @@ import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.transaction.support.TransactionTemplate;
+import works.momens.server.auth.AppleTokenRevocation;
 import works.momens.server.auth.AuthErrorCode;
+import works.momens.server.auth.internal.apple.AppleOAuthClient;
+import works.momens.server.auth.internal.apple.AppleRefreshTokenStore;
+import works.momens.server.auth.internal.apple.AppleTokenVerifier;
+import works.momens.server.auth.internal.config.AppleClientRegistration;
+import works.momens.server.auth.internal.config.AppleProperties;
 import works.momens.server.auth.internal.google.GoogleOAuthClient;
 import works.momens.server.auth.internal.google.GoogleUserInfo;
 import works.momens.server.auth.internal.jwt.JwtTokenService;
@@ -28,7 +37,8 @@ class WebAuthServiceTest {
   private final UserService userService = mock(UserService.class);
   private final JwtTokenService jwtTokenService = mock(JwtTokenService.class);
   private final WebAuthService service =
-      new WebAuthService(googleOAuthClient, userService, jwtTokenService);
+      new WebAuthService(
+          googleOAuthClient, mock(AppleLoginService.class), userService, jwtTokenService);
 
   @Test
   @DisplayName("handshake가 유효하면 Google 사용자로 web 토큰을 발급한다")
@@ -95,6 +105,40 @@ class WebAuthServiceTest {
   @DisplayName("code가 공백이면 AUTH_OAUTH_STATE_INVALID로 거부하고 외부 호출을 하지 않는다")
   void completeLoginRejectsBlankCode() {
     assertHandshakeRejected("  ", "state-xyz", "state-xyz", "verifier");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"'', https://api.example.com/callback", "works.momens.test.web, ''"})
+  @DisplayName(
+      "Services ID와 Redirect URI 중 하나라도 빈 문자열로 설정되어 있으면 웹 Apple 로그인 요청을 AUTH_APPLE_UNCONFIGURED로 거부한다")
+  void startAppleLoginRejectsBlankWebSetting(String clientId, String redirectUri) {
+    AppleProperties properties =
+        new AppleProperties(
+            "works.momens.test",
+            "team-id",
+            "key-id",
+            "private-key",
+            "token-key",
+            null,
+            null,
+            null,
+            new AppleClientRegistration(clientId, redirectUri));
+    AppleLoginService appleLoginService =
+        new AppleLoginService(
+            properties,
+            mock(AppleTokenVerifier.class),
+            mock(AppleOAuthClient.class),
+            mock(AppleRefreshTokenStore.class),
+            mock(AppleTokenRevocation.class),
+            userService,
+            mock(TransactionTemplate.class));
+    WebAuthService service =
+        new WebAuthService(googleOAuthClient, appleLoginService, userService, jwtTokenService);
+
+    assertThatThrownBy(service::startAppleLogin)
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.getErrorCode()).isEqualTo(AuthErrorCode.AUTH_APPLE_UNCONFIGURED));
   }
 
   private void assertHandshakeRejected(
