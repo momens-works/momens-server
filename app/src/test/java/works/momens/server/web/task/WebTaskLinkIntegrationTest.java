@@ -55,6 +55,9 @@ class WebTaskLinkIntegrationTest extends AbstractPostgresIntegrationTest {
         .perform(authorized(post("/api/tasks/{t}/memories/{m}", taskId, memoryId), caller.id()))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.message").value("linked"));
+    mockMvc
+        .perform(authorized(post("/api/tasks/{t}/memories/{m}", taskId, memoryId), caller.id()))
+        .andExpect(status().isCreated());
     assertThat(relationCount(workspaceId, taskId, "MEMORY", memoryId, true)).isEqualTo(1);
 
     mockMvc
@@ -68,6 +71,87 @@ class WebTaskLinkIntegrationTest extends AbstractPostgresIntegrationTest {
         .perform(authorized(delete("/api/tasks/{t}/memories/{m}", taskId, memoryId), caller.id()))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.error.code").value("CONTEXT_LINK_NOT_FOUND"));
+
+    mockMvc
+        .perform(authorized(post("/api/tasks/{t}/memories/{m}", taskId, memoryId), caller.id()))
+        .andExpect(status().isCreated());
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+                SELECT o.event_type FROM outbox_events o
+                JOIN entity_relations r ON r.id::text = o.aggregate_id AND r.workspace_id = o.workspace_id
+                WHERE o.issued_by = 'api-server' AND o.workspace_id = ?
+                  AND o.aggregate_type = 'entity_relation' AND o.payload = '{}'::jsonb
+                  AND r.from_entity_id = ? AND r.to_entity_id = ?
+                ORDER BY o.id
+                """,
+                String.class,
+                workspaceId,
+                taskId,
+                memoryId))
+        .containsExactly(
+            "entity_relation.linked", "entity_relation.unlinked", "entity_relation.linked");
+  }
+
+  @Test
+  @DisplayName("연결 이벤트 기록이 실패하면 연결 추가도 롤백한다")
+  void rollsBackWhenRelationEventFails() throws Exception {
+    UserProfile caller = userService.findOrCreate("task-link-rollback@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace();
+    UUID taskId = insertTask(workspaceId, insertProject(workspaceId, caller.id()));
+    UUID memoryId = insertMemory(workspaceId);
+    addMember(workspaceId, caller.id());
+    jdbcTemplate.execute(
+        """
+        ALTER TABLE outbox_events ADD CONSTRAINT reject_link_test
+        CHECK (workspace_id <> '%s' OR event_type <> 'entity_relation.linked')
+        """
+            .formatted(workspaceId));
+    try {
+      mockMvc
+          .perform(authorized(post("/api/tasks/{t}/memories/{m}", taskId, memoryId), caller.id()))
+          .andExpect(status().isInternalServerError());
+    } finally {
+      jdbcTemplate.execute("ALTER TABLE outbox_events DROP CONSTRAINT reject_link_test");
+    }
+    assertThat(relationCount(workspaceId, taskId, "MEMORY", memoryId, true)).isZero();
+  }
+
+  @Test
+  @DisplayName("과거에 삭제한 연결이 있어도 현재 활성 연결에만 해제 이벤트를 남긴다")
+  void unlinksOnlyActiveRelation() throws Exception {
+    UserProfile caller = userService.findOrCreate("task-link-duplicate@momens.works", "홍길동", null);
+    UUID workspaceId = insertWorkspace();
+    UUID taskId = insertTask(workspaceId, insertProject(workspaceId, caller.id()));
+    UUID memoryId = insertMemory(workspaceId);
+    addMember(workspaceId, caller.id());
+    mockMvc
+        .perform(authorized(post("/api/tasks/{t}/memories/{m}", taskId, memoryId), caller.id()))
+        .andExpect(status().isCreated());
+    UUID activeId =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM entity_relations WHERE workspace_id = ?", UUID.class, workspaceId);
+    jdbcTemplate.update(
+        """
+        INSERT INTO entity_relations (id, workspace_id, from_entity_type, from_entity_id, relation_type,
+          to_entity_type, to_entity_id, deleted_at)
+        SELECT gen_random_uuid(), workspace_id, from_entity_type, from_entity_id, relation_type,
+          to_entity_type, to_entity_id, now() FROM entity_relations WHERE id = ?
+        """,
+        activeId);
+    mockMvc
+        .perform(authorized(delete("/api/tasks/{t}/memories/{m}", taskId, memoryId), caller.id()))
+        .andExpect(status().isOk());
+    assertThat(relationCount(workspaceId, taskId, "MEMORY", memoryId, true)).isZero();
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+                SELECT aggregate_id FROM outbox_events
+                WHERE workspace_id = ? AND event_type = 'entity_relation.unlinked'
+                """,
+                String.class,
+                workspaceId))
+        .containsExactly(activeId.toString());
   }
 
   @Test

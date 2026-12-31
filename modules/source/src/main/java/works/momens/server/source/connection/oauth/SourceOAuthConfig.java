@@ -1,10 +1,12 @@
 package works.momens.server.source.connection.oauth;
 
+import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
@@ -58,6 +60,19 @@ class SourceOAuthConfig {
     requestFactory.setConnectTimeout(CONNECT_TIMEOUT);
     requestFactory.setReadTimeout(READ_TIMEOUT);
     return new ProviderOAuthClient(restClientBuilder.requestFactory(requestFactory).build());
+  }
+
+  @Bean
+  GitHubRepositoryClient gitHubRepositoryClient(RestClient.Builder builder) {
+    var http =
+        HttpClient.newBuilder()
+            .connectTimeout(CONNECT_TIMEOUT)
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .build();
+    var factory = new JdkClientHttpRequestFactory(http);
+    factory.setReadTimeout(READ_TIMEOUT);
+    return new GitHubRepositoryClient(
+        builder.baseUrl("https://api.github.com").requestFactory(factory).build());
   }
 
   @Bean

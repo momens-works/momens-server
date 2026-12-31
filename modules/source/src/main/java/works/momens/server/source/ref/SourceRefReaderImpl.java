@@ -3,6 +3,7 @@ package works.momens.server.source.ref;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,12 @@ import works.momens.server.source.SourceRefView;
 class SourceRefReaderImpl implements SourceRefReader {
 
   private final SourceRefRepository sourceRefRepository;
+
+  @Override
+  @Transactional(readOnly = true)
+  public Set<UUID> findSharedIds(UUID workspaceId, Collection<UUID> ids) {
+    return ids.isEmpty() ? Set.of() : sourceRefRepository.findSharedIds(workspaceId, ids);
+  }
 
   @Override
   @Transactional(readOnly = true)

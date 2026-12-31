@@ -14,11 +14,45 @@ import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.source.SourceErrorCode;
 import works.momens.server.web.dto.response.WebMessageResponse;
 import works.momens.server.web.source.dto.request.ConfigureFigmaRequest;
+import works.momens.server.web.source.dto.request.ConfigureSourceSharingRequest;
 import works.momens.server.web.source.dto.response.SourceConnectionResponse;
 import works.momens.server.workspace.core.WorkspaceErrorCode;
 
 @Tag(name = "Web", description = "웹 진입 API")
 interface SourceConnectionWriteControllerDocs {
+
+  @Operation(
+      operationId = "configureSourceSharing",
+      summary = "외부 연결의 공유·저장소 설정",
+      description =
+          "연결을 승인한 관리자 또는 소유자가 공유와 시그널 프로젝트를 설정합니다. GitHub는 저장소 관리자 권한을 확인합니다."
+              + " 공유를 끄고 저장소를 생략하면 다른 관리자도 외부 호출 없이 철회할 수 있습니다. 변경 시 재동기화를 요청합니다.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "공유 설정 저장",
+      content =
+          @Content(
+              schema = @Schema(implementation = WebMessageResponse.class),
+              examples = @ExampleObject(value = "{\"message\":\"configured\"}")))
+  @ApiException(
+      value = SourceErrorCode.class,
+      codes = {
+        "SOURCE_CONNECTION_NOT_FOUND",
+        "SOURCE_INVALID_SHARING",
+        "SOURCE_REAUTH_REQUIRED",
+        "SOURCE_GITHUB_ADMIN_REQUIRED",
+        "SOURCE_GITHUB_VERIFICATION_FAILED",
+        "SOURCE_REPOSITORY_IN_USE",
+        "SOURCE_CONNECTION_CHANGED"
+      })
+  @ApiException(
+      value = WorkspaceErrorCode.class,
+      codes = {"WORKSPACE_NOT_FOUND"})
+  @ApiException(CommonErrorCode.class)
+  WebMessageResponse configureSharing(
+      @Parameter(description = "source 연결 식별자") UUID connectionId,
+      ConfigureSourceSharingRequest request,
+      Principal principal);
 
   @Operation(
       operationId = "configureFigmaSourceConnection",

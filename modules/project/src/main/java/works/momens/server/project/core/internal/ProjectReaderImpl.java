@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.project.core.ProjectReader;
 import works.momens.server.project.core.ProjectSnapshot;
+import works.momens.server.project.core.ProjectStatus;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +28,15 @@ class ProjectReaderImpl implements ProjectReader {
   @Transactional(propagation = Propagation.MANDATORY)
   public Optional<UUID> lockWorkspaceIdOf(UUID projectId) {
     return projectRepository.findActiveWithLock(projectId).map(Project::getWorkspaceId);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Optional<UUID> lockActiveWorkspaceIdOf(UUID projectId) {
+    return projectRepository
+        .findActiveWithLock(projectId)
+        .filter(project -> ProjectStatus.ACTIVE.value().equals(project.getStatus()))
+        .map(Project::getWorkspaceId);
   }
 
   @Override

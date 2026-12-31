@@ -2,6 +2,7 @@ package works.momens.server.source.connection.oauth;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -93,6 +94,13 @@ public class FigmaConnectionConfigurator {
             Map<String, Object> metadata = new LinkedHashMap<>();
             if (current.connection().getMetadata() != null) {
               metadata.putAll(current.connection().getMetadata());
+            }
+            if (!teamId.equals(metadata.get("team_id"))
+                || !(metadata.get("file_keys") instanceof List<?> previousFiles)
+                || !new HashSet<>(fileKeys).equals(new HashSet<>(previousFiles))
+                || current.connection().getStatus() != SourceConnectionStatus.ACTIVE) {
+              SourceSharingConfigurator.clearSharing(
+                  metadata, current.connection().getSourceType());
             }
             metadata.put("team_id", teamId);
             metadata.put("file_keys", fileKeys);

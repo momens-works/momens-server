@@ -1,7 +1,11 @@
 package works.momens.server.context.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -15,6 +19,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
@@ -25,6 +30,7 @@ import works.momens.server.context.EntityRelationCommand;
 import works.momens.server.context.EntityRelationWriter;
 import works.momens.server.context.EntityType;
 import works.momens.server.context.RelationType;
+import works.momens.server.outbox.OutboxAppender;
 import works.momens.server.workspace.WorkspaceSeedSql;
 
 /** 두 요청이 서로 다른 커넥션에서 커밋해야 하므로 테스트 트랜잭션 없이 실행하고, 만든 행은 직접 지웁니다. */
@@ -34,6 +40,7 @@ import works.momens.server.workspace.WorkspaceSeedSql;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class EntityRelationConcurrentLinkIntegrationTest extends AbstractPostgresIntegrationTest {
 
+  @MockitoBean private OutboxAppender outbox;
   @Autowired private EntityRelationWriter entityRelationWriter;
   @Autowired private TestEntityManager entityManager;
   @Autowired private JdbcTemplate jdbcTemplate;
@@ -77,6 +84,14 @@ class EntityRelationConcurrentLinkIntegrationTest extends AbstractPostgresIntegr
                   UUID.class,
                   workspaceId))
           .containsExactly(secondId);
+      verify(outbox)
+          .appendWithIdempotencyKey(
+              eq(workspaceId),
+              eq("entity_relation"),
+              eq(secondId.toString()),
+              eq("entity_relation.linked"),
+              eq(Map.of()),
+              anyString());
     } finally {
       executor.shutdownNow();
       jdbcTemplate.update("DELETE FROM workspaces WHERE id = ?", workspaceId);

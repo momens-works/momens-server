@@ -11,6 +11,7 @@ import works.momens.server.source.SourceConnectionDetail;
 import works.momens.server.source.SourceConnectionReader;
 import works.momens.server.source.SourceConnectionWriter;
 import works.momens.server.source.SourceInstaller;
+import works.momens.server.source.SourceSharingWriter;
 import works.momens.server.web.WorkspaceAccessChecker;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
@@ -30,6 +31,15 @@ class SourceConnectionService {
   private final SourceConnectionReader sourceConnectionReader;
   private final SourceInstaller sourceInstaller;
   private final SourceConnectionWriter sourceConnectionWriter;
+  private final SourceSharingWriter sourceSharingWriter;
+
+  public void configureSharing(
+      UUID connectionId, UUID userId, SourceSharingWriter.Settings settings) {
+    UUID workspaceId = sourceConnectionReader.getWorkspaceId(connectionId);
+    workspaceAccessChecker.requireWorkspaceExists(workspaceId);
+    workspaceAccessChecker.requireRoleAtLeast(workspaceId, userId, WorkspaceRole.ADMIN);
+    sourceSharingWriter.configure(workspaceId, connectionId, userId, settings);
+  }
 
   public SourceConnectionDetail configureFigma(
       UUID connectionId, UUID userId, ConfigureFigmaCommand command) {

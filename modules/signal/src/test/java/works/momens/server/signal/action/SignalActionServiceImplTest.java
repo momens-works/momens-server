@@ -111,6 +111,23 @@ class SignalActionServiceImplTest {
   }
 
   @Test
+  @DisplayName("초안 생성 중 근거 공유가 철회되면 태스크를 생성하지 않는다")
+  void revokedDuringPreparation() {
+    when(signalReader.findLive(SIGNAL_ID))
+        .thenReturn(Optional.of(snapshot()))
+        .thenReturn(Optional.empty());
+    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
+        .thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(taskDraftGenerator.prepare(any()))
+        .thenReturn(prepared("검토", TaskRole.PM, TaskPriority.HIGH));
+    assertThatThrownBy(() -> service.convertToTask(SIGNAL_ID, USER_ID))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(SignalErrorCode.SIGNAL_NOT_FOUND);
+    verify(executor, never()).convert(any(), any(), any());
+  }
+
+  @Test
   @DisplayName("신규 convert는 generator를 한 번 호출하고 생성된 draft로 executor를 호출한다")
   void convertUsesGeneratedDraft() {
     SignalReader.Snapshot signal = snapshot();

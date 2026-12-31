@@ -23,6 +23,16 @@ public final class MinsuLlmTestFixture {
     response = new Response(draftBody(draft), null, "STOP");
   }
 
+  public void respondWithAnswer(String answer) {
+    respondWithAnswer(answer, null);
+  }
+
+  public void respondWithAnswer(String answer, Runnable beforeReply) {
+    response = new Response(write(new AnswerResponse(answer)), null, "STOP", beforeReply);
+  }
+
+  private record AnswerResponse(String answer) {}
+
   public void respondWithSummary(String summary) {
     respondWithSummary(summary, "STOP");
   }
@@ -43,6 +53,7 @@ public final class MinsuLlmTestFixture {
     if (current == null) {
       throw new IllegalStateException("Minsu LLM 테스트 응답을 먼저 설정해야 합니다");
     }
+    if (current.beforeReply() != null) current.beforeReply().run();
     if (current.release() != null) {
       try {
         if (!current.release().await(20, TimeUnit.SECONDS)) {
@@ -73,7 +84,12 @@ public final class MinsuLlmTestFixture {
     }
   }
 
-  private record Response(String body, CountDownLatch release, String finishReason) {}
+  private record Response(
+      String body, CountDownLatch release, String finishReason, Runnable beforeReply) {
+    private Response(String body, CountDownLatch release, String finishReason) {
+      this(body, release, finishReason, null);
+    }
+  }
 
   private record DraftResponse(String title, String role, String priority) {}
 

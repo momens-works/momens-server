@@ -26,7 +26,7 @@
 | `context` | 엔티티 연결의 읽기·쓰기. 본문 hydrate와 리소스 인가는 호출자가 수행 |
 | `onboarding` | workspace·project·memory를 조합하는 초기 데이터 생성 트랜잭션 |
 | `accountdeletion` | user·auth·workspace·mcp·notification을 조합하는 회원 탈퇴 트랜잭션 |
-| `minsu` | task draft 생성·시그널 요약 문단 생성·공통 LLM 호출 경계 |
+| `minsu` | 근거 검색과 답변 생성·task draft 생성·시그널 요약 문단 생성·공통 LLM 호출 경계 |
 
 `retrieval`은 이 서버의 Gradle 모듈이 아니다. 서버는 도메인 변경과 outbox를 원자적으로 기록하고,
 worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 indexing을 담당한다
@@ -230,9 +230,13 @@ worker-first 활성화 조건은 [운영 준비 대장](../prod-readiness-ledger
 내부는 변경 이유로 두 nested 논리 모듈로 나눈다(MOM-0887). `connection`은 소스 연동
 (`source_connections`)과 자격 증명(`source_credentials`), 그리고 연동을 만드는 provider OAuth
 설치 흐름을 함께 소유한다. 자격 증명이 OAuth 콜백에서 만들어지고 콜백과 provider token 갱신에서만
-바뀌므로 둘을 같은 경계에 둔다.
+바뀌므로 둘을 같은 경계에 둔다. 연결의 공유 설정을 변경할 때 `ProjectReader`로 같은 워크스페이스의
+활성 프로젝트를 잠근다. GitHub는 연결을 승인한 관리자의 토큰으로 저장소 관리자 권한을 확인한다.
+외부 호출 뒤 연결·자격 증명·멤버십을 다시 확인하고, 저장소 이름별 잠금 아래 중복 지정을 차단한다.
+공유 설정과 재동기화 요청은 같은 트랜잭션에서 저장한다.
+
 `ref`는 source-ref(`source_refs`)의 저장·조회·검증을 소유하고, 연동 없이 붙여넣은 주소도 다루므로
-`connection`에 의존하지 않는다. 두 경계 사이에는 코드 참조가 없다.
+연동 엔티티에 의존하지 않는다. 공유 여부를 확인할 때만 현재 연결 상태와 동의를 같은 SQL에서 조회한다.
 
 `signal`과 같은 방식으로 공개 계약은 모듈 root에 두고 구현만 nested 패키지에 은닉한다. 다른 상위
 모듈은 nested application module을 참조할 수 없으므로 이 배치가 성립한다. `connection` 아래
@@ -241,7 +245,11 @@ worker-first 활성화 조건은 [운영 준비 대장](../prod-readiness-ledger
 서브패키지와 같은 제약). OAuth 콜백 컨트롤러는 `presentation`에 그대로 둔다.
 
 context의 `EntityRelationReader`·`EntityRelationWriter`는 연결을 조회·생성·해제한다.
-다른 도메인 모듈에 의존하지 않으며, 두 엔티티의 workspace 일치와 인가는 조합하는 `web`이 확인한다.
+연결을 새로 만들거나 복구하면 `entity_relation.linked`, 해제하면 `entity_relation.unlinked`를 같은 트랜잭션에서 발행한다.
+활성 연결은 한 건만 유지한다. 이미 활성인 연결을 다시 요청하거나 과거에 삭제된 연결을 다시 해제해도 이벤트를 발행하지 않는다.
+aggregate는 `entity_relation`, aggregate ID는 해당 행의 UUID, payload는 `{}`다. 멱등키는
+`{eventType}:{relationId}:{changeUUID}`를 쓴다. worker는 연결의 최신 상태를 읽어 검색에 반영한다.
+두 엔티티의 workspace 일치와 인가는 조합하는 `web`이 확인한다.
 본문 hydrate도 소비자가 source 등의 public API로 수행한다. 스키마 소유권은
 [ADR-0019](../adr/0019-prod-schema-ownership-transfer.md)를 따른다.
 
@@ -270,9 +278,37 @@ push 성공을 기다리지 않는다. 전용 insert 경로를 사용하고 `@Im
 worker도 같은 backing과 빈 payload·`signal.created:{signal_id}` 멱등키를 사용하며 producer만 바뀐다.
 도구 제거는 MOM-0944가 소유하고, worker 입력의 `file` 등 proto 정합성 검증도 별도로 남는다.
 
+### 민수 검색과 답변
+
+`web`이 인증·멤버십을 확인하고 `MinsuQuery`를 호출한다. `minsu.query`가 내부 Retrieval에
+현재 사용자와 워크스페이스, 허용 범위 `PUBLIC`·`WORKSPACE`만 보낸다. 멤버별 허용 목록이나
+권한 키는 요청 본문에서 받지 않는다. `SourceRefReader`가 워크스페이스와 삭제·공유 상태를 다시 확인한다.
+조회 기준은 source가 관리하는 [워크스페이스 공유 뷰](../../modules/source/src/main/resources/db/migration/V20261229123100__create_workspace_shared_source_refs.sql)에 둔다.
+외부 근거는 활성 연결과 명시적인 공유 동의가 필요하다. GitHub는 현재 지정한 저장소, Figma는
+현재 허용 목록의 파일만 사용한다. 연결 없는 근거는 내부 작업·문서와 직접 등록한 링크로 한정한다.
+Retrieval에 `includeEvidenceIds=true`를 요청하면 표시용 근거는 기본 5개로 제한하고,
+권한 확인용 `evidenceIds`에는 해당 메모리·태스크·단독 문서의 전체 색인 근거 ID를 담는다.
+서버는 표시용 근거가 이 목록에 속하는지, 전체 ID가 현재 워크스페이스에 공유되는지 확인한다.
+메모리는 `ConfirmedMemoryReader`로 읽은 활성 메모리의 원본 근거 집합과도 일치해야 한다.
+목록이 누락되거나 하나라도 허용되지 않으면 제목과 요약을 포함한 결과 전체를 제외한다.
+모델을 호출한 뒤에는 반환할 결과를 다시 검사한다. 도중에 권한이 바뀌면 답변과 결과를 함께 폐기한다.
+
+worker가 만든 시그널도 목록·상세·전환에서 이 뷰를 사용한다. 같은 워크스페이스의 활성 프로젝트가
+현재 시그널 대상이며 모든 근거가 그 프로젝트에 공유되어야 한다. 근거가 없으면 제외한다.
+초안을 생성하는 동안 공유나 멤버십이 철회되면 태스크로 전환하지 않는다.
+
+`SignalRepository`는 페이지 크기와 커서를 적용하기 전에 공개 여부를 판정한다.
+페이지를 먼저 읽고 `SourceRefReader`로 걸러내면 허용된 시그널이 뒤에 있어도 빈 페이지를 반환할 수 있다.
+목록·상세·전환에 같은 조건을 적용하기 위해 project가 관리하는 `projects`의 워크스페이스·활성·삭제 상태와
+source가 관리하는 `workspace_shared_source_refs`의 근거·워크스페이스·시그널 대상 프로젝트를 SQL에서 함께 확인한다.
+
+답변 생성은 검색과 별도로 끌 수 있다. 모델에는 질문과 공유 가능한 근거의 제목·발췌문만 보낸다.
+인용 번호는 응답의 `evidence` 순서로 1부터 시작한다. 공유 설정과 실행 옵션은
+[로컬 개발](../local-development.md#외부-자료-공유와-민수-검색)을 따른다.
+
 ### Minsu 생성·반영 경계
 
-공개 API는 [SignalTaskDraftGenerator](../../modules/minsu/src/main/java/works/momens/server/minsu/SignalTaskDraftGenerator.java)의
+task draft의 공개 API는 [SignalTaskDraftGenerator](../../modules/minsu/src/main/java/works/momens/server/minsu/SignalTaskDraftGenerator.java)의
 `prepare`·`enroll`과 `TaskDraftStatusReader`다. provider/model·prompt·SDK는 공개하지 않는다.
 
 - Signal 존재·권한·기존 action을 먼저 확인하고 dismiss·replay·충돌에서는 생성하지 않는다.

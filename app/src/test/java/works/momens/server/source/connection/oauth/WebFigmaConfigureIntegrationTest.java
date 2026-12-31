@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -120,6 +121,52 @@ class WebFigmaConfigureIntegrationTest extends AbstractPostgresIntegrationTest {
             jdbc.queryForObject(
                 "SELECT status FROM source_connections WHERE id=?", String.class, connectionId))
         .isEqualTo("ACTIVE");
+  }
+
+  @Test
+  @DisplayName("Figma 파일 순서만 바꾸면 기존 공유 동의와 시그널 지정을 유지한다")
+  void retainsConsentAfterReordering() throws Exception {
+    setSharedFiles("ACTIVE", "team", "[\"f1\",\"f2\"]");
+    mvc.perform(
+            request(connectionId)
+                .content(
+                    """
+                    {"team_id":"team","file_keys":[" f2 ","f1","f2"]}
+                    """))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.metadata.share_with_workspace").value(true))
+        .andExpect(jsonPath("$.metadata.signal_project_id").value("p"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "ACTIVE,team,'[]'",
+    "ACTIVE,team,'[\"f1\",\"f2\"]'",
+    "ACTIVE,team,'[\"previous\"]'",
+    "ACTIVE,team,'[\"f1\",null]'",
+    "ACTIVE,other,'[\"f1\"]'",
+    "PENDING,team,'[\"f1\"]'"
+  })
+  @DisplayName("수집 범위가 달라지거나 기존 설정이 유효하지 않으면 공유 동의와 시그널 지정을 해제한다")
+  void resetsConsentAfterScopeChange(String status, String team, String files) throws Exception {
+    setSharedFiles(status, team, files);
+    mvc.perform(request(connectionId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.metadata.share_with_workspace").doesNotExist())
+        .andExpect(jsonPath("$.metadata.signal_project_id").doesNotExist());
+  }
+
+  private void setSharedFiles(String status, String team, String files) {
+    jdbc.update(
+        """
+        UPDATE source_connections SET status=?,
+          metadata=jsonb_build_object('file_keys',?::jsonb,'team_id',?,'share_with_workspace',true,'signal_project_id','p')
+        WHERE id=?
+        """,
+        status,
+        files,
+        team,
+        connectionId);
   }
 
   @ParameterizedTest

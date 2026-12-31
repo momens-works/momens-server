@@ -23,6 +23,9 @@ public interface ProjectReader {
    */
   Optional<UUID> lockWorkspaceIdOf(UUID projectId);
 
+  /** 보관 또는 삭제한 프로젝트를 제외하고 공유 잠금과 함께 소속 워크스페이스를 반환합니다. */
+  Optional<UUID> lockActiveWorkspaceIdOf(UUID projectId);
+
   Optional<ProjectSnapshot> findSnapshot(UUID projectId);
 
   /**

@@ -71,6 +71,10 @@ momens:
         project-id: ${MOMENS_NOTIFICATION_PUSH_FIREBASE_PROJECT_ID:}
   # 기본 비활성으로 고정 fallback을 사용합니다. timeout의 dev/ingress 재검증 전에는 prod에서 켜지 않습니다.
   minsu:
+    query:
+      retrieval-url: ${MOMENS_MINSU_QUERY_RETRIEVAL_URL:}
+      timeout: ${MOMENS_MINSU_QUERY_TIMEOUT:3s}
+      answer-enabled: ${MOMENS_MINSU_QUERY_ANSWER_ENABLED:false}
     task-draft:
       # provider 축: 모델 호출 자체가 활성인가(docs/prod-readiness-ledger.md의 「활성화와 rollback」 절).
       enabled: ${MOMENS_MINSU_TASK_DRAFT_ENABLED:false}

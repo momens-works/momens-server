@@ -6,6 +6,11 @@ import works.momens.server.common.api.ErrorCode;
 /** provider 미설정은 500, 외부 호출 실패는 502입니다. */
 @RequiredArgsConstructor
 public enum SourceErrorCode implements ErrorCode {
+  SOURCE_INVALID_SHARING(400, "공유 설정과 저장소 또는 프로젝트를 확인해 주세요."),
+  SOURCE_REAUTH_REQUIRED(409, "현재 관리자의 계정으로 연결을 다시 승인해야 합니다."),
+  SOURCE_GITHUB_ADMIN_REQUIRED(409, "연결된 계정의 저장소 관리자 권한을 확인할 수 없습니다."),
+  SOURCE_GITHUB_VERIFICATION_FAILED(502, "GitHub 저장소를 확인하지 못했습니다."),
+  SOURCE_REPOSITORY_IN_USE(409, "이미 연결된 저장소입니다."),
   SOURCE_NOT_FIGMA_CONNECTION(400, "Figma 연결이 아닙니다."),
   SOURCE_FIGMA_INVALID_CONFIG(400, "Figma 팀과 하나 이상의 파일 키가 필요합니다."),
   SOURCE_FIGMA_WEBHOOK_UNCONFIGURED(500, "Figma webhook 설정이 서버에 없습니다."),

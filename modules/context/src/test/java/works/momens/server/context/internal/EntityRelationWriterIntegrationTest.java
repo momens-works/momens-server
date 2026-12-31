@@ -1,12 +1,17 @@
 package works.momens.server.context.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +23,7 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
@@ -25,6 +31,7 @@ import works.momens.server.context.EntityRelationCommand;
 import works.momens.server.context.EntityRelationWriter;
 import works.momens.server.context.EntityType;
 import works.momens.server.context.RelationType;
+import works.momens.server.outbox.OutboxAppender;
 import works.momens.server.workspace.WorkspaceSeedSql;
 
 @DataJpaTest
@@ -34,6 +41,7 @@ import works.momens.server.workspace.WorkspaceSeedSql;
 class EntityRelationWriterIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private EntityRelationWriter entityRelationWriter;
+  @MockitoBean private OutboxAppender outbox;
   @Autowired private TestEntityManager entityManager;
   @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -56,6 +64,24 @@ class EntityRelationWriterIntegrationTest extends AbstractPostgresIntegrationTes
   }
 
   @Test
+  @DisplayName("연결은 검색 서버가 읽는 레거시 가중치와 근거 목록 및 메타데이터를 저장할 수 있다")
+  void supportsRetrievalColumns() {
+    UUID id = entityRelationWriter.link(command());
+    int changed =
+        entityManager
+            .getEntityManager()
+            .createNativeQuery(
+                """
+                UPDATE entity_relations SET weight=0.5,source_ref_ids=ARRAY[cast(:ref AS uuid)],metadata='{}'::jsonb
+                WHERE id=:id
+                """)
+            .setParameter("id", id)
+            .setParameter("ref", UUID.randomUUID())
+            .executeUpdate();
+    assertThat(changed).isOne();
+  }
+
+  @Test
   @DisplayName("같은 연결이 이미 살아 있으면 중복 행을 만들지 않는다")
   void reusesLiveRelation() {
     UUID first = entityRelationWriter.link(command());
@@ -70,13 +96,21 @@ class EntityRelationWriterIntegrationTest extends AbstractPostgresIntegrationTes
   @DisplayName("소프트 삭제된 연결은 새로 만들지 않고 되살린다")
   void revivesSoftDeletedRelation() {
     UUID first = entityRelationWriter.link(command());
-    softDelete(first);
+    entityRelationWriter.unlink(command());
 
     UUID second = entityRelationWriter.link(command());
 
     assertThat(second).isEqualTo(first);
     assertThat(relationIds()).containsExactly(first);
     assertThat(deletedAt(first)).isNull();
+    verify(outbox, times(2))
+        .appendWithIdempotencyKey(
+            eq(workspaceId),
+            eq("entity_relation"),
+            eq(first.toString()),
+            eq("entity_relation.linked"),
+            eq(Map.of()),
+            anyString());
   }
 
   @Test
@@ -169,6 +203,14 @@ class EntityRelationWriterIntegrationTest extends AbstractPostgresIntegrationTes
 
     assertThat(removed).isFalse();
     assertThat(relationIds()).containsExactly(relationId);
+    verify(outbox)
+        .appendWithIdempotencyKey(
+            eq(workspaceId),
+            eq("entity_relation"),
+            eq(relationId.toString()),
+            eq("entity_relation.unlinked"),
+            eq(Map.of()),
+            anyString());
   }
 
   private UUID insertRelation(Instant createdAt, Instant deletedAt) {
@@ -209,13 +251,5 @@ class EntityRelationWriterIntegrationTest extends AbstractPostgresIntegrationTes
         .createNativeQuery("SELECT deleted_at FROM entity_relations WHERE id = ?1")
         .setParameter(1, relationId)
         .getSingleResult();
-  }
-
-  private void softDelete(UUID relationId) {
-    entityManager
-        .getEntityManager()
-        .createNativeQuery("UPDATE entity_relations SET deleted_at = NOW() WHERE id = ?1")
-        .setParameter(1, relationId)
-        .executeUpdate();
   }
 }

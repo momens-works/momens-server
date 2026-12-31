@@ -3,10 +3,14 @@ package works.momens.server.source;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /** 워크스페이스 범위의 활성 source_ref를 조회합니다. 다른 워크스페이스의 id와 소프트 삭제된 행은 결과에서 생략합니다. */
 public interface SourceRefReader {
+
+  /** 현재 워크스페이스에 공유된 활성 근거만 골라 검색 색인에 남은 삭제·권한 철회 내역을 거릅니다. */
+  Set<UUID> findSharedIds(UUID workspaceId, Collection<UUID> ids);
 
   /**
    * workspaceId에 속하고 ids에 해당하는, 소프트 삭제되지 않은 source_ref를 조회합니다. 없거나 다른 워크스페이스의 id는 결과에서 빠집니다.

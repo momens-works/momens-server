@@ -11,7 +11,7 @@ final class DeploymentModelSelectionPolicy implements ModelSelectionPolicy {
   @Override
   public ModelSelection select(LlmUseCase useCase) {
     return switch (useCase) {
-      case SIGNAL_TASK_DRAFT, SIGNAL_DIGEST ->
+      case SIGNAL_TASK_DRAFT, SIGNAL_DIGEST, QUERY_ANSWER ->
           new ModelSelection(
               useCase,
               properties.provider(),

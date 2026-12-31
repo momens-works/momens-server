@@ -49,6 +49,34 @@ public interface SourceConnectionRepository extends JpaRepository<SourceConnecti
       Instant connectedAt,
       Map<String, Object> metadata);
 
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query("update SourceConnection c set c.metadata = :metadata where c.id = :id")
+  void configureSharing(UUID id, Map<String, Object> metadata);
+
+  @Query(
+      value =
+          "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('source:github:' || :repository,0))",
+      nativeQuery = true)
+  int lockRepository(String repository);
+
+  @Query(
+      value =
+          """
+          SELECT EXISTS (
+            SELECT 1 FROM source_connections c
+            WHERE c.id <> :id AND source_type='GITHUB' AND status='ACTIVE' AND (
+              lower(trim(both '/' from trim(coalesce(metadata->>'repository',metadata->>'repo',metadata->>'full_name'))))=:repository
+              OR lower(coalesce(metadata->>'owner',metadata->>'repo_owner') || '/' ||
+                       coalesce(metadata->>'name',metadata->>'repo_name'))=:repository
+              OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(
+                CASE WHEN jsonb_typeof(metadata->'repositories')='array' THEN metadata->'repositories'
+                  ELSE '[]'::jsonb END) repo WHERE lower(trim(repo))=:repository)
+            )
+          )
+          """,
+      nativeQuery = true)
+  boolean hasOtherMapping(UUID id, String repository);
+
   /** 활성화 소유 컬럼만 갱신하고 worker 통계는 보존합니다. */
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Query(
