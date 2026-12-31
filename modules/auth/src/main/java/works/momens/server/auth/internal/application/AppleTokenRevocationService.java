@@ -38,7 +38,7 @@ public class AppleTokenRevocationService implements AppleTokenRevocation {
    * Apple 호출 동안 DB 커넥션을 점유하지 않도록 트랜잭션을 열지 않습니다. Apple은 이미 폐기된 토큰에도 성공으로 응답하므로, 여러 인스턴스가 같은 토큰을 함께
    * 처리해도 안전해 잠금을 두지 않습니다.
    */
-  @Scheduled(initialDelayString = "1m", fixedDelayString = "10s")
+  @Scheduled(initialDelayString = "1m", fixedDelayString = "1s")
   public void revokeDue() {
     if (!properties.isConfigured()) {
       return;
