@@ -140,10 +140,9 @@ Legacy compatible 대상은 아래 형태를 사용합니다.
 
 아직 구현되지 않은 에러 코드는 해당 기능의 설계 문서에서 관리합니다. 구현할 때 `ErrorCode` enum에 추가하고 해당 엔드포인트의 `@ApiException`에 선언합니다.
 
-## 웹 Google 로그인(Authorization Code) 리다이렉트 계약
+## 웹 로그인(Authorization Code) 리다이렉트 계약
 
-`GET /api/auth/google/login`·`GET /api/auth/google/callback`은 브라우저 리다이렉트(302)로 동작하므로
-JSON 에러 본문을 쓰지 않습니다. 실패 시 `?error=`에 실패 사유를 포함해 리다이렉트하며, 민감정보는 포함하지 않습니다. `?error=` 값 목록은 OpenAPI 스냅샷의 `completeGoogleLogin` 설명에서 확인합니다.
+`GET /api/auth/google/login`, `GET /api/auth/google/callback`, `GET /api/auth/apple/login`, `POST /api/auth/apple/callback`은 브라우저 리다이렉트(302)로 동작하므로 JSON 에러 본문을 쓰지 않습니다. 실패 시 `?error=`에 실패 사유를 포함해 리다이렉트하며, 민감정보는 포함하지 않습니다. `?error=` 값 목록은 OpenAPI 스냅샷의 `completeGoogleLogin`과 `completeAppleLogin` 설명에서 확인합니다.
 
 ## 웹 쿠키 세션 갱신·로그아웃·회원 탈퇴 계약
 
