@@ -16,6 +16,7 @@ import works.momens.server.project.core.ProjectDetail;
 import works.momens.server.project.core.ProjectDetailReader;
 import works.momens.server.project.core.ProjectErrorCode;
 import works.momens.server.project.core.ProjectWriter;
+import works.momens.server.project.core.UpdateProjectCommand;
 
 @Service
 @RequiredArgsConstructor
@@ -29,17 +30,17 @@ class ProjectWriterImpl implements ProjectWriter {
 
   @Override
   @Transactional
+  public ProjectDetail update(UpdateProjectCommand command) {
+    Project project = lockProject(command.projectId());
+    project.update(command);
+    projectRepository.flush();
+    return detailOf(project);
+  }
+
+  @Override
+  @Transactional
   public ProjectDetail changeOwners(UUID projectId, List<UUID> ownerUserIds) {
-    // 프로젝트에는 version이 없으므로 행을 잠가, 동시에 들어온 두 목록이 섞이지 않게 합니다.
-    Project project =
-        projectRepository
-            .findActiveForUpdate(projectId)
-            .orElseThrow(() ->
-                new BusinessException(
-                    ProjectErrorCode.PROJECT_NOT_FOUND,
-                    Map.of("project_id", projectId.toString())));
-    // 호출한 쪽이 같은 트랜잭션에서 먼저 조회했으면 잠금을 얻어도 그때 읽은 값이 남아 있습니다.
-    entityManager.refresh(project);
+    Project project = lockProject(projectId);
     ownerMembershipChecker.requireWorkspaceMembers(project.getWorkspaceId(), ownerUserIds);
 
     List<ProjectOwner> current =
@@ -60,12 +61,32 @@ class ProjectWriterImpl implements ProjectWriter {
           addedIds.stream().map(ownerId -> ProjectOwner.of(projectId, ownerId)).toList());
       projectRepository.flush();
     }
-    return projectDetailReader.listByIds(project.getWorkspaceId(), List.of(projectId)).getFirst();
+    return detailOf(project);
   }
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void markContextChanged(UUID projectId) {
     projectRepository.touchUpdatedAt(projectId, Instant.now());
+  }
+
+  /** 프로젝트에는 version이 없으므로 행을 잠가, 동시에 들어온 변경이 섞이거나 서로의 값을 되돌리지 않게 합니다. */
+  private Project lockProject(UUID projectId) {
+    Project project =
+        projectRepository
+            .findActiveForUpdate(projectId)
+            .orElseThrow(() ->
+                new BusinessException(
+                    ProjectErrorCode.PROJECT_NOT_FOUND,
+                    Map.of("project_id", projectId.toString())));
+    // 호출한 쪽이 같은 트랜잭션에서 먼저 조회했으면 잠금을 얻어도 그때 읽은 값이 남아 있습니다.
+    entityManager.refresh(project);
+    return project;
+  }
+
+  private ProjectDetail detailOf(Project project) {
+    return projectDetailReader
+        .listByIds(project.getWorkspaceId(), List.of(project.getId()))
+        .getFirst();
   }
 }

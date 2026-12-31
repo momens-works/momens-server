@@ -38,6 +38,7 @@ import works.momens.server.mcp.transport.McpAuthenticationContext;
 import works.momens.server.mcp.transport.McpToolExecutor;
 import works.momens.server.project.core.ProjectReader;
 import works.momens.server.project.core.ProjectWriter;
+import works.momens.server.project.core.UpdateProjectCommand;
 import works.momens.server.project.milestone.MilestoneWriter;
 import works.momens.server.project.milestone.UpdateMilestoneCommand;
 import works.momens.server.project.task.ApplyTaskDraftCommand;
@@ -473,6 +474,33 @@ class WriterConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
               .orElseThrow();
       assertThat(result.path("isError").asBoolean()).isTrue();
     }
+  }
+
+  @Test
+  @DisplayName("프로젝트의 서로 다른 필드를 동시에 수정하면 둘 다 남는다")
+  void overlappingProjectUpdatesKeepBothFields() throws Exception {
+    UUID projectId = ownerFixture().projectId();
+
+    // 두 번째 요청이 첫 요청의 커밋 전에 프로젝트를 읽어, 이름을 바뀌기 전 값으로 알고 있는 경우입니다.
+    String result =
+        compete(
+            () -> projectWriter.update(projectUpdate(projectId, "새 이름", null)),
+            () ->
+                new TransactionTemplate(transactionManager)
+                    .executeWithoutResult(status -> {
+                      projectReader.workspaceIdOf(projectId);
+                      projectWriter.update(projectUpdate(projectId, null, "새 요약"));
+                    }));
+
+    assertThat(result).isEqualTo("ok");
+    assertThat(jdbc.queryForMap("SELECT name, summary FROM projects WHERE id=?", projectId))
+        .containsEntry("name", "새 이름")
+        .containsEntry("summary", "새 요약");
+  }
+
+  private static UpdateProjectCommand projectUpdate(UUID projectId, String name, String summary) {
+    return new UpdateProjectCommand(
+        projectId, name, null, false, summary, summary != null, null, false, null, null);
   }
 
   @Test
