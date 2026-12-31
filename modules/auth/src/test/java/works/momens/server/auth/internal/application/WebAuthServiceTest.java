@@ -54,7 +54,8 @@ class WebAuthServiceTest {
     when(jwtTokenService.issueTokenPair(userId, ClientType.WEB, null))
         .thenReturn(new TokenPair("access-jwt", "refresh-token", 900));
 
-    TokenPair tokens = service.completeLogin("auth-code", "state-xyz", "state-xyz", "verifier");
+    TokenPair tokens =
+        service.completeGoogleLogin("auth-code", "state-xyz", "state-xyz", "verifier");
 
     assertThat(tokens.accessToken()).isEqualTo("access-jwt");
     assertThat(tokens.refreshToken()).isEqualTo("refresh-token");
@@ -98,7 +99,7 @@ class WebAuthServiceTest {
 
   private void assertHandshakeRejected(
       String code, String state, String stateCookie, String codeVerifier) {
-    assertThatThrownBy(() -> service.completeLogin(code, state, stateCookie, codeVerifier))
+    assertThatThrownBy(() -> service.completeGoogleLogin(code, state, stateCookie, codeVerifier))
         .isInstanceOf(BusinessException.class)
         .extracting(e -> ((BusinessException) e).getErrorCode())
         .isEqualTo(AuthErrorCode.AUTH_OAUTH_STATE_INVALID);

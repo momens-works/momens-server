@@ -72,7 +72,7 @@ public class WebAuthCookies {
     return Optional.empty();
   }
 
-  public ResponseCookie state(String value) {
+  public ResponseCookie googleState(String value) {
     return handshakeBase(STATE_COOKIE, value, HANDSHAKE_TTL).build();
   }
 
@@ -80,7 +80,7 @@ public class WebAuthCookies {
     return handshakeBase(PKCE_VERIFIER_COOKIE, value, HANDSHAKE_TTL).build();
   }
 
-  public ResponseCookie clearState() {
+  public ResponseCookie clearGoogleState() {
     return handshakeBase(STATE_COOKIE, "", Duration.ZERO).build();
   }
 

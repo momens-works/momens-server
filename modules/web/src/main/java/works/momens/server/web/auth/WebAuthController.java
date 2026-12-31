@@ -35,7 +35,7 @@ class WebAuthController implements WebAuthControllerDocs {
       @RequestParam(name = "prompt", required = false) String prompt,
       @Parameter(hidden = true) HttpServletResponse response)
       throws IOException {
-    redirect(webAuthSession.startLogin(prompt), response);
+    redirect(webAuthSession.startGoogleLogin(prompt), response);
   }
 
   @Override
@@ -46,7 +46,7 @@ class WebAuthController implements WebAuthControllerDocs {
       @Parameter(hidden = true) HttpServletRequest request,
       @Parameter(hidden = true) HttpServletResponse response)
       throws IOException {
-    redirect(webAuthSession.completeLogin(request, code, state), response);
+    redirect(webAuthSession.completeGoogleLogin(request, code, state), response);
   }
 
   @Override
