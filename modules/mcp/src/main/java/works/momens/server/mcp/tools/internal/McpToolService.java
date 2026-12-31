@@ -16,6 +16,7 @@ import works.momens.server.mcp.transport.McpAuthenticationContext;
 import works.momens.server.mcp.transport.McpToolCatalog;
 import works.momens.server.mcp.transport.McpToolDefinition;
 import works.momens.server.mcp.transport.McpToolExecutor;
+import works.momens.server.project.core.ProjectErrorCode;
 import works.momens.server.project.task.TaskErrorCode;
 
 @Service
@@ -56,6 +57,7 @@ class McpToolService implements McpToolCatalog, McpToolExecutor {
         return Optional.of(error("Invalid value or reference for this tool."));
       }
       if (exception.getErrorCode() == CommonErrorCode.COMMON_NOT_FOUND
+          || exception.getErrorCode() == ProjectErrorCode.PROJECT_NOT_FOUND
           || exception.getErrorCode() == TaskErrorCode.TASK_NOT_FOUND) {
         return Optional.of(error("Resource not found in this workspace."));
       }

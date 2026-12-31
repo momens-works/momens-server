@@ -64,6 +64,39 @@
     }
   },
   {
+    "name": "create_project",
+    "description": "Create a project in your workspace. You become its owner. Only workspace admins and owners can use this.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "project name"
+        },
+        "description": {
+          "type": "string",
+          "description": "optional longer description"
+        },
+        "summary": {
+          "type": "string",
+          "description": "optional concise summary"
+        },
+        "target_date": {
+          "type": "string",
+          "description": "optional target date, YYYY-MM-DD"
+        },
+        "health_status": {
+          "type": "string",
+          "description": "on_track, at_risk, blocked, planned, or open (default open)"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    }
+  },
+  {
     "name": "create_task",
     "description": "Create a task in a project, optionally assigned to a milestone.",
     "inputSchema": {
@@ -188,6 +221,56 @@
       "additionalProperties": false,
       "required": [
         "milestone"
+      ]
+    }
+  },
+  {
+    "name": "update_project",
+    "description": "Update a project's name, description, summary, target date, health, or status. Set status to archived to archive the project, or active to restore it. Only workspace admins and owners can use this.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string",
+          "description": "the project to update: its PRJ-label, name, or id"
+        },
+        "name": {
+          "type": "string",
+          "description": "new project name"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "new longer description; omit to keep, null or empty string to clear"
+        },
+        "summary": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "new concise summary; omit to keep, null or empty string to clear"
+        },
+        "target_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "new target date, YYYY-MM-DD; omit to keep, null or empty string to clear"
+        },
+        "health_status": {
+          "type": "string",
+          "description": "on_track, at_risk, blocked, planned, or open"
+        },
+        "status": {
+          "type": "string",
+          "description": "active or archived"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "project"
       ]
     }
   },

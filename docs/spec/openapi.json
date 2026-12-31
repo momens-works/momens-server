@@ -1829,6 +1829,7 @@
             "items" : {
               "enum" : [
                 "mcp:projects:read",
+                "mcp:projects:write",
                 "mcp:members:read",
                 "mcp:milestones:read",
                 "mcp:milestones:write",
@@ -1918,6 +1919,7 @@
             "items" : {
               "enum" : [
                 "mcp:projects:read",
+                "mcp:projects:write",
                 "mcp:members:read",
                 "mcp:milestones:read",
                 "mcp:milestones:write",
