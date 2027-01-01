@@ -14,8 +14,8 @@ import works.momens.server.auth.internal.config.CorsProperties;
  * CORS 정책 빈. {@link SecurityConfig}의 두 체인이 이 {@link CorsConfigurationSource}를 {@code .cors()}에 물려
  * 씁니다.
  *
- * <p>허용 origin을 명시 등록하고 credentials를 허용해, 웹이 HttpOnly 쿠키를 실은 cross-origin 요청을 보낼 수 있게 합니다. 와일드카드
- * origin은 credentials와 함께 쓸 수 없어 사용하지 않습니다.
+ * <p>허용 origin을 명시 등록하고 credentials를 허용해, 웹이 HttpOnly 쿠키를 실은 cross-origin 요청을 보낼 수 있게 합니다. CORS 규격상
+ * credentials를 허용하는 경로에서는 와일드카드 Origin을 사용할 수 없습니다.
  *
  * <p>Apple 인증 결과는 cross-site POST 요청으로 전달되며, {@code Origin}이 모먼스 웹의 Origin과 다르거나 {@code null}일 수
  * 있습니다. 따라서 Apple 인증 결과를 수신하는 경로에 한해 모든 Origin을 허용하되 CORS credentials는 허용하지 않습니다. 인증 결과의 유효성은
