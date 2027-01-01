@@ -147,15 +147,16 @@ class AppleOAuthClientTest {
   void revokesRefreshToken() throws Exception {
     responseStatus = 200;
 
-    client().revoke("apple-refresh");
+    client().revoke("works.momens.test.web", "apple-refresh");
 
     MultiValueMap<String, String> form =
         UriComponentsBuilder.newInstance().query(requestBody).build().getQueryParams();
-    assertThat(form.getFirst("client_id")).isEqualTo("works.momens.test");
+    assertThat(form.getFirst("client_id")).isEqualTo("works.momens.test.web");
     assertThat(form.getFirst("token")).isEqualTo("apple-refresh");
     assertThat(form.getFirst("token_type_hint")).isEqualTo("refresh_token");
-    assertThat(SignedJWT.parse(form.getFirst("client_secret")).verify(new ECDSAVerifier(key)))
-        .isTrue();
+    SignedJWT clientSecret = SignedJWT.parse(form.getFirst("client_secret"));
+    assertThat(clientSecret.verify(new ECDSAVerifier(key))).isTrue();
+    assertThat(clientSecret.getJWTClaimsSet().getSubject()).isEqualTo("works.momens.test.web");
   }
 
   @ParameterizedTest
@@ -164,7 +165,7 @@ class AppleOAuthClientTest {
   void failsWhenRevocationIsNotAccepted(int status) {
     responseStatus = status;
 
-    assertThatThrownBy(() -> client().revoke("apple-refresh"))
+    assertThatThrownBy(() -> client().revoke(APP.clientId(), "apple-refresh"))
         .isInstanceOf(RestClientResponseException.class);
   }
 

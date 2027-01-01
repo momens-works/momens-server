@@ -85,13 +85,15 @@ public class AppleRefreshTokenStore {
   public List<PendingRevocation> findDueRevocations(Instant now, int limit) {
     return jdbcClient
         .sql(
-            "SELECT user_id, refresh_token_enc, revocation_requested_at FROM apple_refresh_tokens"
+            "SELECT user_id, client_id, refresh_token_enc, revocation_requested_at"
+                + " FROM apple_refresh_tokens"
                 + " WHERE next_revocation_at <= :now ORDER BY next_revocation_at LIMIT :limit")
         .param("now", Timestamp.from(now))
         .param("limit", limit)
         .query((rs, rowNum) ->
             new PendingRevocation(
                 rs.getObject("user_id", UUID.class),
+                rs.getString("client_id"),
                 rs.getBytes("refresh_token_enc"),
                 rs.getTimestamp("revocation_requested_at").toInstant()))
         .list();
@@ -132,5 +134,6 @@ public class AppleRefreshTokenStore {
     return AesGcmBytesEncryptor.withSecretKey(new SecretKeySpec(key, "AES")).build();
   }
 
-  public record PendingRevocation(UUID userId, byte[] refreshTokenEnc, Instant requestedAt) {}
+  public record PendingRevocation(
+      UUID userId, String clientId, byte[] refreshTokenEnc, Instant requestedAt) {}
 }
