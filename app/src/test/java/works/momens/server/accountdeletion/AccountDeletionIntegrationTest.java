@@ -111,6 +111,36 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("탈퇴하면 담당한 태스크 중 삭제되지 않은 것에만 task.updated를 남기고 태스크는 수정하지 않는다")
+  void recordsTaskEventsForDeletedAssignee() throws Exception {
+    UUID userId = user();
+    UUID teammate = user();
+    UUID teamWorkspace = workspace(teammate);
+    addMember(teamWorkspace, userId, "member");
+    UUID assigned = task(teamWorkspace, userId);
+    UUID alsoAssigned = task(teamWorkspace, userId);
+    UUID deleted = task(teamWorkspace, userId);
+    jdbcTemplate.update("UPDATE tasks SET deleted_at = NOW() WHERE id = ?", deleted);
+    UUID teammatesTask = task(teamWorkspace, teammate);
+    String rowSql = "SELECT version, updated_at FROM tasks WHERE id = ?";
+    var before = jdbcTemplate.queryForMap(rowSql, assigned);
+
+    deleteAccount(userId).andExpect(status().isNoContent());
+
+    assertThat(taskUpdatedEvents(assigned)).isOne();
+    assertThat(taskUpdatedEvents(alsoAssigned)).isOne();
+    assertThat(taskUpdatedEvents(deleted)).isZero();
+    assertThat(taskUpdatedEvents(teammatesTask)).isZero();
+    assertThat(
+            count(
+                "SELECT count(*) FROM outbox_events WHERE workspace_id = ?"
+                    + " AND aggregate_type = 'task' AND payload = '{}'::jsonb",
+                teamWorkspace))
+        .isEqualTo(2);
+    assertThat(jdbcTemplate.queryForMap(rowSql, assigned)).isEqualTo(before);
+  }
+
+  @Test
   @DisplayName("확인 API는 소유권을 이전해야 하는 워크스페이스와 함께 삭제되는 워크스페이스를 나눠 반환한다")
   void checkSeparatesOwnedWorkspaces() throws Exception {
     UUID userId = user();
@@ -818,6 +848,13 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
         projectId,
         assigneeId);
     return taskId;
+  }
+
+  private int taskUpdatedEvents(UUID taskId) {
+    return jdbcTemplate.queryForObject(
+        "SELECT count(*) FROM outbox_events WHERE aggregate_id = ? AND event_type = 'task.updated'",
+        Integer.class,
+        taskId.toString());
   }
 
   private String invitationStatus(UUID invitationId) {

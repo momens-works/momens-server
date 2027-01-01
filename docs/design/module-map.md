@@ -25,7 +25,7 @@
 | `source` | 외부 연결·provider OAuth·자격 증명·source-ref |
 | `context` | 엔티티 연결의 읽기·쓰기. 본문 hydrate와 리소스 인가는 호출자가 수행 |
 | `onboarding` | workspace·project·memory를 조합하는 초기 데이터 생성 트랜잭션 |
-| `accountdeletion` | user·auth·workspace·mcp·notification을 조합하는 회원 탈퇴 트랜잭션 |
+| `accountdeletion` | user·auth·workspace·project·mcp·notification을 조합하는 회원 탈퇴 트랜잭션 |
 | `minsu` | task draft 생성·시그널 요약 문단 생성·공통 LLM 호출 경계 |
 
 `retrieval`은 이 서버의 Gradle 모듈이 아니다. 서버는 도메인 변경과 outbox를 원자적으로 기록하고,
@@ -197,8 +197,9 @@ worker-first 활성화 조건은 [운영 준비 대장](../prod-readiness-ledger
   `task.created:{taskId}` 키를 유지한다. 살아 있는 task의 `title`, `description`, `status`,
   `priority`, `role`, `milestone_id`, `assignee_id`, `due_date` 중 실제 값이 바뀌면
   `task.updated`를 빈 payload `{}`와 `task.updated:{taskId}:{changeUUID}` 키로 남긴다.
-  완료 기준이나 협업자만 바뀌거나 비교 대상 값이 같으면 발행하지 않는다. 소프트 삭제 시에는 빈 payload의
-  `task.deleted`를, 복구 시에는 빈 payload의 `task.restored`를 남긴다. 같은 task를 삭제한 뒤
+  완료 기준이나 협업자만 바뀌거나 비교 대상 값이 같으면 발행하지 않는다. 예외로 담당자가 탈퇴하면 값이
+  바뀌지 않아도 살아 있는 담당 태스크마다 발행해, worker가 검색용 사본에서 담당자 이름을 지우게 한다.
+  소프트 삭제 시에는 빈 payload의 `task.deleted`를, 복구 시에는 빈 payload의 `task.restored`를 남긴다. 같은 task를 삭제한 뒤
   복구하고 다시 삭제할 수 있으므로, 두 이벤트도 `task.updated`와 동일하게
   `{eventType}:{taskId}:{changeUUID}` 형식의 키를 사용한다. task 변경과 이벤트 저장은 같은
   트랜잭션에서 처리한다.
