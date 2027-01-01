@@ -19,6 +19,7 @@ import works.momens.server.auth.internal.jwt.TokenPair;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.ErrorCode;
+import works.momens.server.user.IdentityProvider;
 
 /**
  * 웹 인증의 전송 계층. {@link WebAuthService}의 use case 결과를 쿠키 헤더와 리다이렉트 대상으로 완성합니다.
@@ -70,7 +71,7 @@ class WebAuthSessionImpl implements WebAuthSession {
               cookies.readPkceVerifier(request).orElse(null));
       return loginSucceeded(handshakeCleanup, tokens);
     } catch (RuntimeException e) {
-      return loginFailed(handshakeCleanup, e);
+      return loginFailed(IdentityProvider.GOOGLE, handshakeCleanup, e);
     }
   }
 
@@ -84,8 +85,7 @@ class WebAuthSessionImpl implements WebAuthSession {
               cookies.nonce(redirect.nonce()).toString()),
           redirect.authorizationUrl());
     } catch (RuntimeException e) {
-      log.error("web apple login start failed", e);
-      return new WebAuthRedirect(List.of(), failureUri("server_error"));
+      return loginFailed(IdentityProvider.APPLE, List.of(), e);
     }
   }
 
@@ -107,7 +107,7 @@ class WebAuthSessionImpl implements WebAuthSession {
               user);
       return loginSucceeded(handshakeCleanup, tokens);
     } catch (RuntimeException e) {
-      return loginFailed(handshakeCleanup, e);
+      return loginFailed(IdentityProvider.APPLE, handshakeCleanup, e);
     }
   }
 
@@ -118,14 +118,16 @@ class WebAuthSessionImpl implements WebAuthSession {
     return new WebAuthRedirect(setCookies, properties.web().redirect().successUri());
   }
 
-  private WebAuthRedirect loginFailed(List<String> handshakeCleanup, RuntimeException e) {
+  private WebAuthRedirect loginFailed(
+      IdentityProvider provider, List<String> handshakeCleanup, RuntimeException e) {
     if (e instanceof BusinessException failure) {
-      log.warn("web oauth callback failed: code={}", failure.getErrorCode().code());
+      log.warn(
+          "web login failed: provider={} code={}", provider.value(), failure.getErrorCode().code());
       return new WebAuthRedirect(
           handshakeCleanup, failureUri(failureError(failure.getErrorCode())));
     }
     // 외부 호출·발급 중 예기치 못한 예외도 브라우저에 JSON을 노출하지 않고 failure-uri로 보냅니다.
-    log.error("web oauth callback failed unexpectedly", e);
+    log.error("web login failed unexpectedly: provider={}", provider.value(), e);
     return new WebAuthRedirect(handshakeCleanup, failureUri("server_error"));
   }
 
