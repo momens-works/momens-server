@@ -226,7 +226,7 @@
   },
   {
     "name": "update_project",
-    "description": "Update a project's name, description, summary, target date, health, or status. Set status to archived to archive the project, or active to restore it. Only workspace admins and owners can use this.",
+    "description": "Update a project's name, description, summary, target date, health, or status. Set status to archived to archive the project, or active to restore it. Archiving only changes the status; archived projects still appear in the project lists of the app and web. Only workspace admins and owners can use this.",
     "inputSchema": {
       "type": "object",
       "properties": {
