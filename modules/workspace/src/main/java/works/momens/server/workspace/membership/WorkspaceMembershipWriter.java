@@ -22,9 +22,9 @@ public interface WorkspaceMembershipWriter {
   /**
    * 이메일로 사용자를 조회해 초대 없이 워크스페이스 멤버로 바로 추가합니다.
    *
-   * <p>사용자가 이미 같은 역할로 참여하고 있으면 아무 값도 변경하지 않고 성공으로 처리합니다. 다른 역할로 참여하고 있으면 기존 역할을 덮어쓰지 않고 요청을 거부합니다.
-   * 이메일에 해당하는 사용자가 없는 경우와 기존 역할이 다른 경우를 모두 403으로 처리합니다. 조회한 뒤 사용자가 탈퇴했으면 {@code USER_NOT_FOUND}를
-   * 던집니다.
+   * <p>사용자가 이미 같은 역할로 참여하고 있으면 아무 값도 변경하지 않고 성공으로 처리합니다. 다른 역할로 참여하고 있으면 기존 역할을 덮어쓰지 않고 {@code
+   * WORKSPACE_MEMBER_ROLE_CONFLICT}를 던집니다. 이메일에 해당하는 사용자가 없으면 {@code WORKSPACE_INVITEE_NOT_FOUND},
+   * 조회한 뒤 사용자가 탈퇴했으면 {@code USER_NOT_FOUND}를 던집니다.
    */
   void addByEmail(AddMembershipByEmailCommand command);
 
