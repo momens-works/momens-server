@@ -243,14 +243,14 @@
             "string",
             "null"
           ],
-          "description": "new longer description; omit to keep, null or empty string to clear"
+          "description": "new longer description; replaces the entire existing text, which these tools cannot read, so do not send only the text to append; omit to keep, null or empty string to clear"
         },
         "summary": {
           "type": [
             "string",
             "null"
           ],
-          "description": "new concise summary; omit to keep, null or empty string to clear"
+          "description": "new concise summary; replaces the entire existing text, which these tools cannot read, so do not send only the text to append; omit to keep, null or empty string to clear"
         },
         "target_date": {
           "type": [
