@@ -56,7 +56,8 @@ public class AppleTokenVerifier {
    * 앱에서 전달한 identity token과 인가 코드가 동일한 Apple 계정에서 발급되었는지 검증합니다. 다른 Apple 계정의 refresh token이 모먼스 계정에
    * 연결되는 것을 방지하기 위함입니다.
    *
-   * <p>Apple 문서에는 인가 코드 교환으로 발급받은 ID token에 nonce가 포함되는지 명시되어 있지 않으므로, 교환 응답의 nonce는 검증하지 않습니다.
+   * <p>앱 로그인은 앱에서 전달한 identity token으로 nonce의 유효성을 확인합니다. Apple 공식 문서에서는 인가 코드 교환으로 발급받은 ID token의
+   * nonce 포함 여부를 명시하지 않으므로, 해당 토큰에는 nonce 검증을 요구하지 않습니다.
    */
   public void verifyExchangedToken(
       AppleClientRegistration client, String exchangedIdToken, String sub) {

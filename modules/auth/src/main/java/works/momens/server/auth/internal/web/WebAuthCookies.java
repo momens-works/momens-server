@@ -17,7 +17,7 @@ import works.momens.server.auth.internal.config.AuthProperties;
  * 충족합니다(MOM-22, ADR-0003).
  *
  * <p>Apple은 인증 결과를 cross-site POST 요청으로 전달하므로, 인증 과정에서 필요한 state와 nonce 쿠키에만 {@code SameSite=None;
- * Secure}를 적용합니다. 인증 요청과 응답의 일치 여부를 검증하여 위조된 인증 요청과 토큰의 재사용을 방지합니다.
+ * Secure}를 적용합니다.
  */
 @Component
 @RequiredArgsConstructor
