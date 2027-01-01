@@ -1,14 +1,14 @@
 package works.momens.server.workspace.membership;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
 /**
  * workspace 멤버십 변경 public API.
  *
  * <p>멤버십을 변경할 수 있는지에 관한 도메인 규칙은 이 모듈이 소유합니다. 요청자의 역할이 충분한지는 호출하는 쪽에서 먼저 확인합니다.
  */
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
 public interface WorkspaceMembershipWriter {
 
   /**
