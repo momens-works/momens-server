@@ -72,6 +72,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.MultiValueMap;
@@ -227,6 +228,32 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
         .andExpect(jsonPath("$.user.id").value(userId.toString()));
     assertThat(appleTokenOf(userId, CLIENT_ID)).isEqualTo("app-refresh");
     assertThat(appleTokenOf(userId, WEB_CLIENT_ID)).isEqualTo("web-refresh");
+  }
+
+  @Test
+  @DisplayName("Origin이 null인 Apple 인증 결과로도 웹에서 가입할 수 있으며 Apple에서 전달한 이름이 신규 계정에 저장된다")
+  void webSignupSavesNameSentByApple() throws Exception {
+    WebLogin webLogin = startWebLogin();
+
+    Cookie[] sessionCookies =
+        mockMvc
+            .perform(
+                appleCallback(
+                        webLogin.cookies(),
+                        codeFor("web-signup-sub", "web-refresh", webLogin.nonce()),
+                        webLogin.state())
+                    .header("Origin", "null")
+                    .param(
+                        "user", "{\"name\":{\"firstName\":\"John\",\"lastName\":\"Appleseed\"}}"))
+            .andExpect(redirectedUrl("http://localhost:3000/auth/success"))
+            .andReturn()
+            .getResponse()
+            .getCookies();
+
+    mockMvc
+        .perform(get("/api/me").cookie(sessionCookies))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.user.name").value("John Appleseed"));
   }
 
   @Test
@@ -642,12 +669,16 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
   private ResultActions completeWebLogin(Cookie[] cookies, String code, String state)
       throws Exception {
     return mockMvc.perform(
-        post("/api/auth/apple/callback")
-            .header("Origin", "https://appleid.apple.com")
-            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-            .param("code", code)
-            .param("state", state)
-            .cookie(cookies));
+        appleCallback(cookies, code, state).header("Origin", "https://appleid.apple.com"));
+  }
+
+  private static MockHttpServletRequestBuilder appleCallback(
+      Cookie[] cookies, String code, String state) {
+    return post("/api/auth/apple/callback")
+        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+        .param("code", code)
+        .param("state", state)
+        .cookie(cookies);
   }
 
   private UUID userIdOf(String sub) {
