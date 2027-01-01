@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -20,6 +21,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.workspace.WorkspaceSeedSql;
 
 /**
  * 생성 원장의 컬럼 매핑과 DB 제약을 실제 PostgreSQL로 검증한다.
@@ -32,10 +34,15 @@ import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 @Import(JpaAuditingConfig.class)
 class TaskDraftGenerationRepositoryIntegrationTest extends AbstractPostgresIntegrationTest {
 
-  private static final UUID WORKSPACE_ID = UUID.randomUUID();
-
   @Autowired private TaskDraftGenerationRepository repository;
   @Autowired private TestEntityManager entityManager;
+
+  private UUID workspaceId;
+
+  @BeforeEach
+  void insertWorkspace() {
+    workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "ws-" + UUID.randomUUID());
+  }
 
   @Test
   @DisplayName("적재한 snapshot과 baseline을 그대로 조회한다")
@@ -60,7 +67,7 @@ class TaskDraftGenerationRepositoryIntegrationTest extends AbstractPostgresInteg
 
     TaskDraftGeneration saved = repository.findByTaskId(taskId).orElseThrow();
 
-    assertThat(saved.getWorkspaceId()).isEqualTo(WORKSPACE_ID);
+    assertThat(saved.getWorkspaceId()).isEqualTo(workspaceId);
     assertThat(saved.getSignalTitle()).isEqualTo("결제 실패율이 올라감");
     assertThat(saved.getSignalType()).isEqualTo("risk");
     assertThat(saved.getSignalDescription()).isEqualTo("2026-08-01부터 카드 결제 실패가 늘었다");
@@ -194,7 +201,7 @@ class TaskDraftGenerationRepositoryIntegrationTest extends AbstractPostgresInteg
   private TaskDraftGeneration.TaskDraftGenerationBuilder generation(UUID taskId) {
     Instant readDeadline = Instant.now().plus(10, ChronoUnit.MINUTES);
     return TaskDraftGeneration.builder()
-        .workspaceId(WORKSPACE_ID)
+        .workspaceId(workspaceId)
         .taskId(taskId)
         .signalTitle("결제 실패율이 올라감")
         .signalType("risk")

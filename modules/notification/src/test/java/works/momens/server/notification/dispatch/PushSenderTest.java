@@ -30,6 +30,7 @@ import works.momens.server.outbox.OutboxEventView;
 import works.momens.server.project.core.ProjectReader;
 import works.momens.server.project.core.ProjectSnapshot;
 import works.momens.server.signal.SignalReader;
+import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 
 @ExtendWith(MockitoExtension.class)
 class PushSenderTest {
@@ -38,12 +39,15 @@ class PushSenderTest {
   private static final UUID WORKSPACE_ID = UUID.randomUUID();
   private static final UUID PROJECT_ID = UUID.randomUUID();
   private static final UUID SIGNAL_ID = UUID.randomUUID();
+  private static final UUID MEMBER_ID = UUID.randomUUID();
+  private static final UUID FORMER_MEMBER_ID = UUID.randomUUID();
 
   @Mock private PushDeliveryLedger ledger;
   @Mock private OutboxEventReader outboxEventReader;
   @Mock private SignalReader signalReader;
   @Mock private ProjectReader projectReader;
   @Mock private FcmClient fcmClient;
+  @Mock private WorkspaceMembershipReader workspaceMembershipReader;
   @InjectMocks private PushSender pushSender;
 
   @Test
@@ -104,6 +108,38 @@ class PushSenderTest {
   }
 
   @Test
+  @DisplayName("수신자가 더는 워크스페이스 멤버가 아니면 그 delivery를 종결하고 멤버에게만 발송한다")
+  void cancelsDeliveriesOfRecipientsWhoLeftWorkspace() {
+    ClaimedPushDelivery toMember = claim("token-member");
+    ClaimedPushDelivery toFormerMember = claim("token-former", FORMER_MEMBER_ID);
+    when(ledger.claimDue(anyInt()))
+        .thenReturn(List.of(toMember, toFormerMember))
+        .thenReturn(List.of());
+    when(ledger.renewLease(List.of(toMember))).thenReturn(List.of(toMember));
+    stubHydration();
+    when(fcmClient.send(anyList(), any())).thenReturn(List.of(FcmSendResponse.sent()));
+
+    pushSender.runSendPass();
+
+    verify(ledger).cancelAll(List.of(toFormerMember), "recipient_not_member");
+    verify(fcmClient).send(eq(List.of("token-member")), any());
+  }
+
+  @Test
+  @DisplayName("event 그룹의 수신자가 모두 멤버가 아니면 FCM을 호출하지 않는다")
+  void skipsGroupWhenNoRecipientIsMember() {
+    List<ClaimedPushDelivery> claims = List.of(claim("token-former", FORMER_MEMBER_ID));
+    when(ledger.claimDue(anyInt())).thenReturn(claims).thenReturn(List.of());
+    stubHydration();
+
+    pushSender.runSendPass();
+
+    verify(ledger).cancelAll(claims, "recipient_not_member");
+    verify(ledger, never()).renewLease(anyList());
+    verify(fcmClient, never()).send(anyList(), any());
+  }
+
+  @Test
   @DisplayName("event 그룹이 발송 전에 lease를 잃었으면 FCM을 호출하지 않는다")
   void skipsClaimsWhoseLeaseWasLost() {
     List<ClaimedPushDelivery> claims = List.of(claim("token-1"));
@@ -136,6 +172,7 @@ class PushSenderTest {
             Optional.of(
                 new ProjectSnapshot(
                     PROJECT_ID, WORKSPACE_ID, "Q2 Activation Readiness", null, null)));
+    when(workspaceMembershipReader.listMemberUserIds(WORKSPACE_ID)).thenReturn(List.of(MEMBER_ID));
   }
 
   private static OutboxEventView signalCreatedEvent() {
@@ -144,6 +181,11 @@ class PushSenderTest {
   }
 
   private static ClaimedPushDelivery claim(String token) {
-    return new ClaimedPushDelivery(EVENT_ID, UUID.randomUUID(), token, UUID.randomUUID());
+    return claim(token, MEMBER_ID);
+  }
+
+  private static ClaimedPushDelivery claim(String token, UUID targetUserId) {
+    return new ClaimedPushDelivery(
+        EVENT_ID, UUID.randomUUID(), targetUserId, token, UUID.randomUUID());
   }
 }

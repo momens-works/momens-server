@@ -6,8 +6,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import works.momens.server.auth.AppleLoginCommand;
 import works.momens.server.auth.AuthTokens;
 import works.momens.server.auth.MobileAuthService;
+import works.momens.server.mobile.auth.dto.request.AppleTokenRequest;
 import works.momens.server.mobile.auth.dto.request.GoogleTokenRequest;
 import works.momens.server.mobile.auth.dto.request.LogoutRequest;
 import works.momens.server.mobile.auth.dto.request.RefreshTokenRequest;
@@ -20,11 +22,25 @@ import works.momens.server.mobile.auth.dto.response.TokenResponse;
 class AuthController implements AuthControllerDocs {
 
   private final MobileAuthService mobileAuthService;
+  private final LogoutService logoutService;
 
   @Override
   @PostMapping(path = "/google/token", version = "1")
   public TokenResponse loginWithGoogleToken(@Valid @RequestBody GoogleTokenRequest request) {
     return toResponse(mobileAuthService.loginWithGoogleToken(request.idToken(), request.device()));
+  }
+
+  @Override
+  @PostMapping(path = "/apple/token", version = "1")
+  public TokenResponse loginWithAppleToken(@Valid @RequestBody AppleTokenRequest request) {
+    return toResponse(
+        mobileAuthService.loginWithAppleToken(
+            new AppleLoginCommand(
+                request.identityToken(),
+                request.authorizationCode(),
+                request.nonce(),
+                request.name(),
+                request.device())));
   }
 
   @Override
@@ -36,7 +52,7 @@ class AuthController implements AuthControllerDocs {
   @Override
   @PostMapping(path = "/logout", version = "1")
   public AuthMessageResponse logout(@Valid @RequestBody LogoutRequest request) {
-    mobileAuthService.logout(request.refreshToken());
+    logoutService.logout(request.refreshToken(), request.firebaseInstallationId());
     return new AuthMessageResponse("logged out");
   }
 

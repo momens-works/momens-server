@@ -2,6 +2,10 @@ package works.momens.server.context.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,6 +16,8 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
@@ -29,6 +35,7 @@ class EntityRelationWriterIntegrationTest extends AbstractPostgresIntegrationTes
 
   @Autowired private EntityRelationWriter entityRelationWriter;
   @Autowired private TestEntityManager entityManager;
+  @Autowired private JdbcTemplate jdbcTemplate;
 
   private final UUID fromId = UUID.randomUUID();
   private final UUID toId = UUID.randomUUID();
@@ -70,6 +77,46 @@ class EntityRelationWriterIntegrationTest extends AbstractPostgresIntegrationTes
     assertThat(second).isEqualTo(first);
     assertThat(relationIds()).containsExactly(first);
     assertThat(deletedAt(first)).isNull();
+  }
+
+  @Test
+  @DisplayName("삭제된 행이 더 최근이어도 살아 있는 연결을 돌려준다")
+  void prefersLiveRelationOverNewerSoftDeletedOne() {
+    Instant now = Instant.now();
+    UUID live = insertRelation(now.minusSeconds(60), null);
+    UUID deleted = insertRelation(now, now);
+
+    UUID linked = entityRelationWriter.link(command());
+
+    assertThat(linked).isEqualTo(live);
+    assertThat(deletedAt(deleted)).isNotNull();
+  }
+
+  @Test
+  @DisplayName("마이그레이션은 중복된 활성 연결 중 가장 최근 행만 남기고 유일 인덱스를 만든다")
+  void migrationKeepsLatestOfDuplicateLiveRelations() throws IOException {
+    jdbcTemplate.execute("DROP INDEX uq_entity_relations_active");
+    Instant now = Instant.now();
+    UUID oldest = insertRelation(now.minusSeconds(120), null);
+    UUID older = insertRelation(now.minusSeconds(60), null);
+    UUID latest = insertRelation(now, null);
+    Instant alreadyDeletedAt = Instant.parse("2026-01-01T00:00:00Z");
+    UUID alreadyDeleted = insertRelation(now.plusSeconds(60), alreadyDeletedAt);
+
+    jdbcTemplate.execute(
+        new ClassPathResource(
+                "db/migration/V20261228180000__add_active_entity_relation_unique_index.sql")
+            .getContentAsString(StandardCharsets.UTF_8));
+
+    assertThat(deletedAt(latest)).isNull();
+    assertThat(deletedAt(oldest)).isNotNull();
+    assertThat(deletedAt(older)).isNotNull();
+    assertThat(deletedAt(alreadyDeleted)).isEqualTo(alreadyDeletedAt);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM pg_indexes WHERE indexname = 'uq_entity_relations_active'",
+                Integer.class))
+        .isEqualTo(1);
   }
 
   @Test
@@ -122,6 +169,21 @@ class EntityRelationWriterIntegrationTest extends AbstractPostgresIntegrationTes
 
     assertThat(removed).isFalse();
     assertThat(relationIds()).containsExactly(relationId);
+  }
+
+  private UUID insertRelation(Instant createdAt, Instant deletedAt) {
+    UUID id = UUID.randomUUID();
+    jdbcTemplate.update(
+        "INSERT INTO entity_relations (id, workspace_id, from_entity_type, from_entity_id,"
+            + " relation_type, to_entity_type, to_entity_id, created_at, deleted_at)"
+            + " VALUES (?, ?, 'MEMORY', ?, 'RESOLVES', 'MEMORY', ?, ?, ?)",
+        id,
+        workspaceId,
+        fromId,
+        toId,
+        Timestamp.from(createdAt),
+        deletedAt == null ? null : Timestamp.from(deletedAt));
+    return id;
   }
 
   private EntityRelationCommand command() {

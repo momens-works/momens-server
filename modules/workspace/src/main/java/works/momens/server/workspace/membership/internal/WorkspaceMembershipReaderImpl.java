@@ -30,6 +30,14 @@ class WorkspaceMembershipReaderImpl implements WorkspaceMembershipReader {
 
   @Override
   @Transactional(readOnly = true)
+  public Optional<Instant> joinedAt(UUID workspaceId, UUID userId) {
+    return workspaceMemberRepository
+        .findByWorkspaceIdAndUserId(workspaceId, userId)
+        .map(WorkspaceMember::getCreatedAt);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
   public List<UUID> listMemberUserIds(UUID workspaceId) {
     return workspaceMemberRepository
         .findByWorkspaceIdOrderByCreatedAtAscUserIdAsc(workspaceId)

@@ -11,8 +11,8 @@
 | --- | --- |
 | `app` | 실행·조립, 스케줄링 인프라 활성화, 전체 컨텍스트·Modulith 검증 |
 | `common` | 영속성 베이스·공유 확장·테스트 fixture·dev 도구 게이트. 도메인 helper는 두지 않음 |
-| `user` | 사용자·로그인 수단·프로필. 사용자와 로그인 수단을 함께 생성. 사용자별 모바일 앱 온보딩 완료 시각을 기록합니다. |
-| `auth` | 로그인·세션·JWT·보안 체인과 쿠키·리다이렉트 정책 |
+| `user` | 사용자·로그인 수단·프로필. 사용자와 로그인 수단을 함께 생성. 사용자별 모바일 앱 온보딩 완료 시각을 기록합니다. 탈퇴한 사용자는 다른 기록이 참조하므로 행을 남기고 개인정보와 로그인 수단만 지웁니다. |
+| `auth` | 로그인·세션·JWT·보안 체인과 쿠키·리다이렉트 정책. Apple refresh token을 암호화하여 보관하고, 회원이 탈퇴하면 폐기합니다. Apple 계정의 연결 해제 및 삭제 알림을 처리하고 이에 따른 세션 종료를 담당합니다. |
 | `mcp` | MCP OAuth protocol·grant·token·transport·도구 |
 | `workspace` | 워크스페이스·멤버십·초대·RBAC·라벨 발급 |
 | `project` | 프로젝트·마일스톤·작업·작업 업데이트·decision·blocker |
@@ -25,6 +25,7 @@
 | `source` | 외부 연결·provider OAuth·자격 증명·source-ref |
 | `context` | 엔티티 연결의 읽기·쓰기. 본문 hydrate와 리소스 인가는 호출자가 수행 |
 | `onboarding` | workspace·project·memory를 조합하는 초기 데이터 생성 트랜잭션 |
+| `accountdeletion` | user·auth·workspace·mcp·notification을 조합하는 회원 탈퇴 트랜잭션 |
 | `minsu` | task draft 생성·시그널 요약 문단 생성·공통 LLM 호출 경계 |
 
 `retrieval`은 이 서버의 Gradle 모듈이 아니다. 서버는 도메인 변경과 outbox를 원자적으로 기록하고,
@@ -40,6 +41,7 @@ worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 in
   public API를 사용한다. 도메인 엔티티·repository를 표면에 두지 않는다.
 - 인증 표면은 `auth`가 완성한 인증 결과·쿠키 헤더·리다이렉트를 전달한다. 프로필 정책은 `user`다.
   dev 테스트 도구인 `auth.dev` 토큰 발급과 `signal.dev` Signal 생성은 capability 내부에 남는 예외다.
+  Apple 계정 변경 알림은 클라이언트가 아닌 Apple 서버에서 전송하며, 클라이언트별 인증 흐름과 독립적으로 처리해야 하므로 알림 수신 API는 `auth` 모듈에서 직접 제공한다.
 - `mobile.appupdate`는 영속성 없는 앱 호환 정책이므로 `mobile`이 직접 소유한다.
 - `web`·`mobile`은 화면/자원별 nested 모듈을 둔다. 같은 패키지 전용 타입은 package-private,
   둘 이상이 공유하거나 외부에 필요한 계약만 root에 둔다. Java 접근 제어는 서브패키지까지 확장되지 않는다.
@@ -48,6 +50,9 @@ worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 in
   `web`이 소유한다([ADR-0024](../adr/0024-mcp-grant-web-surface.md)).
 - `onboarding`은 자체 테이블 없이 workspace·project·memory public API를 한 트랜잭션으로 묶는다.
   이를 workspace에 두면 역방향 의존이 생긴다.
+- `accountdeletion`은 자체 테이블 없이 탈퇴의 실행 순서와 트랜잭션을 소유한다. 무엇을 지울지는 각 모듈이
+  정한다. 하나라도 실패하면 모두 되돌려야 하므로 커밋한 뒤 처리되는 이벤트 대신 public API를 직접 호출한다.
+  이를 user에 두면 역방향 의존이 생긴다.
 - Signal convert는 트랜잭션 밖에서 `minsu.prepare`, 안에서 `minsu.enroll`을 호출한다.
   minsu는 `TaskDraftApplier`와 outbox로 결과를 원자 반영한다. `project → minsu`는 순환이므로
   두 원장을 읽는 조합은 표면이 맡는다([Minsu 생성·반영 경계](#minsu-생성반영-경계)).
@@ -58,7 +63,9 @@ worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 in
 `oauth2_authorization`, `oauth2_authorization_consent`, `mcp_grants`에 연결된 행이 하나도
 없어야 한다. authorization·consent는 내부 등록 ID(`oauth2_registered_client.id`), grant는
 공개 `client_id`로 대조한다. 인가를 시작했다면 중단·거절·만료했어도 보존하며, 폐기된 grant도
-사용 이력으로 취급한다. 사용 기록의 보존 정책을 바꾸면 이 삭제 조건도 함께 재검토해야 한다.
+사용 이력으로 취급한다. 단, 회원 탈퇴는 그 사용자의 authorization·consent를 지우고, 함께 삭제하는
+1인 워크스페이스의 grant도 지운다. 그래서 탈퇴한 사용자만 쓴 client는 정리 대상이 될 수 있다.
+사용 기록의 보존 정책을 바꾸면 이 삭제 조건도 함께 재검토해야 한다.
 
 24시간은 사용 규모가 작은 현재 단계에서 합의한 초기 운영 기준이며, 표준이나 통계에서
 도출한 값은 아니다. 삭제된 등록으로 연결을 이어가면 재등록·재연결이 필요할 수 있다.
@@ -97,8 +104,16 @@ worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 in
   `WorkspaceLabelSequence`)를 소유합니다. 저장 책임의 분리가 트랜잭션 분리를 뜻하지는 않습니다.
   워크스페이스 생성은 owner 멤버십을 함께 저장하고, onboarding은 초기 프로젝트·메모리까지
   같은 트랜잭션으로 묶어 전체 실패 시 함께 롤백합니다.
+- 탈퇴해도 `users` 행이 남아 외래 키로는 탈퇴한 사용자의 멤버십 추가를 막지 못합니다. 그래서 멤버십을 추가할
+  때 `user`의 public API로 사용자를 잠그고 탈퇴 여부를 확인합니다.
 - 라벨 발급은 단일 문장(UPSERT)으로 호출자 트랜잭션에 참여합니다(MANDATORY). 라벨을 사용하는
   행의 저장이 실패하면 발급 번호도 함께 되돌립니다.
+- 워크스페이스 삭제는 `workspaces` 행 하나를 지우고, 나머지 데이터는 외래 키의 `ON DELETE CASCADE`로
+  함께 지웁니다. 다른 모듈의 삭제 코드는 호출하지 않습니다. `outbox_events`는 삭제 이벤트를 남겨야 하므로
+  외래 키를 두지 않습니다. `workspaces`까지 `CASCADE`로 이어지지 않는 테이블은 삭제한 뒤에도 남습니다.
+  이 서버의 `push_deliveries`와 `oauth2_authorization`, worker의 `raw_source_events` 등이 해당합니다.
+- 외부 서비스에 발급된 권한은 해제하지 않고 저장된 토큰만 지웁니다. Figma webhook은 삭제를 commit한 뒤
+  `source`가 정리를 시도하며, 정리에 실패해도 워크스페이스 삭제는 유지됩니다.
 
 ## project 하위 경계
 
@@ -156,7 +171,7 @@ append-only outbox 발행 로그 공용 모듈이다(ADR-0008).
 
 사용자 확정 액션과 outbox 발행은 같은 트랜잭션에 속한다. 멱등키는 서버가 생성하며
 모바일 클라이언트에 `Idempotency-Key`를 요구하지 않는다.
-Signal·task 생성과 Signal 처리의 기본 이벤트 계약은 다음과 같다. `aggregate_id`는 해당 Signal 또는 task의 ID다.
+Signal·task 생성, Signal 처리, 워크스페이스 삭제의 기본 이벤트 계약은 다음과 같다. `aggregate_id`는 해당 Signal, task 또는 워크스페이스의 ID다.
 
 | event_type | issued_by | aggregate_type | payload |
 | --- | --- | --- | --- |
@@ -164,6 +179,7 @@ Signal·task 생성과 Signal 처리의 기본 이벤트 계약은 다음과 같
 | `task.created` | api-server | task | `{ "origin_type": "manual\|signal", "origin_signal_id": null\|"<signal_id>" }` |
 | `signal.converted_to_task` | api-server | signal | `{ "task_id": "<task_id>" }` |
 | `signal.dismissed` | api-server | signal | `{}` |
+| `workspace.deleted` | api-server | workspace | `{}` |
 
 비동기 draft가 실제로 바뀔 때만 task 변경·원장 종료와 같은 트랜잭션에 `task.draft_generated`를 남긴다.
 aggregate는 `task`, aggregate_id는 task ID, payload는 `{}`, 멱등키는

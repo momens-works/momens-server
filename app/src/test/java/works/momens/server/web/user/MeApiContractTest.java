@@ -11,6 +11,7 @@ import java.security.Principal;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -83,6 +84,22 @@ class MeApiContractTest {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error.code").value("COMMON_VALIDATION_FAILED"))
         .andExpect(jsonPath("$.error.details.fields[0].field").value("name"));
+  }
+
+  @Test
+  @Timeout(5)
+  @DisplayName("줄바꿈으로 끝나는 긴 name도 입력 길이에 비례한 시간 안에 거부한다")
+  void rejectsLongNameInLinearTime() throws Exception {
+    String longName = "a".repeat(50_000) + "\\n";
+
+    mockMvc
+        .perform(
+            patch("/api/me")
+                .principal(principal)
+                .header("API-Version", "1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"" + longName + "\"}"))
+        .andExpect(status().isBadRequest());
   }
 
   @Test

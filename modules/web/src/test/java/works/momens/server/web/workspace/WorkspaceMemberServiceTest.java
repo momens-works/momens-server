@@ -24,6 +24,7 @@ import works.momens.server.workspace.core.WorkspaceErrorCode;
 import works.momens.server.workspace.core.WorkspaceReader;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.ChangeMembershipRoleCommand;
+import works.momens.server.workspace.membership.LeaveWorkspaceCommand;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
@@ -136,6 +137,30 @@ class WorkspaceMemberServiceTest {
     callerHasRole(WorkspaceRole.MEMBER);
 
     assertThatThrownBy(() -> workspaceMemberService.remove(WORKSPACE_ID, CALLER_ID, TARGET_ID))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(CommonErrorCode.AUTH_FORBIDDEN);
+    verifyNoInteractions(workspaceMembershipWriter);
+  }
+
+  @Test
+  @DisplayName("요청자의 역할이 member이면 나가기 요청을 workspace 모듈에 전달한다")
+  void leavePassesCallerToWriter() {
+    workspaceExists();
+    callerHasRole(WorkspaceRole.MEMBER);
+
+    workspaceMemberService.leave(WORKSPACE_ID, CALLER_ID);
+
+    verify(workspaceMembershipWriter).leave(new LeaveWorkspaceCommand(WORKSPACE_ID, CALLER_ID));
+  }
+
+  @Test
+  @DisplayName("요청자가 멤버가 아니면 나가기 요청을 전달하지 않는다")
+  void leaveRejectsCallerWhoIsNotMember() {
+    workspaceExists();
+    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, CALLER_ID)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> workspaceMemberService.leave(WORKSPACE_ID, CALLER_ID))
         .isInstanceOf(BusinessException.class)
         .extracting(e -> ((BusinessException) e).getErrorCode())
         .isEqualTo(CommonErrorCode.AUTH_FORBIDDEN);

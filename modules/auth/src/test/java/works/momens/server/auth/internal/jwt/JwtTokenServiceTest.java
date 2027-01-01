@@ -2,6 +2,9 @@ package works.momens.server.auth.internal.jwt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -13,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -27,6 +31,7 @@ import works.momens.server.auth.internal.refresh.ClientType;
 import works.momens.server.auth.internal.refresh.RefreshToken;
 import works.momens.server.auth.internal.refresh.RefreshTokenStore;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.user.UserService;
 
 class JwtTokenServiceTest {
 
@@ -37,10 +42,21 @@ class JwtTokenServiceTest {
           List.of("test-google-client-id.apps.googleusercontent.com"),
           "https://www.googleapis.com/oauth2/v3/certs");
 
+  private final UserService userService = mock(UserService.class);
+
+  @BeforeEach
+  void activeUser() {
+    when(userService.preventDeletionIfActive(any())).thenReturn(true);
+  }
+
   private JwtTokenService service(String secret, Clock clock) {
     JwtConfig config = new JwtConfig(properties(secret));
     return new JwtTokenService(
-        config.accessTokenEncoder(), properties(secret), clock, new InMemoryRefreshTokenStore());
+        config.accessTokenEncoder(),
+        properties(secret),
+        clock,
+        new InMemoryRefreshTokenStore(),
+        userService);
   }
 
   @Test
@@ -52,7 +68,8 @@ class JwtTokenServiceTest {
             config.accessTokenEncoder(),
             properties(SECRET),
             Clock.systemUTC(),
-            new InMemoryRefreshTokenStore());
+            new InMemoryRefreshTokenStore(),
+            userService);
     UUID userId = UUID.randomUUID();
 
     Jwt decoded = config.accessTokenDecoder().decode(service.issueAccessToken(userId));
@@ -68,7 +85,11 @@ class JwtTokenServiceTest {
     JwtConfig config = new JwtConfig(properties(SECRET));
     JwtTokenService service =
         new JwtTokenService(
-            config.accessTokenEncoder(), properties(SECRET), past, new InMemoryRefreshTokenStore());
+            config.accessTokenEncoder(),
+            properties(SECRET),
+            past,
+            new InMemoryRefreshTokenStore(),
+            userService);
     String expired = service.issueAccessToken(UUID.randomUUID());
 
     assertThatThrownBy(() -> config.accessTokenDecoder().decode(expired))
@@ -114,7 +135,7 @@ class JwtTokenServiceTest {
     InMemoryRefreshTokenStore store = new InMemoryRefreshTokenStore();
     JwtTokenService service =
         new JwtTokenService(
-            config.accessTokenEncoder(), properties(SECRET), Clock.systemUTC(), store);
+            config.accessTokenEncoder(), properties(SECRET), Clock.systemUTC(), store, userService);
     UUID userId = UUID.randomUUID();
     TokenPair first = service.issueTokenPair(userId, ClientType.MOBILE, "iPhone");
 
@@ -133,21 +154,22 @@ class JwtTokenServiceTest {
   }
 
   @Test
-  @DisplayName("이미 폐기됐거나 없거나 비어 있는 refresh token을 폐기해도 예외 없이 무시한다")
-  void revokeTreatsMissingOrInactiveRefreshTokenAsNoOp() {
+  @DisplayName("refresh token을 폐기하면 이미 폐기된 토큰도 소유자를 반환하고 없거나 비어 있으면 빈 값을 반환한다")
+  void revokeReturnsOwnerOnlyForStoredRefreshToken() {
     JwtConfig config = new JwtConfig(properties(SECRET));
     InMemoryRefreshTokenStore store = new InMemoryRefreshTokenStore();
     JwtTokenService service =
         new JwtTokenService(
-            config.accessTokenEncoder(), properties(SECRET), Clock.systemUTC(), store);
-    TokenPair tokenPair = service.issueTokenPair(UUID.randomUUID(), ClientType.MOBILE, "iPhone");
+            config.accessTokenEncoder(), properties(SECRET), Clock.systemUTC(), store, userService);
+    UUID userId = UUID.randomUUID();
+    TokenPair tokenPair = service.issueTokenPair(userId, ClientType.MOBILE, "iPhone");
 
-    service.revoke(tokenPair.refreshToken());
+    assertThat(service.revoke(tokenPair.refreshToken())).contains(userId);
 
-    service.revoke(tokenPair.refreshToken());
-    service.revoke(null);
-    service.revoke("   ");
-    service.revoke("missing-refresh-token");
+    assertThat(service.revoke(tokenPair.refreshToken())).contains(userId);
+    assertThat(service.revoke(null)).isEmpty();
+    assertThat(service.revoke("   ")).isEmpty();
+    assertThat(service.revoke("missing-refresh-token")).isEmpty();
   }
 
   @Test
@@ -157,7 +179,7 @@ class JwtTokenServiceTest {
     InMemoryRefreshTokenStore store = new InMemoryRefreshTokenStore();
     JwtTokenService service =
         new JwtTokenService(
-            config.accessTokenEncoder(), properties(SECRET), Clock.systemUTC(), store);
+            config.accessTokenEncoder(), properties(SECRET), Clock.systemUTC(), store, userService);
     String longDevice = "😀".repeat(300);
 
     service.issueTokenPair(UUID.randomUUID(), ClientType.MOBILE, longDevice);
@@ -199,17 +221,28 @@ class JwtTokenServiceTest {
 
     @Override
     public RefreshToken save(
-        UUID userId, String tokenHash, ClientType clientType, String device, Instant expiresAt) {
+        UUID userId,
+        String tokenHash,
+        ClientType clientType,
+        String device,
+        Instant authenticatedAt,
+        Instant expiresAt) {
       RefreshToken refreshToken =
           RefreshToken.builder()
               .userId(userId)
               .tokenHash(tokenHash)
               .clientType(clientType)
               .device(device)
+              .authenticatedAt(authenticatedAt)
               .expiresAt(expiresAt)
               .build();
       tokens.put(tokenHash, refreshToken);
       return refreshToken;
+    }
+
+    @Override
+    public Optional<UUID> findUserIdByTokenHash(String tokenHash) {
+      return findByTokenHash(tokenHash).map(RefreshToken::getUserId);
     }
 
     @Override
@@ -224,12 +257,33 @@ class JwtTokenServiceTest {
 
     @Override
     public void revokeActiveBySessionScope(
-        UUID userId, ClientType clientType, String device, Instant revokedAt) {
+        UUID userId,
+        ClientType clientType,
+        String device,
+        Instant authenticatedAt,
+        Instant revokedAt) {
       tokens.values().stream()
           .filter(token -> token.getUserId().equals(userId))
           .filter(token -> token.getClientType() == clientType)
           .filter(token -> Objects.equals(token.getDevice(), device))
+          .filter(token -> token.getAuthenticatedAt().equals(authenticatedAt))
           .filter(token -> token.isActive(revokedAt))
+          .forEach(token -> token.revoke(revokedAt));
+    }
+
+    @Override
+    public void revokeAuthenticatedUntil(
+        UUID userId, Instant authenticatedUntil, Instant revokedAt) {
+      tokens.values().stream()
+          .filter(token -> token.getUserId().equals(userId))
+          .filter(token -> !token.getAuthenticatedAt().isAfter(authenticatedUntil))
+          .forEach(token -> token.revoke(revokedAt));
+    }
+
+    @Override
+    public void revokeAllByUserId(UUID userId, Instant revokedAt) {
+      tokens.values().stream()
+          .filter(token -> token.getUserId().equals(userId))
           .forEach(token -> token.revoke(revokedAt));
     }
   }

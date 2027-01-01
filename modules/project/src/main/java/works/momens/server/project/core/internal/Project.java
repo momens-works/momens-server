@@ -16,6 +16,7 @@ import org.hibernate.type.SqlTypes;
 import works.momens.server.common.persistence.BaseEntity;
 import works.momens.server.project.core.ProjectHealthStatus;
 import works.momens.server.project.core.ProjectStatus;
+import works.momens.server.project.core.UpdateProjectCommand;
 
 /**
  * 라벨은 생성 시 한 번 발급하며 변경하지 않습니다.
@@ -104,5 +105,36 @@ class Project extends BaseEntity {
     this.vocSignalCount = vocSignalCount;
     this.lastContextAt = lastContextAt;
     this.metadata = metadata;
+  }
+
+  void update(UpdateProjectCommand command) {
+    if (command.name() != null && !command.name().isEmpty()) {
+      this.name = command.name();
+    }
+    if (command.descriptionSet()) {
+      this.description = emptyToNull(command.description());
+    }
+    if (command.summarySet()) {
+      this.summary = emptyToNull(command.summary());
+    }
+    if (command.targetDateSet()) {
+      this.targetDate = command.targetDate();
+    }
+    if (command.status() != null) {
+      this.status = command.status().value();
+    }
+    if (command.healthStatus() != null) {
+      this.healthStatus = command.healthStatus().value();
+    }
+  }
+
+  private static String emptyToNull(String value) {
+    return value == null || value.isEmpty() ? null : value;
+  }
+
+  /** 소유자 목록만 바뀌어도 프로젝트의 수정으로 기록합니다. */
+  void changeOwner(UUID ownerId) {
+    this.ownerId = ownerId;
+    markUpdated();
   }
 }

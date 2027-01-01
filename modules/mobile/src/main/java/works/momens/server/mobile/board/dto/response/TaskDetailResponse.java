@@ -52,9 +52,10 @@ public record TaskDetailResponse(
   @Schema(description = "담당자")
   public record AssigneeResponse(
       @Schema(description = "사용자 식별자") UUID id,
-      @Schema(description = "이름") String name,
+      @Schema(description = "이름. 탈퇴한 사용자이면 `탈퇴한 사용자`") String name,
       @Schema(description = "구글 계정 프로필 이미지. 사진이 없거나 이니셜로 표시하기를 고른 사용자이면 null", nullable = true)
-          @Nullable String avatarUrl) {}
+          @Nullable String avatarUrl,
+      @Schema(description = "탈퇴한 사용자인지 여부") boolean deleted) {}
 
   @Schema(description = "완료 기준")
   public record ChecklistResponse(
@@ -135,6 +136,7 @@ public record TaskDetailResponse(
     if (assignee == null) {
       return null;
     }
-    return new AssigneeResponse(assignee.id(), assignee.name(), assignee.avatarUrl());
+    return new AssigneeResponse(
+        assignee.id(), assignee.name(), assignee.avatarUrl(), assignee.deleted());
   }
 }

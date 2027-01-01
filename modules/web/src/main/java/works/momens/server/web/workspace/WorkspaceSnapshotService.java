@@ -214,7 +214,7 @@ class WorkspaceSnapshotService {
       contexts.add(
           new WorkspaceSnapshotResponse.SnapshotMilestoneContextResponse(
               milestone.id(),
-              link.projectIds().stream().distinct().filter(projectIds::contains).toList(),
+              link.projectIds().stream().filter(projectIds::contains).toList(),
               pick(link.memoryIds(), memoriesById),
               pick(link.sourceRefIds(), sourceRefsById)));
     }
@@ -229,8 +229,7 @@ class WorkspaceSnapshotService {
     return byId;
   }
 
-  /** {@code entity_relations}에는 UNIQUE 제약이 없어 같은 연결이 중복될 수 있으므로 식별자를 한 번씩만 담습니다. */
   private static <T> List<T> pick(List<UUID> ids, Map<UUID, T> byId) {
-    return ids.stream().distinct().map(byId::get).filter(Objects::nonNull).toList();
+    return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
   }
 }

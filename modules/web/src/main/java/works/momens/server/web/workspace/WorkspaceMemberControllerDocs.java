@@ -78,7 +78,9 @@ interface WorkspaceMemberControllerDocs {
   @Operation(
       operationId = "removeWorkspaceMember",
       summary = "워크스페이스 멤버 제거",
-      description = "멤버를 워크스페이스에서 제거합니다. admin 또는 owner 권한이 필요하며 자기 자신과 owner인 멤버는 제거할 수 없습니다.")
+      description =
+          "멤버를 워크스페이스에서 제거합니다. admin 또는 owner 권한이 필요하며 자기 자신과 owner인 멤버는 제거할 수 없습니다."
+              + " 제거한 멤버의 이메일로 보낸 대기 중인 초대도 함께 폐기합니다.")
   @ApiResponse(
       responseCode = "200",
       description = "제거 성공",
@@ -98,4 +100,25 @@ interface WorkspaceMemberControllerDocs {
       @Parameter(description = "워크스페이스 식별자") UUID workspaceId,
       @Parameter(description = "대상 사용자 식별자") UUID userId,
       Principal principal);
+
+  @Operation(
+      operationId = "leaveWorkspace",
+      summary = "워크스페이스 나가기",
+      description =
+          "요청자가 워크스페이스에서 나갑니다. owner는 소유권을 이전한 뒤에 나갈 수 있습니다."
+              + " 요청자의 이메일로 보낸 대기 중인 초대도 함께 폐기합니다."
+              + " 이미 나갔거나 멤버가 아니면 AUTH_FORBIDDEN으로 응답하고, 같은 사용자의 나가기 요청이 겹치면 뒤의 요청은 WORKSPACE_MEMBER_NOT_FOUND로 응답합니다.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "나가기 성공",
+      content = @Content(schema = @Schema(implementation = WebMessageResponse.class)))
+  @ApiException(
+      value = WorkspaceErrorCode.class,
+      codes = {"WORKSPACE_NOT_FOUND"})
+  @ApiException(
+      value = MembershipErrorCode.class,
+      codes = {"WORKSPACE_MEMBER_NOT_FOUND", "WORKSPACE_OWNER_CANNOT_LEAVE"})
+  @ApiException(CommonErrorCode.class)
+  WebMessageResponse leave(
+      @Parameter(description = "워크스페이스 식별자") UUID workspaceId, Principal principal);
 }

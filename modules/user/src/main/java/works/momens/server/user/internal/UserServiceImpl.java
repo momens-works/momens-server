@@ -7,9 +7,11 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.user.AvatarPreference;
+import works.momens.server.user.IdentityProvider;
 import works.momens.server.user.UserErrorCode;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
@@ -24,7 +26,11 @@ class UserServiceImpl implements UserService {
   @Override
   @Transactional
   public UserProfile findOrCreateByIdentity(
-      String provider, String providerUserId, String email, String name, String avatarUrl) {
+      IdentityProvider provider,
+      String providerUserId,
+      String email,
+      String name,
+      String avatarUrl) {
     Optional<UserIdentity> identity =
         userIdentityRepository.findByProviderAndProviderUserId(provider, providerUserId);
     if (identity.isPresent()) {
@@ -37,7 +43,7 @@ class UserServiceImpl implements UserService {
     User created = userRepository.saveAndFlush(newUser(email, name, avatarUrl));
     int inserted =
         userIdentityRepository.insertIgnoringConflict(
-            UUID.randomUUID(), created.getId(), provider, providerUserId);
+            UUID.randomUUID(), created.getId(), provider.value(), providerUserId);
     if (inserted == 0) {
       userRepository.delete(created);
       return refreshProfile(winnerUserId(provider, providerUserId), email, avatarUrl);
@@ -45,7 +51,7 @@ class UserServiceImpl implements UserService {
     return toProfile(created);
   }
 
-  private UUID winnerUserId(String provider, String providerUserId) {
+  private UUID winnerUserId(IdentityProvider provider, String providerUserId) {
     return userIdentityRepository
         .findByProviderAndProviderUserId(provider, providerUserId)
         .orElseThrow()
@@ -53,7 +59,7 @@ class UserServiceImpl implements UserService {
   }
 
   private UserProfile refreshProfile(UUID userId, String email, String avatarUrl) {
-    User user = userRepository.findById(userId).orElseThrow(() -> notFound(userId));
+    User user = getActiveForUpdate(userId);
     return refreshAndReturn(user, email, avatarUrl);
   }
 
@@ -86,7 +92,7 @@ class UserServiceImpl implements UserService {
   }
 
   private Optional<User> findUniqueByEmail(String email) {
-    List<User> users = userRepository.findTop2ByEmail(email);
+    List<User> users = userRepository.findTop2ByEmailAndDeletedAtIsNull(email);
     if (users.size() > 1) {
       throw new BusinessException(UserErrorCode.USER_EMAIL_AMBIGUOUS, Map.of("email", email));
     }
@@ -116,7 +122,7 @@ class UserServiceImpl implements UserService {
   @Transactional
   public UserProfile updateProfile(
       UUID userId, String name, String jobRole, AvatarPreference avatarPreference) {
-    User user = userRepository.findById(userId).orElseThrow(() -> notFound(userId));
+    User user = getActiveForUpdate(userId);
     user.updateProfile(name, jobRole, avatarPreference);
     return toProfile(user);
   }
@@ -124,7 +130,7 @@ class UserServiceImpl implements UserService {
   @Override
   @Transactional
   public void completeMobileOnboarding(UUID userId) {
-    userRepository.findById(userId).orElseThrow(() -> notFound(userId)).completeMobileOnboarding();
+    getActiveForUpdate(userId).completeMobileOnboarding();
   }
 
   @Override
@@ -134,6 +140,39 @@ class UserServiceImpl implements UserService {
         .findById(userId)
         .orElseThrow(() -> notFound(userId))
         .isMobileOnboardingCompleted();
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void preventDeletion(UUID userId) {
+    if (!preventDeletionIfActive(userId)) {
+      throw notFound(userId);
+    }
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public boolean preventDeletionIfActive(UUID userId) {
+    return userRepository.lockActiveForShare(userId).isPresent();
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Optional<UserProfile> lockByIdentity(IdentityProvider provider, String providerUserId) {
+    return userIdentityRepository
+        .findByProviderAndProviderUserId(provider, providerUserId)
+        .flatMap(identity -> userRepository.findByIdAndDeletedAtIsNull(identity.getUserId()))
+        .map(UserServiceImpl::toProfile);
+  }
+
+  /** 인증된 요청마다 호출되므로, 쿼리 하나에 트랜잭션을 열고 커밋하는 왕복이 더해지지 않도록 트랜잭션을 두지 않습니다. */
+  @Override
+  public boolean isDeleted(UUID userId) {
+    return userRepository.existsByIdAndDeletedAtIsNotNull(userId);
+  }
+
+  private User getActiveForUpdate(UUID userId) {
+    return userRepository.findByIdAndDeletedAtIsNull(userId).orElseThrow(() -> notFound(userId));
   }
 
   private static BusinessException notFound(UUID userId) {
@@ -150,6 +189,7 @@ class UserServiceImpl implements UserService {
         user.getAvatarUrl(),
         user.getAvatarPreference(),
         user.getCreatedAt(),
-        user.getUpdatedAt());
+        user.getUpdatedAt(),
+        user.isDeleted());
   }
 }

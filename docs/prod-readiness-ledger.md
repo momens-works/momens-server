@@ -56,6 +56,8 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
 | --- | --- | --- |
 | FCM 프로젝트·ADC 자격증명 | `비활성` | push 기본값은 꺼져 있습니다. 활성화할 때 [FCM 활성화 전 확인](#fcm-활성화-전-확인)의 프로젝트·권한·인증 연결을 검증합니다 |
 | Minsu GCP 프로젝트·리전·ADC | `비활성` | task draft, 비동기 enroll/drain, 시그널 요약 문단 생성은 기본적으로 비활성화되어 있습니다. 활성화 조건은 [Minsu 활성화와 복구](#minsu-활성화와-복구)를 따릅니다. |
+| Apple 로그인 키, refresh token 암호화 키, 계정 알림 수신 주소 | `비활성` | Apple 로그인과 계정 변경 알림 처리를 활성화하려면 `MOMENS_AUTH_APPLE_CLIENT_ID`, `MOMENS_AUTH_APPLE_TEAM_ID`, `MOMENS_AUTH_APPLE_KEY_ID`, `MOMENS_AUTH_APPLE_PRIVATE_KEY`, `MOMENS_AUTH_APPLE_TOKEN_KEY`를 모두 등록해야 합니다. 설정 완료 후 실제 Apple 계정으로 정상적으로 로그인할 수 있는지, 그 계정으로 탈퇴하면 `apple token revoked` 로그가 남고 Apple 계정 설정의 연결된 앱 목록에서 모먼스가 사라지는지 확인합니다. `apple token revocation failed` 로그가 반복되면 탈퇴 후 30일 안에 Apple 설정값과 암호화 키를 바로잡습니다. 30일이 지나면 토큰을 지우므로 더는 폐기할 수 없습니다. 암호화 키를 분실하거나 변경하면 기존에 저장된 refresh token을 복호화할 수 없으므로 안전하게 보관합니다. Apple 개발자 계정의 primary App ID에 알림 수신 주소 `https://api.momens.works/api/auth/apple/notifications`를 등록합니다. 등록한 뒤 실제 Apple 계정에서 모먼스 연결을 해제하여 서버에 세션 폐기 로그가 남고 기존 세션의 토큰 재발급이 거부되는지 확인합니다. 서버는 `application/json`이 아닌 요청을 HTTP 415로 거부하므로, 실제 Apple 서버에서 전송하는 알림의 Content-Type이 서버의 요청 형식과 호환되는지도 확인합니다. 주소를 등록하지 않아도 오류가 발생하지 않으므로 알림이 수신되지 않는 상태를 알아차리기 어렵습니다. |
+| 웹 Apple 로그인 Services ID와 Redirect URI | `비활성` | 웹 Apple 로그인을 활성화하려면 위 항목의 환경 변수 5개와 함께 `MOMENS_AUTH_APPLE_WEB_CLIENT_ID`와 `MOMENS_AUTH_APPLE_WEB_REDIRECT_URI`를 등록해야 합니다. Apple 개발자 계정에서 Services ID를 iOS 앱의 primary App ID에 연결하고, Return URL에 `https://api.momens.works/api/auth/apple/callback`을 등록합니다. 설정이 누락되면 웹 Apple 로그인만 실패하며, 웹 Google 로그인과 iOS 앱의 Apple 로그인에는 영향을 주지 않습니다. 설정 완료 후 실제 Apple 계정으로 웹에 로그인할 수 있는지 확인합니다. |
 
 ## DB 접속·권한 변경 시 확인
 
@@ -123,7 +125,8 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
   남기고 별도 DLQ는 없습니다. FCM multicast는 최대 500 token 단위입니다.
 - 무효·만료 token은 재시도하지 않습니다. 실패한 token이 현재 token과 같을 때만 설치를 비활성화해
   갱신된 token을 닫지 않습니다. delivery는 token 복제 대신 설치를 참조하며 매 시도 현재 사용자와
-  활성 상태를 확인합니다. FCM 성공 후 상태 기록 전 장애는 중복 전달 가능성이 남습니다.
+  활성 상태를 확인합니다. 발송 직전 수신자가 Signal의 workspace 구성원이 아니면 재시도 없이
+  cancelled(`recipient_not_member`)로 종결합니다. FCM 성공 후 상태 기록 전 장애는 중복 전달 가능성이 남습니다.
 - FID/token 등록·해제는 없는 행의 경합도 advisory lock으로 직렬화합니다. 제약 위반의 DB 원인 예외에
   token이 포함될 수 있으므로 그대로 로그에 넘기지 않습니다. token·credential·notification 원문을
   로그에 남기지 않습니다.

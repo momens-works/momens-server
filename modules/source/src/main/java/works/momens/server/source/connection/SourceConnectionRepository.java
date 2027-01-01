@@ -70,6 +70,13 @@ public interface SourceConnectionRepository extends JpaRepository<SourceConnecti
 
   List<SourceConnection> findByWorkspaceIdOrderByCreatedAtDesc(UUID workspaceId);
 
+  /** 잠금 순서가 {@code findForReconnect}와 같도록 생성 시각과 id 순으로 정렬합니다. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      "select c from SourceConnection c where c.workspaceId = :workspaceId"
+          + " order by c.createdAt, c.id")
+  List<SourceConnection> findAllForUpdate(UUID workspaceId);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query(
       "select c from SourceConnection c where c.workspaceId = :workspaceId"

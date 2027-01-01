@@ -2,6 +2,7 @@ package works.momens.server.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -14,6 +15,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -37,6 +39,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -49,19 +52,23 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.mcp.grant.McpGrantWriter;
 import works.momens.server.mcp.transport.McpAuthenticationContext;
 import works.momens.server.mcp.transport.McpBearerTokenVerifier;
+import works.momens.server.project.core.ProjectCreator;
 import works.momens.server.project.core.ProjectDetailReader;
 import works.momens.server.project.core.ProjectReader;
+import works.momens.server.project.core.ProjectWriter;
 import works.momens.server.project.milestone.MilestoneReader;
 import works.momens.server.project.milestone.MilestoneWriter;
 import works.momens.server.project.task.TaskReader;
 import works.momens.server.project.task.TaskWriter;
 import works.momens.server.project.taskupdate.TaskUpdateReader;
 import works.momens.server.project.taskupdate.TaskUpdateWriter;
+import works.momens.server.user.UserErrorCode;
 import works.momens.server.user.UserService;
 import works.momens.server.workspace.core.WorkspaceReader;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
@@ -86,6 +93,8 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
   @Autowired McpBearerTokenVerifier tokenVerifier;
   @MockitoBean ProjectDetailReader projects;
   @MockitoBean ProjectReader projectAccess;
+  @MockitoBean ProjectCreator projectCreator;
+  @MockitoBean ProjectWriter projectWriter;
   @MockitoBean MilestoneReader milestones;
   @MockitoBean TaskReader tasks;
   @MockitoBean TaskWriter taskWriter;
@@ -112,6 +121,7 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
         workspaceId,
         workspaceId.toString());
     when(memberships.roleOf(workspaceId, userId)).thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(memberships.joinedAt(workspaceId, userId)).thenReturn(Optional.of(Instant.EPOCH));
     when(workspaces.listByMemberUserId(userId)).thenReturn(List.of());
     String body =
         mvc.perform(
@@ -306,6 +316,33 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("탈퇴한 사용자의 승인과 거절은 거부하고 사용자 ID가 담긴 기록을 남기지 않는다")
+  void rejectsDecisionsOfDeletedUser() throws Exception {
+    String id = begin();
+    doThrow(new BusinessException(UserErrorCode.USER_NOT_FOUND))
+        .when(users)
+        .preventDeletion(userId);
+
+    mvc.perform(approveRequest(id))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.error.code").value("USER_NOT_FOUND"));
+    mvc.perform(post("/api/oauth/interactions/" + id + "/deny").with(user(userId.toString())))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.error.code").value("USER_NOT_FOUND"));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT (SELECT count(*) FROM oauth2_authorization WHERE principal_name = ?)"
+                    + " + (SELECT count(*) FROM oauth2_authorization_consent WHERE principal_name = ?)"
+                    + " + (SELECT count(*) FROM mcp_grants WHERE user_id = ?)",
+                Integer.class,
+                userId.toString(),
+                userId.toString(),
+                userId))
+        .isZero();
+  }
+
+  @Test
   @DisplayName("거부되거나 만료된 동의 요청에는 인가 코드를 발급하지 않는다")
   void deniesAndExpiresInteractionsWithoutIssuingCode() throws Exception {
     String id = begin();
@@ -402,9 +439,9 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
   void transportRejectsExpiredTokensAndRemovedMembershipWithoutCaching() throws Exception {
     String access = exchange(approve(begin())).get("access_token").stringValue();
     mvc.perform(mcpRequest(access, "tools/list")).andExpect(status().isOk());
-    when(memberships.roleOf(workspaceId, userId)).thenReturn(Optional.empty());
+    when(memberships.joinedAt(workspaceId, userId)).thenReturn(Optional.empty());
     mvc.perform(mcpRequest(access, "tools/list")).andExpect(status().isUnauthorized());
-    when(memberships.roleOf(workspaceId, userId)).thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(memberships.joinedAt(workspaceId, userId)).thenReturn(Optional.of(Instant.EPOCH));
     jdbc.update(
         "UPDATE oauth2_authorization SET access_token_issued_at = now() - interval '1 hour', access_token_expires_at = now() - interval '1 second' WHERE principal_name = ?",
         userId.toString());
@@ -469,6 +506,16 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
+  @DisplayName("나갔다가 다시 가입하면 이전 멤버십에서 받은 토큰을 거부한다")
+  void transportRejectsTokensFromEndedMembershipAfterRejoin() throws Exception {
+    String access = exchange(approve(begin())).get("access_token").stringValue();
+    mvc.perform(mcpRequest(access, "tools/list")).andExpect(status().isOk());
+    when(memberships.joinedAt(workspaceId, userId))
+        .thenReturn(Optional.of(Instant.now().plusSeconds(1)));
+    mvc.perform(mcpRequest(access, "tools/list")).andExpect(status().isUnauthorized());
+  }
+
+  @Test
   @DisplayName("워크스페이스 비멤버의 동의 승인을 거부한다")
   void rejectsNonMemberConsent() throws Exception {
     String id = begin();
@@ -497,6 +544,31 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
     mvc.perform(authorizeRequest(Map.of("scope", "unknown:scope")))
         .andExpect(status().isFound())
         .andExpect(header().string("Location", containsString("error=invalid_scope")));
+  }
+
+  @Test
+  @DisplayName("새 scope가 생기기 전에 등록한 client도 마이그레이션 뒤에는 새 scope를 요청할 수 있다")
+  void clientRegisteredBeforeProjectsWriteCanRequestItAfterMigration() throws Exception {
+    jdbc.update(
+        "UPDATE oauth2_registered_client SET scopes = 'mcp:projects:read,mcp:tasks:write' WHERE client_id = ?",
+        clientId);
+    mvc.perform(authorizeRequest(Map.of("scope", "mcp:projects:write")))
+        .andExpect(header().string("Location", containsString("error=invalid_scope")));
+
+    String migration =
+        new ClassPathResource("db/migration/V20261231100000__add_mcp_projects_write_scope.sql")
+            .getContentAsString(StandardCharsets.UTF_8);
+    jdbc.execute(migration);
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT scopes FROM oauth2_registered_client WHERE client_id = ?",
+                String.class,
+                clientId))
+        .isEqualTo("mcp:projects:read,mcp:tasks:write,mcp:projects:write");
+    mvc.perform(authorizeRequest(Map.of("scope", "mcp:projects:write")))
+        .andExpect(status().isFound())
+        .andExpect(header().string("Location", containsString("interaction=")));
   }
 
   @Test
@@ -561,7 +633,7 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
     mvc.perform(refreshRequest(refresh).param("scope", "mcp:tasks:write"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error").value("invalid_scope"));
-    when(memberships.roleOf(workspaceId, userId)).thenReturn(Optional.empty());
+    when(memberships.joinedAt(workspaceId, userId)).thenReturn(Optional.empty());
     mvc.perform(refreshRequest(refresh))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.error").value("invalid_grant"));
@@ -690,6 +762,7 @@ class McpOAuthFlowIntegrationTest extends AbstractPostgresIntegrationTest {
         otherWorkspace,
         otherWorkspace.toString());
     when(memberships.roleOf(otherWorkspace, userId)).thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    when(memberships.joinedAt(otherWorkspace, userId)).thenReturn(Optional.of(Instant.EPOCH));
     String firstId = begin();
     String secondId = begin();
     try (var executor = Executors.newFixedThreadPool(2);

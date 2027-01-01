@@ -18,11 +18,13 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.user.IdentityProvider;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 
@@ -42,7 +44,7 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
   void createsUserWithIdentity() {
     UserProfile created =
         userService.findOrCreateByIdentity(
-            UserService.PROVIDER_GOOGLE, "sub-new", "new@momens.works", "홍길동", "https://a/x.png");
+            IdentityProvider.GOOGLE, "sub-new", "new@momens.works", "홍길동", "https://a/x.png");
 
     assertThat(created.id()).isNotNull();
     assertThat(created.email()).isEqualTo("new@momens.works");
@@ -50,7 +52,7 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
     assertThat(created.storedAvatarUrl()).isEqualTo("https://a/x.png");
     assertThat(
             userIdentityRepository
-                .findByProviderAndProviderUserId(UserService.PROVIDER_GOOGLE, "sub-new")
+                .findByProviderAndProviderUserId(IdentityProvider.GOOGLE, "sub-new")
                 .orElseThrow()
                 .getUserId())
         .isEqualTo(created.id());
@@ -62,13 +64,13 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
   void keepsSameUserOnRelogin() {
     UserProfile first =
         userService.findOrCreateByIdentity(
-            UserService.PROVIDER_GOOGLE, "sub-relogin", "relogin@momens.works", "이전", null);
+            IdentityProvider.GOOGLE, "sub-relogin", "relogin@momens.works", "이전", null);
     try {
       userService.updateProfile(first.id(), "직접 수정", null, null);
 
       UserProfile second =
           userService.findOrCreateByIdentity(
-              UserService.PROVIDER_GOOGLE,
+              IdentityProvider.GOOGLE,
               "sub-relogin",
               "relogin@momens.works",
               "변경",
@@ -89,12 +91,12 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
   void keepsSameUserWhenEmailChanges() {
     UserProfile first =
         userService.findOrCreateByIdentity(
-            UserService.PROVIDER_GOOGLE, "sub-email", "before@momens.works", "홍길동", null);
+            IdentityProvider.GOOGLE, "sub-email", "before@momens.works", "홍길동", null);
     userService.updateProfile(first.id(), "직접 수정", null, null);
 
     UserProfile second =
         userService.findOrCreateByIdentity(
-            UserService.PROVIDER_GOOGLE, "sub-email", "after@momens.works", "구글 이름", null);
+            IdentityProvider.GOOGLE, "sub-email", "after@momens.works", "구글 이름", null);
 
     assertThat(second.id()).isEqualTo(first.id());
     assertThat(second.email()).isEqualTo("after@momens.works");
@@ -109,13 +111,13 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
 
     UserProfile created =
         userService.findOrCreateByIdentity(
-            UserService.PROVIDER_GOOGLE, "sub-legacy", "legacy@momens.works", "홍길동", null);
+            IdentityProvider.GOOGLE, "sub-legacy", "legacy@momens.works", "홍길동", null);
 
     assertThat(created.id()).isNotEqualTo(existing.id());
     assertThat(created.name()).isEqualTo("홍길동");
     assertThat(
             userIdentityRepository
-                .findByProviderAndProviderUserId(UserService.PROVIDER_GOOGLE, "sub-legacy")
+                .findByProviderAndProviderUserId(IdentityProvider.GOOGLE, "sub-legacy")
                 .orElseThrow()
                 .getUserId())
         .isEqualTo(created.id());
@@ -128,11 +130,11 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
     UserProfile taken = userService.findOrCreate("taken@momens.works", "선점자", null);
     UserProfile mine =
         userService.findOrCreateByIdentity(
-            UserService.PROVIDER_GOOGLE, "sub-mine", "mine@momens.works", "홍길동", null);
+            IdentityProvider.GOOGLE, "sub-mine", "mine@momens.works", "홍길동", null);
 
     UserProfile after =
         userService.findOrCreateByIdentity(
-            UserService.PROVIDER_GOOGLE, "sub-mine", "taken@momens.works", "홍길동", null);
+            IdentityProvider.GOOGLE, "sub-mine", "taken@momens.works", "홍길동", null);
 
     assertThat(after.id()).isEqualTo(mine.id());
     assertThat(after.email()).isEqualTo("taken@momens.works");
@@ -162,7 +164,7 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
                     start.await();
                     return tx.execute(status ->
                             userService.findOrCreateByIdentity(
-                                UserService.PROVIDER_GOOGLE,
+                                IdentityProvider.GOOGLE,
                                 "sub-race",
                                 "race@momens.works",
                                 "홍길동",
@@ -180,7 +182,7 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
       assertThat(ids).hasSize(threads).containsOnly(ids.getFirst());
       assertThat(
               userIdentityRepository
-                  .findByProviderAndProviderUserId(UserService.PROVIDER_GOOGLE, "sub-race")
+                  .findByProviderAndProviderUserId(IdentityProvider.GOOGLE, "sub-race")
                   .orElseThrow()
                   .getUserId())
           .isEqualTo(ids.getFirst());
@@ -191,6 +193,41 @@ class UserIdentityServiceIntegrationTest extends AbstractPostgresIntegrationTest
       pool.shutdownNow();
       jdbcTemplate.update("DELETE FROM users WHERE email = ?", "race@momens.works");
     }
+  }
+
+  @Test
+  @DisplayName("로그인 수단으로 조회한 사용자에 대한 트랜잭션이 종료될 때까지 동일한 사용자의 보호 대상 작업은 대기한다")
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void lockByIdentityHoldsUserUntilTransactionEnds() {
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    try {
+      UUID userId =
+          userService
+              .findOrCreateByIdentity(
+                  IdentityProvider.APPLE, "sub-lock", "lock@momens.works", "홍길동", null)
+              .id();
+
+      tx.executeWithoutResult(status -> {
+        assertThat(userService.lockByIdentity(IdentityProvider.APPLE, "sub-lock"))
+            .map(UserProfile::id)
+            .contains(userId);
+        assertThat(isLockedForOtherConnection(userId)).isTrue();
+      });
+
+      assertThat(isLockedForOtherConnection(userId)).isFalse();
+    } finally {
+      jdbcTemplate.update("DELETE FROM users WHERE email = ?", "lock@momens.works");
+    }
+  }
+
+  private boolean isLockedForOtherConnection(UUID userId) {
+    TransactionTemplate newTx = new TransactionTemplate(transactionManager);
+    newTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    return newTx
+        .execute(status ->
+            jdbcTemplate.queryForList(
+                "SELECT id FROM users WHERE id = ? FOR SHARE SKIP LOCKED", UUID.class, userId))
+        .isEmpty();
   }
 
   private int countUsersByEmail(String email) {

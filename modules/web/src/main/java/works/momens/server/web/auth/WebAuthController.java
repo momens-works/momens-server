@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,7 +19,7 @@ import works.momens.server.auth.WebAuthRefreshFailedException;
 import works.momens.server.auth.WebAuthSession;
 
 /**
- * 웹 Google 로그인(서버 주도 Authorization Code) 엔드포인트.
+ * 웹 Google 로그인과 Apple 로그인을 위한 엔드포인트입니다. 인가 코드 교환과 인증 결과 검증은 서버에서 담당합니다.
  *
  * <p>쿠키 속성·리다이렉트 대상·실패 코드 매핑은 auth가 소유하고({@link WebAuthSession}), 이 컨트롤러는 받은 결과를 응답으로 옮기기만 합니다.
  */
@@ -35,7 +36,7 @@ class WebAuthController implements WebAuthControllerDocs {
       @RequestParam(name = "prompt", required = false) String prompt,
       @Parameter(hidden = true) HttpServletResponse response)
       throws IOException {
-    redirect(webAuthSession.startLogin(prompt), response);
+    redirect(webAuthSession.startGoogleLogin(prompt), response);
   }
 
   @Override
@@ -46,7 +47,30 @@ class WebAuthController implements WebAuthControllerDocs {
       @Parameter(hidden = true) HttpServletRequest request,
       @Parameter(hidden = true) HttpServletResponse response)
       throws IOException {
-    redirect(webAuthSession.completeLogin(request, code, state), response);
+    redirect(webAuthSession.completeGoogleLogin(request, code, state), response);
+  }
+
+  @Override
+  @GetMapping(path = "/apple/login", version = "1")
+  public void appleLogin(@Parameter(hidden = true) HttpServletResponse response)
+      throws IOException {
+    redirect(webAuthSession.startAppleLogin(), response);
+  }
+
+  @Override
+  @PostMapping(
+      path = "/apple/callback",
+      version = "1",
+      consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+  public void appleCallback(
+      @RequestParam(name = "code", required = false) String code,
+      @RequestParam(name = "state", required = false) String state,
+      @RequestParam(name = "user", required = false) String user,
+      @RequestParam(name = "error", required = false) String error,
+      @Parameter(hidden = true) HttpServletRequest request,
+      @Parameter(hidden = true) HttpServletResponse response)
+      throws IOException {
+    redirect(webAuthSession.completeAppleLogin(request, code, state, user, error), response);
   }
 
   @Override

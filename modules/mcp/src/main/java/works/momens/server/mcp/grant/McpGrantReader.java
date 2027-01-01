@@ -8,6 +8,9 @@ public interface McpGrantReader {
 
   Optional<McpGrantDetail> findActive(UUID grantId);
 
-  /** Active connections owned by this user in this workspace, newest first. */
+  /**
+   * Active connections this user approved in this workspace since the current membership began,
+   * newest first.
+   */
   List<McpGrantConnection> findActiveConnections(UUID workspaceId, UUID userId);
 }

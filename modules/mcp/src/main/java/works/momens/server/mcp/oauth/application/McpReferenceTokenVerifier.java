@@ -98,8 +98,14 @@ public class McpReferenceTokenVerifier implements McpBearerTokenVerifier {
     if (!authorization.getAuthorizedScopes().containsAll(scopes)) {
       return reject("scopes_outside_authorization");
     }
-    if (memberships.roleOf(grant.workspaceId(), grant.userId()).isEmpty()) {
+    Instant joinedAt = memberships.joinedAt(grant.workspaceId(), grant.userId()).orElse(null);
+    if (joinedAt == null) {
       return reject("workspace_membership_not_found");
+    }
+    // 지금 멤버십보다 먼저 만든 연결은 끝난 멤버십에서 받은 동의이므로 다시 가입해도 쓰지 않습니다. 폐기하지는 않으며, 같은 client로 다시 동의하면 replace가
+    // 폐기합니다.
+    if (grant.createdAt().isBefore(joinedAt)) {
+      return reject("grant_predates_membership");
     }
     if (!grantWriter.recordUsage(grant.id(), now)) {
       return reject("active_grant_not_found");

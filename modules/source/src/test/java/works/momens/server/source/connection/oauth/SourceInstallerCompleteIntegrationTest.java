@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -55,6 +57,8 @@ import works.momens.server.source.connection.SourceCredentialRepository;
 import works.momens.server.source.connection.oauth.ProviderDefinition.ClientAuthStyle;
 import works.momens.server.source.connection.oauth.ProviderDefinition.IdentityMethod;
 import works.momens.server.source.connection.oauth.ProviderDefinition.TokenBodyFormat;
+import works.momens.server.workspace.membership.WorkspaceMembershipReader;
+import works.momens.server.workspace.membership.WorkspaceRole;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -82,6 +86,7 @@ class SourceInstallerCompleteIntegrationTest extends AbstractPostgresIntegration
   private final AtomicReference<String> tokenBody = new AtomicReference<>();
   private final AtomicInteger tokenStatus = new AtomicInteger(200);
   private UUID workspaceId;
+  private final WorkspaceMembershipReader memberships = mock(WorkspaceMembershipReader.class);
 
   @BeforeEach
   void setUp() throws IOException {
@@ -103,6 +108,7 @@ class SourceInstallerCompleteIntegrationTest extends AbstractPostgresIntegration
                 "{\"ok\":true,\"team_id\":\"T1\",\"team\":\"모먼스\",\"url\":\"https://new.slack.com/\"}"));
     server.start();
     workspaceId = insertWorkspace();
+    when(memberships.roleOf(any(), any())).thenReturn(Optional.of(WorkspaceRole.ADMIN));
   }
 
   @AfterEach
@@ -169,7 +175,8 @@ class SourceInstallerCompleteIntegrationTest extends AbstractPostgresIntegration
         connections,
         credentialRepository,
         properties,
-        new TransactionTemplate(transactionManager));
+        new TransactionTemplate(transactionManager),
+        memberships);
   }
 
   private SourceInstallerImpl figmaInstaller() {
@@ -240,7 +247,8 @@ class SourceInstallerCompleteIntegrationTest extends AbstractPostgresIntegration
         connectionRepository,
         credentialRepository,
         properties,
-        new TransactionTemplate(transactionManager));
+        new TransactionTemplate(transactionManager),
+        memberships);
   }
 
   private UUID insertFigmaConnection(
@@ -562,6 +570,24 @@ class SourceInstallerCompleteIntegrationTest extends AbstractPostgresIntegration
             () -> installer().completeInstall(new CompleteInstallCommand("code-1", "not-a-state")))
         .isInstanceOf(BusinessException.class)
         .hasFieldOrPropertyWithValue("errorCode", SourceErrorCode.SOURCE_OAUTH_INVALID_STATE);
+  }
+
+  @Test
+  @DisplayName("승인을 시작한 사용자가 지금 관리자 이상의 멤버가 아니면 토큰을 교환하지 않고 연결을 저장하지 않는다")
+  void rejectsStateWhoseUserIsNoLongerAdmin() {
+    UUID removed = insertUser();
+    UUID demoted = insertUser();
+    when(memberships.roleOf(workspaceId, removed)).thenReturn(Optional.empty());
+    when(memberships.roleOf(workspaceId, demoted)).thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    tokenStatus.set(500);
+
+    for (UUID userId : List.of(removed, demoted)) {
+      assertThatThrownBy(() ->
+              installer().completeInstall(new CompleteInstallCommand("code-1", state(userId))))
+          .isInstanceOf(BusinessException.class)
+          .hasFieldOrPropertyWithValue("errorCode", SourceErrorCode.SOURCE_OAUTH_INVALID_STATE);
+    }
+    assertThat(connectionRepository.count()).isZero();
   }
 
   @Test

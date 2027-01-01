@@ -7,7 +7,9 @@ package works.momens.server.source;
  * completeInstall}은 provider가 반환한 승인 결과를 받아 연결 정보와 토큰을 저장합니다. 두 단계는 서명된 state로 연결됩니다. 두 번째 단계에는 로그인
  * 정보가 없으므로 요청자는 state만으로 판정합니다.
  *
- * <p>이 API는 권한을 확인하지 않습니다. 워크스페이스 존재 여부와 요청자의 역할은 이 API를 호출하는 {@code :web} 모듈에서 확인합니다.
+ * <p>{@code beginInstall}은 권한을 확인하지 않습니다. 워크스페이스 존재 여부와 요청자의 역할은 이 API를 호출하는 {@code :web} 모듈에서
+ * 확인합니다. {@code completeInstall}은 로그인 정보 없이 호출되므로, state의 사용자가 지금도 그 워크스페이스의 admin 이상인지 직접 다시
+ * 확인합니다.
  */
 public interface SourceInstaller {
 

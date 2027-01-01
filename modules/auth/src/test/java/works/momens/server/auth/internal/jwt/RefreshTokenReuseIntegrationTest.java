@@ -2,8 +2,11 @@ package works.momens.server.auth.internal.jwt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,11 +17,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import works.momens.server.auth.AuthErrorCode;
 import works.momens.server.auth.internal.refresh.ClientType;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.user.UserService;
 
 /**
  * 재사용 감지가 실제 트랜잭션 경계에서 동작하는지 검증한다.
@@ -35,6 +40,12 @@ import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 class RefreshTokenReuseIntegrationTest extends AbstractPostgresIntegrationTest {
 
   @Autowired private JwtTokenService jwtTokenService;
+  @MockitoBean private UserService userService;
+
+  @BeforeEach
+  void activeUser() {
+    when(userService.preventDeletionIfActive(any())).thenReturn(true);
+  }
 
   @Test
   @DisplayName("폐기된 refresh token을 재사용하면 거부하고 회전된 토큰까지 폐기한다")

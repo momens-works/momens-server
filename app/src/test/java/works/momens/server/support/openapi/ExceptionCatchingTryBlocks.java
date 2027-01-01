@@ -27,9 +27,17 @@ final class ExceptionCatchingTryBlocks {
   static final List<RegisteredTryBlock> REGISTERED =
       List.of(
           new RegisteredTryBlock(
-              "works.momens.server.auth.internal.web.WebAuthSessionImpl.completeLogin(jakarta.servlet.http.HttpServletRequest, java.lang.String, java.lang.String)",
+              "works.momens.server.auth.internal.web.WebAuthSessionImpl.completeGoogleLogin(jakarta.servlet.http.HttpServletRequest, java.lang.String, java.lang.String)",
               Handling.TRANSLATES,
               "Google OAuth 로그인이 실패하면 예외를 잡아 JSON 에러 응답 대신 실패 주소로 리다이렉트합니다."),
+          new RegisteredTryBlock(
+              "works.momens.server.auth.internal.web.WebAuthSessionImpl.startAppleLogin()",
+              Handling.TRANSLATES,
+              "웹 Apple 로그인 설정이 누락된 경우에도 사용자가 로그인 화면에서 실패 원인을 확인할 수 있도록 JSON 오류 응답 대신 로그인 실패 URL로 리다이렉트합니다."),
+          new RegisteredTryBlock(
+              "works.momens.server.auth.internal.web.WebAuthSessionImpl.completeAppleLogin(jakarta.servlet.http.HttpServletRequest, java.lang.String, java.lang.String, java.lang.String, java.lang.String)",
+              Handling.TRANSLATES,
+              "웹 Apple 로그인에 실패하면 사용자가 로그인 화면으로 돌아가 다시 시도할 수 있도록 JSON 오류 응답 대신 로그인 실패 URL로 리다이렉트합니다."),
           new RegisteredTryBlock(
               "works.momens.server.auth.internal.web.WebAuthSessionImpl.refresh(jakarta.servlet.http.HttpServletRequest)",
               Handling.RETHROWS,

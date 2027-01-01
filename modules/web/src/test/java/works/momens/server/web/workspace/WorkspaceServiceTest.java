@@ -2,6 +2,7 @@ package works.momens.server.web.workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -19,7 +20,9 @@ import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.onboarding.WorkspaceOnboarding;
 import works.momens.server.web.WorkspaceAccessChecker;
+import works.momens.server.workspace.core.DeleteWorkspaceCommand;
 import works.momens.server.workspace.core.UpdateWorkspaceCommand;
+import works.momens.server.workspace.core.WorkspaceDeleter;
 import works.momens.server.workspace.core.WorkspaceDetail;
 import works.momens.server.workspace.core.WorkspaceEditor;
 import works.momens.server.workspace.core.WorkspaceErrorCode;
@@ -39,6 +42,7 @@ class WorkspaceServiceTest {
   @Mock private WorkspaceSlugReader workspaceSlugReader;
   @Mock private WorkspaceMembershipReader workspaceMembershipReader;
   @Mock private WorkspaceEditor workspaceEditor;
+  @Mock private WorkspaceDeleter workspaceDeleter;
   @Mock private WorkspaceOnboarding workspaceOnboarding;
   private WorkspaceService workspaceService;
 
@@ -49,6 +53,7 @@ class WorkspaceServiceTest {
             workspaceReader,
             workspaceSlugReader,
             workspaceEditor,
+            workspaceDeleter,
             new WorkspaceAccessChecker(workspaceReader, workspaceMembershipReader),
             workspaceOnboarding);
   }
@@ -150,6 +155,32 @@ class WorkspaceServiceTest {
 
     assertThat(workspaceService.update(WORKSPACE_ID, USER_ID, "새 이름", null, "momens-2"))
         .isEqualTo(updated);
+  }
+
+  @Test
+  @DisplayName("owner이면 삭제 요청을 deleter에 전달한다")
+  void deleteDelegatesToDeleterForOwner() {
+    when(workspaceReader.findById(WORKSPACE_ID)).thenReturn(Optional.of(detail()));
+    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
+        .thenReturn(Optional.of(WorkspaceRole.OWNER));
+
+    workspaceService.delete(WORKSPACE_ID, USER_ID);
+
+    verify(workspaceDeleter).delete(new DeleteWorkspaceCommand(WORKSPACE_ID, USER_ID));
+  }
+
+  @Test
+  @DisplayName("admin이 삭제하면 AUTH_FORBIDDEN을 던지고 삭제를 시도하지 않는다")
+  void deleteThrowsForbiddenWhenCallerIsAdmin() {
+    when(workspaceReader.findById(WORKSPACE_ID)).thenReturn(Optional.of(detail()));
+    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
+        .thenReturn(Optional.of(WorkspaceRole.ADMIN));
+
+    assertThatThrownBy(() -> workspaceService.delete(WORKSPACE_ID, USER_ID))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(CommonErrorCode.AUTH_FORBIDDEN);
+    verifyNoInteractions(workspaceDeleter);
   }
 
   private static WorkspaceDetail detail() {

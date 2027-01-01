@@ -12,6 +12,8 @@ dependencies {
 
     // 공유 에러 계약·확장 마이그레이션·테스트 기반을 사용합니다.
     implementation project(':common')
+    // OAuth 콜백에서 승인을 시작한 사용자의 현재 역할을 다시 확인합니다.
+    implementation project(':workspace')
 
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
@@ -28,7 +30,6 @@ dependencies {
     // common testFixtures의 Testcontainers 통합테스트 베이스를 재사용합니다.
     testImplementation testFixtures(project(':common'))
 
-    testImplementation project(':workspace')
     testImplementation project(':user')
     // WorkspaceSeedSql을 사용해 source_refs의 workspaces 및 users 외래 키 제약을 만족하는 행을 저장합니다.
     testImplementation testFixtures(project(':workspace'))

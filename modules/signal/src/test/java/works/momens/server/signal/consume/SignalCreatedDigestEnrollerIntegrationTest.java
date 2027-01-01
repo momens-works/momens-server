@@ -58,6 +58,15 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
   @MockitoBean private SignalDigestGenerator signalDigestGenerator;
 
   @BeforeEach
+  void insertWorkspace() {
+    // 트랜잭션 없이 실행하는 테스트가 있어 커밋된 행을 직접 저장하고 정리합니다.
+    jdbcClient
+        .sql("INSERT INTO workspaces (id, name, slug) VALUES (?, '모먼스', ?)")
+        .params(WORKSPACE_ID, "ws-" + WORKSPACE_ID)
+        .update();
+  }
+
+  @BeforeEach
   void stubDefaults() {
     when(outboxEventReader.readAfter(anyLong(), any(), anyInt())).thenReturn(List.of());
     when(outboxEventReader.latestIdBefore(any())).thenReturn(0L);
@@ -65,7 +74,7 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
 
   @AfterEach
   void deleteCommittedRows() {
-    jdbcClient.sql("DELETE FROM signals WHERE project_id = ?").param(PROJECT_ID).update();
+    jdbcClient.sql("DELETE FROM workspaces WHERE id = ?").param(WORKSPACE_ID).update();
     jdbcClient
         .sql("DELETE FROM signal_consumer_offsets WHERE consumer_name = ?")
         .param(SignalCreatedDigestEnroller.CONSUMER_NAME)

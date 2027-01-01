@@ -46,6 +46,27 @@ final class McpWriteToolText {
         + task.version();
   }
 
+  static String createdProject(ProjectDetail project) {
+    return "Created project " + projectText(project);
+  }
+
+  static String updatedProject(ProjectDetail project) {
+    return "Updated project " + projectText(project);
+  }
+
+  private static String projectText(ProjectDetail project) {
+    return McpReadToolText.projectName(project)
+        + " ("
+        + project.id()
+        + ")."
+        + "\nstatus: "
+        + project.status()
+        + " · health: "
+        + project.healthStatus()
+        + " · target: "
+        + date(project.targetDate());
+  }
+
   static String createdMilestone(MilestoneDetail milestone, ProjectDetail project) {
     return "Created milestone "
         + milestone.name()

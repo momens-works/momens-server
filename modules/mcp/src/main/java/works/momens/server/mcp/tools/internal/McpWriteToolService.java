@@ -24,6 +24,8 @@ import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 class McpWriteToolService {
   private static final Map<String, McpScope> SCOPES =
       Map.of(
+          "create_project", McpScope.PROJECTS_WRITE,
+          "update_project", McpScope.PROJECTS_WRITE,
           "create_task", McpScope.TASKS_WRITE,
           "update_task", McpScope.TASKS_WRITE,
           "create_comment", McpScope.TASKS_WRITE,
@@ -34,6 +36,7 @@ class McpWriteToolService {
   private final ObjectMapper mapper;
   private final McpGrantReader grants;
   private final WorkspaceMembershipReader memberships;
+  private final McpProjectToolService projectTools;
   private final McpTaskToolService taskTools;
   private final McpMilestoneToolService milestoneTools;
   private final List<McpToolDefinition> definitions;
@@ -42,12 +45,14 @@ class McpWriteToolService {
       ObjectMapper mapper,
       McpGrantReader grants,
       WorkspaceMembershipReader memberships,
+      McpProjectToolService projectTools,
       McpTaskToolService taskTools,
       McpMilestoneToolService milestoneTools)
       throws IOException {
     this.mapper = mapper;
     this.grants = grants;
     this.memberships = memberships;
+    this.projectTools = projectTools;
     this.taskTools = taskTools;
     this.milestoneTools = milestoneTools;
     try (InputStream input = new ClassPathResource("mcp/write-tools.json").getInputStream()) {
@@ -82,6 +87,8 @@ class McpWriteToolService {
     validateArguments(name, arguments);
     String text =
         switch (name) {
+          case "create_project" -> projectTools.createProject(context, arguments);
+          case "update_project" -> projectTools.updateProject(context, arguments);
           case "create_task" -> taskTools.createTask(context, arguments);
           case "update_task" -> taskTools.updateTask(context, arguments);
           case "create_comment" -> taskTools.createComment(context, arguments);

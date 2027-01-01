@@ -156,10 +156,15 @@ class McpTaskToolService {
       case "me" -> context.userId();
       default ->
           McpToolReferences.resolveAssignee(
-              users.getProfiles(
-                  memberships.listMembershipDetails(context.workspaceId()).stream()
-                      .map(member -> member.userId())
-                      .toList()),
+              users
+                  .getProfiles(
+                      memberships.listMembershipDetails(context.workspaceId()).stream()
+                          .map(member -> member.userId())
+                          .toList())
+                  .stream()
+                  // 멤버 목록을 읽은 뒤 탈퇴한 사용자는 이름과 이메일이 없습니다.
+                  .filter(profile -> !profile.deleted())
+                  .toList(),
               reference);
     };
   }

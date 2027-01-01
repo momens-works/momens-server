@@ -14,6 +14,6 @@ public record MobileTaskCard(
     LocalDate dueDate,
     int materialCount) {
 
-  /** 카드에 표시할 담당자 정보입니다. 카드에는 담당자 이름만 표시하므로 식별자와 이름만 포함합니다. */
-  public record Assignee(UUID id, String name) {}
+  /** 카드에 표시할 담당자 정보입니다. 카드에는 사진을 표시하지 않으므로 포함하지 않습니다. */
+  public record Assignee(UUID id, String name, boolean deleted) {}
 }

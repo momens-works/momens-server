@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -55,6 +56,8 @@ import works.momens.server.source.SourceConnectionDetail;
 import works.momens.server.source.SourceErrorCode;
 import works.momens.server.source.connection.SourceConnectionRepository;
 import works.momens.server.source.connection.SourceCredentialRepository;
+import works.momens.server.workspace.membership.WorkspaceMembershipReader;
+import works.momens.server.workspace.membership.WorkspaceRole;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -269,6 +272,15 @@ class FigmaConnectionConfiguratorIntegrationTest extends AbstractPostgresIntegra
         () -> jdbc.update("UPDATE source_connections SET " + update + " WHERE id=?", id));
     assertThatThrownBy(this::configure)
         .hasFieldOrPropertyWithValue("errorCode", SourceErrorCode.SOURCE_CONNECTION_CHANGED);
+    assertThat(deletes).containsExactly("new-1");
+  }
+
+  @Test
+  @DisplayName("외부 호출 중 워크스페이스가 삭제되면 이번 요청의 webhook을 삭제한다")
+  void deletesNewWebhookWhenWorkspaceIsDeleted() {
+    duringCreate.set(() -> jdbc.update("DELETE FROM workspaces WHERE id=?", workspaceId));
+    assertThatThrownBy(this::configure)
+        .hasFieldOrPropertyWithValue("errorCode", SourceErrorCode.SOURCE_CONNECTION_NOT_FOUND);
     assertThat(deletes).containsExactly("new-1");
   }
 
@@ -508,7 +520,8 @@ class FigmaConnectionConfiguratorIntegrationTest extends AbstractPostgresIntegra
             connections,
             credentials,
             properties,
-            new TransactionTemplate(manager));
+            new TransactionTemplate(manager),
+            admins());
     duringCreate.set(() ->
         installer.completeInstall(
             new CompleteInstallCommand(
@@ -580,5 +593,11 @@ class FigmaConnectionConfiguratorIntegrationTest extends AbstractPostgresIntegra
       Thread.currentThread().interrupt();
       throw new IllegalStateException(e);
     }
+  }
+
+  private static WorkspaceMembershipReader admins() {
+    WorkspaceMembershipReader memberships = mock(WorkspaceMembershipReader.class);
+    when(memberships.roleOf(any(), any())).thenReturn(Optional.of(WorkspaceRole.ADMIN));
+    return memberships;
   }
 }

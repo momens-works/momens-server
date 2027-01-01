@@ -19,6 +19,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -58,7 +59,7 @@ class WebAuthControllerTest {
   @Test
   @DisplayName("로그인 시작은 받은 쿠키 헤더를 붙이고 consent URL로 리다이렉트한다")
   void googleLoginAppliesCookiesAndRedirects() throws Exception {
-    when(webAuthSession.startLogin(null))
+    when(webAuthSession.startGoogleLogin(null))
         .thenReturn(
             new WebAuthRedirect(
                 List.of("oauth_state=state-xyz; Path=/api/auth/google/callback; HttpOnly"),
@@ -79,7 +80,7 @@ class WebAuthControllerTest {
   @Test
   @DisplayName("로그인 시작은 prompt 파라미터를 auth로 넘긴다")
   void googleLoginPassesPromptToAuth() throws Exception {
-    when(webAuthSession.startLogin("select_account"))
+    when(webAuthSession.startGoogleLogin("select_account"))
         .thenReturn(
             new WebAuthRedirect(
                 List.of(), "https://accounts.google.com/o/oauth2/v2/auth?prompt=select_account"));
@@ -97,7 +98,7 @@ class WebAuthControllerTest {
   @Test
   @DisplayName("콜백은 요청을 auth로 넘기고 받은 결과를 응답에 그대로 옮긴다")
   void googleCallbackPassesRequestCookiesToAuthAndAppliesResult() throws Exception {
-    when(webAuthSession.completeLogin(any(), eq("auth-code"), eq("state-xyz")))
+    when(webAuthSession.completeGoogleLogin(any(), eq("auth-code"), eq("state-xyz")))
         .thenReturn(
             new WebAuthRedirect(List.of("access_token=access-jwt; Path=/; HttpOnly"), SUCCESS_URI));
 
@@ -115,6 +116,25 @@ class WebAuthControllerTest {
 
     assertThat(result.getResponse().getHeaders("Set-Cookie"))
         .containsExactly("access_token=access-jwt; Path=/; HttpOnly");
+  }
+
+  @Test
+  @DisplayName("Apple 인증 결과에 포함된 code, state, user, error를 누락하거나 변경하지 않고 인증 처리에 전달한다")
+  void appleCallbackPassesFormFieldsToAuth() throws Exception {
+    when(webAuthSession.completeAppleLogin(
+            any(), eq("auth-code"), eq("state-xyz"), eq("user-json"), eq("error-code")))
+        .thenReturn(new WebAuthRedirect(List.of(), SUCCESS_URI));
+
+    mockMvc
+        .perform(
+            post("/api/auth/apple/callback")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .header(API_VERSION_HEADER, API_VERSION)
+                .param("code", "auth-code")
+                .param("state", "state-xyz")
+                .param("user", "user-json")
+                .param("error", "error-code"))
+        .andExpect(redirectedUrl(SUCCESS_URI));
   }
 
   @Test

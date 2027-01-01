@@ -41,14 +41,14 @@ class WebAuthSessionImplTest {
   @Test
   @DisplayName("로그인 시작은 consent URL과 state·PKCE 핸드셰이크 쿠키를 돌려준다")
   void startLoginReturnsConsentUrlWithHandshakeCookies() {
-    when(webAuthService.startLogin(false))
+    when(webAuthService.startGoogleLogin(false))
         .thenReturn(
-            new WebAuthService.LoginRedirect(
+            new WebAuthService.GoogleLoginRedirect(
                 "https://accounts.google.com/o/oauth2/v2/auth?state=state-xyz",
                 "state-xyz",
                 "verifier-xyz"));
 
-    WebAuthRedirect result = session.startLogin(null);
+    WebAuthRedirect result = session.startGoogleLogin(null);
 
     assertThat(result.redirectUri())
         .isEqualTo("https://accounts.google.com/o/oauth2/v2/auth?state=state-xyz");
@@ -66,22 +66,22 @@ class WebAuthSessionImplTest {
   @DisplayName("prompt가 select_account일 때만 계정 선택을 요청하고 그 밖의 값은 무시한다")
   void startLoginRequestsAccountSelectionOnlyForSelectAccountPrompt(
       String prompt, boolean selectAccount) {
-    when(webAuthService.startLogin(anyBoolean()))
+    when(webAuthService.startGoogleLogin(anyBoolean()))
         .thenReturn(
-            new WebAuthService.LoginRedirect(
+            new WebAuthService.GoogleLoginRedirect(
                 "https://accounts.google.com/o/oauth2/v2/auth", "state-xyz", "verifier-xyz"));
 
-    session.startLogin(prompt);
+    session.startGoogleLogin(prompt);
 
-    verify(webAuthService).startLogin(selectAccount);
+    verify(webAuthService).startGoogleLogin(selectAccount);
   }
 
   @Test
   @DisplayName("로그인 시작이 실패하면 쿠키 없이 failure-uri의 server_error로 보낸다")
   void startLoginRedirectsToServerErrorWhenStartFails() {
-    when(webAuthService.startLogin(false)).thenThrow(new IllegalStateException("boom"));
+    when(webAuthService.startGoogleLogin(false)).thenThrow(new IllegalStateException("boom"));
 
-    WebAuthRedirect result = session.startLogin(null);
+    WebAuthRedirect result = session.startGoogleLogin(null);
 
     assertThat(result.redirectUri()).isEqualTo(FAILURE_URI + "?error=server_error");
     assertThat(result.setCookieHeaders()).isEmpty();
@@ -90,10 +90,11 @@ class WebAuthSessionImplTest {
   @Test
   @DisplayName("콜백 성공은 세션 쿠키를 설정하고 핸드셰이크 쿠키를 정리한 뒤 success-uri로 보낸다")
   void completeLoginIssuesSessionCookiesAndClearsHandshakeCookies() {
-    when(webAuthService.completeLogin("auth-code", "state-xyz", "state-xyz", "verifier-xyz"))
+    when(webAuthService.completeGoogleLogin("auth-code", "state-xyz", "state-xyz", "verifier-xyz"))
         .thenReturn(new TokenPair("access-jwt", "refresh-token", 900));
 
-    WebAuthRedirect result = session.completeLogin(callbackRequest(), "auth-code", "state-xyz");
+    WebAuthRedirect result =
+        session.completeGoogleLogin(callbackRequest(), "auth-code", "state-xyz");
 
     assertThat(result.redirectUri()).isEqualTo(SUCCESS_URI);
     assertThat(result.setCookieHeaders())
@@ -106,10 +107,11 @@ class WebAuthSessionImplTest {
   @Test
   @DisplayName("핸드셰이크 거부는 invalid_state로 매핑하고 핸드셰이크 쿠키만 정리한다")
   void completeLoginMapsHandshakeRejectionToInvalidState() {
-    when(webAuthService.completeLogin(any(), any(), any(), any()))
+    when(webAuthService.completeGoogleLogin(any(), any(), any(), any()))
         .thenThrow(new BusinessException(AuthErrorCode.AUTH_OAUTH_STATE_INVALID));
 
-    WebAuthRedirect result = session.completeLogin(callbackRequest(), "auth-code", "wrong-state");
+    WebAuthRedirect result =
+        session.completeGoogleLogin(callbackRequest(), "auth-code", "wrong-state");
 
     assertThat(result.redirectUri()).isEqualTo(FAILURE_URI + "?error=invalid_state");
     assertThat(result.setCookieHeaders()).allMatch(c -> c.contains("Max-Age=0")).hasSize(2);
@@ -118,31 +120,69 @@ class WebAuthSessionImplTest {
   @Test
   @DisplayName("검증되지 않은 Google 이메일은 email_not_verified로 매핑한다")
   void completeLoginMapsEmailNotVerified() {
-    when(webAuthService.completeLogin(any(), any(), any(), any()))
+    when(webAuthService.completeGoogleLogin(any(), any(), any(), any()))
         .thenThrow(new BusinessException(AuthErrorCode.AUTH_GOOGLE_EMAIL_NOT_VERIFIED));
 
-    assertThat(session.completeLogin(callbackRequest(), "auth-code", "state-xyz").redirectUri())
+    assertThat(
+            session.completeGoogleLogin(callbackRequest(), "auth-code", "state-xyz").redirectUri())
         .isEqualTo(FAILURE_URI + "?error=email_not_verified");
   }
 
   @Test
   @DisplayName("code 교환 실패는 google_error로 매핑한다")
   void completeLoginMapsExchangeFailureToGoogleError() {
-    when(webAuthService.completeLogin(any(), any(), any(), any()))
+    when(webAuthService.completeGoogleLogin(any(), any(), any(), any()))
         .thenThrow(new BusinessException(AuthErrorCode.AUTH_OAUTH_EXCHANGE_FAILED));
 
-    assertThat(session.completeLogin(callbackRequest(), "auth-code", "state-xyz").redirectUri())
+    assertThat(
+            session.completeGoogleLogin(callbackRequest(), "auth-code", "state-xyz").redirectUri())
         .isEqualTo(FAILURE_URI + "?error=google_error");
   }
 
   @Test
   @DisplayName("예기치 못한 예외는 server_error로 매핑한다")
   void completeLoginMapsUnexpectedExceptionToServerError() {
-    when(webAuthService.completeLogin(any(), any(), any(), any()))
+    when(webAuthService.completeGoogleLogin(any(), any(), any(), any()))
         .thenThrow(new IllegalStateException("boom"));
 
-    assertThat(session.completeLogin(callbackRequest(), "auth-code", "state-xyz").redirectUri())
+    assertThat(
+            session.completeGoogleLogin(callbackRequest(), "auth-code", "state-xyz").redirectUri())
         .isEqualTo(FAILURE_URI + "?error=server_error");
+  }
+
+  @Test
+  @DisplayName("웹 Apple 로그인 설정이 누락되면 인증용 쿠키를 발급하지 않고 로그인 실패 URL로 server_error를 전달한다")
+  void startAppleLoginRedirectsToServerErrorWhenUnconfigured() {
+    when(webAuthService.startAppleLogin())
+        .thenThrow(new BusinessException(AuthErrorCode.AUTH_APPLE_UNCONFIGURED));
+
+    WebAuthRedirect result = session.startAppleLogin();
+
+    assertThat(result.redirectUri()).isEqualTo(FAILURE_URI + "?error=server_error");
+    assertThat(result.setCookieHeaders()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("사용자가 Apple 인증을 취소하면 인증용 쿠키가 없더라도 웹 세션을 발급하지 않고 로그인 실패 URL로 access_denied를 전달한다")
+  void completeAppleLoginMapsCancellationToAccessDeniedWithoutHandshakeCookies() {
+    WebAuthRedirect result =
+        session.completeAppleLogin(
+            new MockHttpServletRequest(), null, null, null, "user_cancelled_authorize");
+
+    assertThat(result.redirectUri()).isEqualTo(FAILURE_URI + "?error=access_denied");
+    assertThat(result.setCookieHeaders()).allMatch(c -> c.contains("Max-Age=0")).hasSize(2);
+  }
+
+  @Test
+  @DisplayName("이메일 인증이 완료되지 않은 Apple 계정으로 로그인하면 로그인 실패 URL로 email_not_verified를 전달한다")
+  void completeAppleLoginMapsEmailNotVerified() {
+    when(webAuthService.completeAppleLogin(any(), any(), any(), any(), any()))
+        .thenThrow(new BusinessException(AuthErrorCode.AUTH_APPLE_EMAIL_NOT_VERIFIED));
+
+    WebAuthRedirect result =
+        session.completeAppleLogin(new MockHttpServletRequest(), "auth-code", "state", null, null);
+
+    assertThat(result.redirectUri()).isEqualTo(FAILURE_URI + "?error=email_not_verified");
   }
 
   @Test

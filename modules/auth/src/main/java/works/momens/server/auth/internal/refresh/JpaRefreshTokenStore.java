@@ -16,15 +16,26 @@ class JpaRefreshTokenStore implements RefreshTokenStore {
 
   @Override
   public RefreshToken save(
-      UUID userId, String tokenHash, ClientType clientType, String device, Instant expiresAt) {
+      UUID userId,
+      String tokenHash,
+      ClientType clientType,
+      String device,
+      Instant authenticatedAt,
+      Instant expiresAt) {
     return refreshTokenRepository.save(
         RefreshToken.builder()
             .userId(userId)
             .tokenHash(tokenHash)
             .clientType(clientType)
             .device(device)
+            .authenticatedAt(authenticatedAt)
             .expiresAt(expiresAt)
             .build());
+  }
+
+  @Override
+  public Optional<UUID> findUserIdByTokenHash(String tokenHash) {
+    return refreshTokenRepository.findUserIdByTokenHash(tokenHash);
   }
 
   @Override
@@ -44,7 +55,22 @@ class JpaRefreshTokenStore implements RefreshTokenStore {
   @Override
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void revokeActiveBySessionScope(
-      UUID userId, ClientType clientType, String device, Instant revokedAt) {
-    refreshTokenRepository.revokeActiveBySessionScope(userId, clientType, device, revokedAt);
+      UUID userId,
+      ClientType clientType,
+      String device,
+      Instant authenticatedAt,
+      Instant revokedAt) {
+    refreshTokenRepository.revokeActiveBySessionScope(
+        userId, clientType, device, authenticatedAt, revokedAt);
+  }
+
+  @Override
+  public void revokeAuthenticatedUntil(UUID userId, Instant authenticatedUntil, Instant revokedAt) {
+    refreshTokenRepository.revokeAuthenticatedUntil(userId, authenticatedUntil, revokedAt);
+  }
+
+  @Override
+  public void revokeAllByUserId(UUID userId, Instant revokedAt) {
+    refreshTokenRepository.revokeAllByUserId(userId, revokedAt);
   }
 }

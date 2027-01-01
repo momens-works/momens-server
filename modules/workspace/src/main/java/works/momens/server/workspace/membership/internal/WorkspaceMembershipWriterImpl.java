@@ -2,11 +2,13 @@ package works.momens.server.workspace.membership.internal;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
@@ -15,9 +17,12 @@ import works.momens.server.user.UserService;
 import works.momens.server.workspace.membership.AddMembershipByEmailCommand;
 import works.momens.server.workspace.membership.AddMembershipCommand;
 import works.momens.server.workspace.membership.ChangeMembershipRoleCommand;
+import works.momens.server.workspace.membership.LeaveWorkspaceCommand;
 import works.momens.server.workspace.membership.MembershipErrorCode;
+import works.momens.server.workspace.membership.PendingInvitationRevoker;
 import works.momens.server.workspace.membership.RemoveMembershipCommand;
 import works.momens.server.workspace.membership.TransferOwnershipCommand;
+import works.momens.server.workspace.membership.UserWorkspaceMembership;
 import works.momens.server.workspace.membership.WorkspaceMembershipDetail;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 import works.momens.server.workspace.membership.WorkspaceRole;
@@ -29,6 +34,7 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
 
   private final WorkspaceMemberRepository workspaceMemberRepository;
   private final UserService userService;
+  private final PendingInvitationRevoker pendingInvitationRevoker;
   private final Clock clock = Clock.systemUTC();
 
   @Override
@@ -51,6 +57,7 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
           MembershipErrorCode.WORKSPACE_MEMBER_ROLE_CONFLICT,
           Map.of("user_id", invitee.id().toString()));
     }
+    userService.preventDeletion(invitee.id());
     workspaceMemberRepository.insertIfAbsent(
         command.workspaceId(), invitee.id(), command.role().value(), clock.instant());
   }
@@ -58,6 +65,7 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
   @Override
   @Transactional
   public Optional<WorkspaceMembershipDetail> addIfAbsent(AddMembershipCommand command) {
+    userService.preventDeletion(command.userId());
     int inserted =
         workspaceMemberRepository.insertIfAbsent(
             command.workspaceId(), command.userId(), command.role().value(), clock.instant());
@@ -107,13 +115,7 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
             WorkspaceRole.ADMIN.value(),
             now);
     if (demoted == 0) {
-      throw new BusinessException(
-          CommonErrorCode.AUTH_FORBIDDEN,
-          Map.of(
-              "workspace_id",
-              workspaceId.toString(),
-              "required_role",
-              WorkspaceRole.OWNER.value()));
+      throw ownerRequired(workspaceId);
     }
     int promoted =
         workspaceMemberRepository.replaceRole(
@@ -131,6 +133,22 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
   }
 
   @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockOwner(UUID workspaceId, UUID ownerUserId) {
+    if (workspaceMemberRepository.lockOwner(workspaceId, ownerUserId).isEmpty()) {
+      throw ownerRequired(workspaceId);
+    }
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<UserWorkspaceMembership> lockUserMemberships(UUID userId) {
+    return workspaceMemberRepository.findByUserIdOrderByWorkspaceIdAsc(userId).stream()
+        .map(member -> new UserWorkspaceMembership(member.getWorkspaceId(), member.getRole()))
+        .toList();
+  }
+
+  @Override
   @Transactional
   public void remove(RemoveMembershipCommand command) {
     if (command.userId().equals(command.targetUserId())) {
@@ -138,14 +156,35 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
           MembershipErrorCode.WORKSPACE_SELF_REMOVAL_NOT_ALLOWED,
           Map.of("user_id", command.targetUserId().toString()));
     }
-    int deleted =
-        workspaceMemberRepository.deleteUnlessOwner(command.workspaceId(), command.targetUserId());
+    int deleted = endMembership(command.workspaceId(), command.targetUserId(), command.userId());
     if (deleted == 0) {
       throw rejection(
           command.workspaceId(),
           command.targetUserId(),
           MembershipErrorCode.WORKSPACE_OWNER_PROTECTED);
     }
+  }
+
+  @Override
+  @Transactional
+  public void leave(LeaveWorkspaceCommand command) {
+    int deleted = endMembership(command.workspaceId(), command.userId(), command.userId());
+    if (deleted == 0) {
+      throw rejection(
+          command.workspaceId(),
+          command.userId(),
+          MembershipErrorCode.WORKSPACE_OWNER_CANNOT_LEAVE);
+    }
+  }
+
+  /**
+   * 대기 중인 초대를 폐기한 뒤 owner가 아닌 멤버십을 삭제하고 삭제된 행 수를 반환합니다. 0이면 호출자가 예외를 던져 초대 폐기도 되돌려야 합니다.
+   *
+   * <p>초대 수락은 초대 행을 잠근 뒤 멤버십을 추가하므로, 멤버십을 먼저 삭제하면 서로를 기다릴 수 있습니다.
+   */
+  private int endMembership(UUID workspaceId, UUID targetUserId, UUID requesterId) {
+    pendingInvitationRevoker.revokePending(workspaceId, targetUserId, requesterId);
+    return workspaceMemberRepository.deleteUnlessOwner(workspaceId, targetUserId);
   }
 
   /** 대상에 대한 변경을 거부하는 예외를 만듭니다. 대상이 멤버이면 {@code codeForMember}를, 아니면 멤버가 없다는 코드를 사용합니다. */
@@ -157,5 +196,12 @@ class WorkspaceMembershipWriterImpl implements WorkspaceMembershipWriter {
           Map.of("workspace_id", workspaceId.toString(), "user_id", targetUserId.toString()));
     }
     return new BusinessException(codeForMember, Map.of("user_id", targetUserId.toString()));
+  }
+
+  private static BusinessException ownerRequired(UUID workspaceId) {
+    return new BusinessException(
+        CommonErrorCode.AUTH_FORBIDDEN,
+        Map.of(
+            "workspace_id", workspaceId.toString(), "required_role", WorkspaceRole.OWNER.value()));
   }
 }

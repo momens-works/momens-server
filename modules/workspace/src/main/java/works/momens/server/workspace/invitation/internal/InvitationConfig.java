@@ -11,6 +11,7 @@ import works.momens.server.workspace.email.InvitationEmailSender;
 import works.momens.server.workspace.invitation.WorkspaceInvitationAcceptor;
 import works.momens.server.workspace.invitation.WorkspaceInvitationReader;
 import works.momens.server.workspace.invitation.WorkspaceInvitationWriter;
+import works.momens.server.workspace.membership.PendingInvitationRevoker;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 
 @Configuration
@@ -37,6 +38,12 @@ class InvitationConfig {
         userService,
         emailSender,
         Clock.systemUTC());
+  }
+
+  @Bean
+  PendingInvitationRevoker pendingInvitationRevoker(
+      WorkspaceInvitationRepository repository, UserService userService) {
+    return new PendingInvitationRevokerImpl(repository, userService, Clock.systemUTC());
   }
 
   @Bean

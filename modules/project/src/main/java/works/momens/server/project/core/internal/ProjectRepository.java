@@ -26,6 +26,10 @@ interface ProjectRepository extends JpaRepository<Project, UUID> {
   @Query("select p from Project p where p.id = :id and p.deletedAt is null")
   Optional<Project> findActiveWithLock(@Param("id") UUID id);
 
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select p from Project p where p.id = :id and p.deletedAt is null")
+  Optional<Project> findActiveForUpdate(@Param("id") UUID id);
+
   List<Project> findByWorkspaceIdInAndDeletedAtIsNullOrderByCreatedAtDesc(
       Collection<UUID> workspaceIds);
 

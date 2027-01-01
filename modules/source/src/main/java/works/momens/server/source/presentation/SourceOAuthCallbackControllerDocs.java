@@ -27,7 +27,7 @@ interface SourceOAuthCallbackControllerDocs {
               + " 성공: `workspace_id`, `source_type` 쿼리에 연결한 워크스페이스 id와 source 종류를 전달합니다."
               + " 실패: `?error=`에 다음 값 중 하나를 전달합니다."
               + " `access_denied`: 사용자가 provider에서 승인을 거부함."
-              + " `invalid_state`: 승인 코드나 state가 없거나, state가 만료되었거나 올바르지 않음."
+              + " `invalid_state`: 승인 코드나 state가 없거나, state가 만료되었거나 올바르지 않거나, 연결을 시작한 사용자가 지금 그 워크스페이스의 admin 이상이 아님."
               + " `provider_error`: provider가 승인 요청을 처리하지 못했거나, 토큰 또는 사용자 정보를 주고받지 못함."
               + " `server_error`: 그 밖의 오류."
               + " 돌아갈 URL이 설정되지 않았으면 성공 시 연결 정보를, 실패 시 오류 응답을 반환합니다.")

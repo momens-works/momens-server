@@ -125,6 +125,9 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
     UUID inviterId =
         invitation.inviterId() == null ? command.requesterUserId() : invitation.inviterId();
     UserProfile inviter = userService.getProfile(inviterId);
+    if (inviter.deleted()) {
+      inviter = userService.getProfile(command.requesterUserId());
+    }
 
     String rawToken = InvitationToken.generate();
     Instant now = clock.instant();
@@ -244,7 +247,7 @@ class WorkspaceInvitationWriterImpl implements WorkspaceInvitationWriter {
         Map.of("invitation_id", invitationId.toString()));
   }
 
-  private static String normalizeEmail(String email) {
+  static String normalizeEmail(String email) {
     return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
   }
 }

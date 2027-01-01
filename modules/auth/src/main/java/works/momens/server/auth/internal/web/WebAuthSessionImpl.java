@@ -17,7 +17,9 @@ import works.momens.server.auth.internal.application.WebAuthService;
 import works.momens.server.auth.internal.config.AuthProperties;
 import works.momens.server.auth.internal.jwt.TokenPair;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.api.ErrorCode;
+import works.momens.server.user.IdentityProvider;
 
 /**
  * 웹 인증의 전송 계층. {@link WebAuthService}의 use case 결과를 쿠키 헤더와 리다이렉트 대상으로 완성합니다.
@@ -31,19 +33,20 @@ import works.momens.server.common.api.ErrorCode;
 class WebAuthSessionImpl implements WebAuthSession {
 
   private static final String SELECT_ACCOUNT_PROMPT = "select_account";
+  private static final String APPLE_USER_CANCELLED = "user_cancelled_authorize";
 
   private final WebAuthService webAuthService;
   private final WebAuthCookies cookies;
   private final AuthProperties properties;
 
   @Override
-  public WebAuthRedirect startLogin(String prompt) {
+  public WebAuthRedirect startGoogleLogin(String prompt) {
     try {
-      WebAuthService.LoginRedirect redirect =
-          webAuthService.startLogin(SELECT_ACCOUNT_PROMPT.equals(prompt));
+      WebAuthService.GoogleLoginRedirect redirect =
+          webAuthService.startGoogleLogin(SELECT_ACCOUNT_PROMPT.equals(prompt));
       return new WebAuthRedirect(
           List.of(
-              cookies.state(redirect.state()).toString(),
+              cookies.googleState(redirect.state()).toString(),
               cookies.pkceVerifier(redirect.codeVerifier()).toString()),
           redirect.authorizationUrl());
     } catch (RuntimeException e) {
@@ -54,29 +57,78 @@ class WebAuthSessionImpl implements WebAuthSession {
   }
 
   @Override
-  public WebAuthRedirect completeLogin(HttpServletRequest request, String code, String state) {
+  public WebAuthRedirect completeGoogleLogin(
+      HttpServletRequest request, String code, String state) {
     // 핸드셰이크 쿠키는 결과와 무관하게 정리합니다.
-    List<String> setCookies =
-        new ArrayList<>(
-            List.of(cookies.clearState().toString(), cookies.clearPkceVerifier().toString()));
+    List<String> handshakeCleanup =
+        List.of(cookies.clearGoogleState().toString(), cookies.clearPkceVerifier().toString());
     try {
       TokenPair tokens =
-          webAuthService.completeLogin(
+          webAuthService.completeGoogleLogin(
               code,
               state,
               cookies.readState(request).orElse(null),
               cookies.readPkceVerifier(request).orElse(null));
-      setCookies.add(cookies.accessToken(tokens.accessToken()).toString());
-      setCookies.add(cookies.refreshToken(tokens.refreshToken()).toString());
-      return new WebAuthRedirect(setCookies, properties.web().redirect().successUri());
-    } catch (BusinessException e) {
-      log.warn("web oauth callback failed: code={}", e.getErrorCode().code());
-      return new WebAuthRedirect(setCookies, failureUri(failureError(e.getErrorCode())));
+      return loginSucceeded(handshakeCleanup, tokens);
     } catch (RuntimeException e) {
-      // 외부 호출·발급 중 예기치 못한 예외도 브라우저에 JSON을 노출하지 않고 failure-uri로 보냅니다.
-      log.error("web oauth callback failed unexpectedly", e);
-      return new WebAuthRedirect(setCookies, failureUri("server_error"));
+      return loginFailed(IdentityProvider.GOOGLE, handshakeCleanup, e);
     }
+  }
+
+  @Override
+  public WebAuthRedirect startAppleLogin() {
+    try {
+      WebAuthService.AppleLoginRedirect redirect = webAuthService.startAppleLogin();
+      return new WebAuthRedirect(
+          List.of(
+              cookies.appleState(redirect.state()).toString(),
+              cookies.nonce(redirect.nonce()).toString()),
+          redirect.authorizationUrl());
+    } catch (RuntimeException e) {
+      return loginFailed(IdentityProvider.APPLE, List.of(), e);
+    }
+  }
+
+  @Override
+  public WebAuthRedirect completeAppleLogin(
+      HttpServletRequest request, String code, String state, String user, String error) {
+    List<String> handshakeCleanup =
+        List.of(cookies.clearAppleState().toString(), cookies.clearNonce().toString());
+    if (APPLE_USER_CANCELLED.equals(error)) {
+      return new WebAuthRedirect(handshakeCleanup, failureUri("access_denied"));
+    }
+    try {
+      TokenPair tokens =
+          webAuthService.completeAppleLogin(
+              code,
+              state,
+              cookies.readState(request).orElse(null),
+              cookies.readNonce(request).orElse(null),
+              user);
+      return loginSucceeded(handshakeCleanup, tokens);
+    } catch (RuntimeException e) {
+      return loginFailed(IdentityProvider.APPLE, handshakeCleanup, e);
+    }
+  }
+
+  private WebAuthRedirect loginSucceeded(List<String> handshakeCleanup, TokenPair tokens) {
+    List<String> setCookies = new ArrayList<>(handshakeCleanup);
+    setCookies.add(cookies.accessToken(tokens.accessToken()).toString());
+    setCookies.add(cookies.refreshToken(tokens.refreshToken()).toString());
+    return new WebAuthRedirect(setCookies, properties.web().redirect().successUri());
+  }
+
+  private WebAuthRedirect loginFailed(
+      IdentityProvider provider, List<String> handshakeCleanup, RuntimeException e) {
+    if (e instanceof BusinessException failure) {
+      log.warn(
+          "web login failed: provider={} code={}", provider.value(), failure.getErrorCode().code());
+      return new WebAuthRedirect(
+          handshakeCleanup, failureUri(failureError(failure.getErrorCode())));
+    }
+    // 외부 호출·발급 중 예기치 못한 예외도 브라우저에 JSON을 노출하지 않고 failure-uri로 보냅니다.
+    log.error("web login failed unexpectedly: provider={}", provider.value(), e);
+    return new WebAuthRedirect(handshakeCleanup, failureUri("server_error"));
   }
 
   @Override
@@ -88,7 +140,8 @@ class WebAuthSessionImpl implements WebAuthSession {
     } catch (BusinessException e) {
       // 쿠키 없이 온 실패는 지울 것이 없고, 늦게 도착하면 다른 탭에서 새로 로그인한 쿠키를 지울 수 있어 그대로 던집니다.
       if (refreshToken.isPresent()
-          && e.getErrorCode() == AuthErrorCode.AUTH_REFRESH_TOKEN_INVALID) {
+          && (e.getErrorCode() == AuthErrorCode.AUTH_REFRESH_TOKEN_INVALID
+              || e.getErrorCode() == CommonErrorCode.AUTH_ACCOUNT_DELETED)) {
         throw new WebAuthRefreshFailedException(e, clearSessionCookies());
       }
       throw e;
@@ -130,8 +183,10 @@ class WebAuthSessionImpl implements WebAuthSession {
   private static String failureError(ErrorCode errorCode) {
     return switch (errorCode.code()) {
       case "AUTH_OAUTH_STATE_INVALID" -> "invalid_state";
-      case "AUTH_GOOGLE_EMAIL_NOT_VERIFIED" -> "email_not_verified";
+      case "AUTH_GOOGLE_EMAIL_NOT_VERIFIED", "AUTH_APPLE_EMAIL_NOT_VERIFIED" ->
+          "email_not_verified";
       case "AUTH_OAUTH_EXCHANGE_FAILED" -> "google_error";
+      case "AUTH_APPLE_TOKEN_INVALID", "AUTH_APPLE_EXCHANGE_FAILED" -> "apple_error";
       default -> "server_error";
     };
   }

@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessResourceFailureException;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.workspace.WorkspaceSeedSql;
 
 /**
  * 집계 SQL의 FILTER·DB 시계 비교·미종료 조건을 실제 PostgreSQL로 검증한다. 스케줄링 타이밍에 의존하지 않도록 {@code refresh()}를 직접
@@ -31,10 +33,15 @@ import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 @Import(JpaAuditingConfig.class)
 class MinsuLedgerMetricsIntegrationTest extends AbstractPostgresIntegrationTest {
 
-  private static final UUID WORKSPACE_ID = UUID.randomUUID();
-
   @Autowired private TaskDraftGenerationRepository repository;
   @Autowired private TestEntityManager entityManager;
+
+  private UUID workspaceId;
+
+  @BeforeEach
+  void insertWorkspace() {
+    workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "ws-" + UUID.randomUUID());
+  }
 
   @Test
   @DisplayName("첫 스냅샷 전에도 모든 게이지가 0으로 등록돼 있다")
@@ -272,7 +279,7 @@ class MinsuLedgerMetricsIntegrationTest extends AbstractPostgresIntegrationTest 
   private TaskDraftGeneration.TaskDraftGenerationBuilder pending() {
     Instant readDeadline = Instant.now().plus(10, ChronoUnit.MINUTES);
     return TaskDraftGeneration.builder()
-        .workspaceId(WORKSPACE_ID)
+        .workspaceId(workspaceId)
         .taskId(UUID.randomUUID())
         .signalTitle("결제 실패율이 올라감")
         .signalType("risk")

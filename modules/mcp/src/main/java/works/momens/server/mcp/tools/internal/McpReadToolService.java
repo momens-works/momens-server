@@ -205,6 +205,7 @@ class McpReadToolService {
             .getProfiles(
                 found.stream().limit(page.limit()).map(WorkspaceMembershipDetail::userId).toList())
             .stream()
+            .filter(profile -> !profile.deleted())
             .collect(Collectors.toMap(UserProfile::id, Function.identity()));
     return page.render(
         "member",
@@ -343,6 +344,10 @@ class McpReadToolService {
       }
       for (UserProfile profile :
           users.getProfiles(batch.stream().map(WorkspaceMembershipDetail::userId).toList())) {
+        // 멤버 목록을 읽은 뒤 탈퇴한 사용자는 이름과 이메일이 없습니다.
+        if (profile.deleted()) {
+          continue;
+        }
         if (profile.email().strip().equalsIgnoreCase(reference)) {
           if (email++ < 2) {
             candidates.add(profile);
@@ -389,11 +394,12 @@ class McpReadToolService {
                 .orElse("");
     String assigneeName =
         task.assigneeId() == null
-                || memberships.roleOf(context.workspaceId(), task.assigneeId()).isEmpty()
             ? ""
             : users.getProfiles(List.of(task.assigneeId())).stream()
-                .filter(profile -> profile.id().equals(task.assigneeId()))
-                .map(UserProfile::name)
+                .filter(profile ->
+                    profile.deleted()
+                        || memberships.roleOf(context.workspaceId(), profile.id()).isPresent())
+                .map(McpReadToolService::displayName)
                 .findFirst()
                 .orElse("");
     List<TaskUpdateDetail> activities = updates.listPage(task.id(), null, null, 11);
@@ -449,8 +455,13 @@ class McpReadToolService {
     return ids.isEmpty()
         ? Map.of()
         : users.getProfiles(ids).stream()
-            .filter(profile -> profile.name() != null && !profile.name().isBlank())
-            .collect(Collectors.toMap(UserProfile::id, UserProfile::name));
+            .filter(profile ->
+                profile.deleted() || (profile.name() != null && !profile.name().isBlank()))
+            .collect(Collectors.toMap(UserProfile::id, McpReadToolService::displayName));
+  }
+
+  private static String displayName(UserProfile profile) {
+    return profile.deleted() ? "Former User (Deleted)" : profile.name();
   }
 
   private String activityPage(

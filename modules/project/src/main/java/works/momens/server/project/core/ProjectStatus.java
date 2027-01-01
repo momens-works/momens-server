@@ -1,6 +1,7 @@
 package works.momens.server.project.core;
 
 import com.fasterxml.jackson.annotation.JsonValue;
+import java.util.Optional;
 
 public enum ProjectStatus {
   ACTIVE("active"),
@@ -10,6 +11,15 @@ public enum ProjectStatus {
 
   ProjectStatus(String value) {
     this.value = value;
+  }
+
+  public static Optional<ProjectStatus> from(String value) {
+    for (ProjectStatus status : values()) {
+      if (status.value.equals(value)) {
+        return Optional.of(status);
+      }
+    }
+    return Optional.empty();
   }
 
   @JsonValue

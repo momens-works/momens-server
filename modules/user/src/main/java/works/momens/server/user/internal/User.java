@@ -12,16 +12,15 @@ import lombok.NoArgsConstructor;
 import works.momens.server.common.persistence.BaseEntity;
 import works.momens.server.user.AvatarPreference;
 
+/** 탈퇴하면 개인정보를 비우고 행은 남깁니다. */
 @Getter
 @Entity
 @Table(name = "users")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 class User extends BaseEntity {
 
-  @Column(nullable = false)
   private String email;
 
-  @Column(nullable = false)
   private String name;
 
   @Column(name = "avatar_url")
@@ -37,10 +36,13 @@ class User extends BaseEntity {
   @Column(name = "mobile_onboarding_completed_at")
   private Instant mobileOnboardingCompletedAt;
 
+  @Column(name = "deleted_at")
+  private Instant deletedAt;
+
   @Builder
   private User(String email, String name, String avatarUrl, String jobRole) {
     this.email = email;
-    this.name = name;
+    this.name = name == null || name.isBlank() ? email : name;
     this.avatarUrl = avatarUrl;
     this.jobRole = jobRole;
   }
@@ -69,6 +71,20 @@ class User extends BaseEntity {
       return;
     }
     this.mobileOnboardingCompletedAt = Instant.now();
+  }
+
+  void delete(Instant deletedAt) {
+    this.email = null;
+    this.name = null;
+    this.avatarUrl = null;
+    this.avatarPreference = AvatarPreference.PHOTO;
+    this.jobRole = null;
+    this.mobileOnboardingCompletedAt = null;
+    this.deletedAt = deletedAt;
+  }
+
+  boolean isDeleted() {
+    return deletedAt != null;
   }
 
   boolean isMobileOnboardingCompleted() {

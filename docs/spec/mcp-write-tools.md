@@ -5,6 +5,7 @@
 
 ## 범위와 권한
 
+- `create_project`, `update_project`: `mcp:projects:write`
 - `create_task`, `update_task`, `create_comment`: `mcp:tasks:write`
 - `create_milestone`, `update_milestone`, `delete_milestone`: `mcp:milestones:write`
 
@@ -18,12 +19,19 @@
 중복이면 오류다. 삭제된 프로젝트의 작업·마일스톤은 변경하지 않는다.
 담당자는 `me` 또는 workspace 멤버 UUID·이메일·이름으로 해석한다.
 
-프로젝트 쓰기 도구와 작업 삭제 도구는 제공하지 않는다.
+프로젝트 쓰기 도구는 admin 이상만 사용할 수 있다. 역할이 낮아도 scope가 있으면 `tools/list`에는
+보이고, 호출하면 도구 오류로 거부한다. 만든 프로젝트의 소유자는 요청자다.
+
+승인된 연결에는 새로 추가된 scope가 생기지 않는다. 사용자가 다시 연결해 동의해야 받는다. scope를
+추가할 때는 `oauth2_registered_client`에 등록된 client의 scope도 마이그레이션으로 함께 추가한다.
+추가하지 않으면 이미 등록된 client의 새 scope 요청이 `invalid_scope`로 거부된다.
+
+프로젝트의 소유자 변경과 삭제, 작업 삭제 도구는 제공하지 않는다.
 
 ## 입력과 응답
 
 - 필수 문자열은 공백 제거 후 비어 있으면 오류다. 알 수 없는 필드, 잘못된 타입은 오류다.
-  명시적 `null`은 마일스톤 수정의 설명·요약·목표 날짜에서만 삭제 입력으로 허용한다.
+  명시적 `null`은 프로젝트·마일스톤 수정의 설명·요약·목표 날짜에서만 삭제 입력으로 허용한다.
 - 상태·우선순위는 대소문자를 구분하지 않으며 `progress`/`in-progress` → `in_progress`,
   `med` → `medium` 별칭을 허용한다.
 - 날짜는 실제 존재하는 `YYYY-MM-DD`, 마일스톤 `progress`는 0~100 정수다.
@@ -47,6 +55,9 @@
 내부 오류로 바꾸지 않습니다. 실패한 요청의 데이터와 outbox는 함께 롤백되며 자동 재시도하지
 않습니다. 최신 내용을 확인하고 변경 의도를 다시 판단한 뒤 새 버전으로 요청합니다.
 
+프로젝트에는 `version`이 없습니다. 겹친 수정은 차례로 처리하며, 전달한 필드만 바꾸므로 서로 다른 필드의
+변경은 모두 남고 같은 필드는 나중에 처리한 값이 남습니다.
+
 ### 생략과 삭제
 
 | 수정 필드 | 생략 | 빈 문자열 | 해제 키워드 |
@@ -55,15 +66,15 @@
 | 작업 `assignee` | 유지 | 유지 | `none`, `unassign`, `unassigned` |
 | 작업 `milestone` | 유지 | 유지 | `none`, `remove`, `unassign`, `unassigned` |
 | 작업 `title`, `status`, `priority` | 유지 | 유지 | 없음 |
-| 마일스톤 `description`, `summary`, `target_date` | 유지 | 삭제 | 없음 |
-| 마일스톤 `name`, `status`, `health_status` | 유지 | 유지 | 없음 |
+| 프로젝트·마일스톤 `description`, `summary`, `target_date` | 유지 | 삭제 | 없음 |
+| 프로젝트·마일스톤 `name`, `status`, `health_status` | 유지 | 유지 | 없음 |
 
-마일스톤 설명·요약·목표 날짜는 명시적 `null`로도 삭제할 수 있다. 빈 문자열은 공백 제거 후
+프로젝트와 마일스톤의 설명·요약·목표 날짜는 명시적 `null`로도 삭제할 수 있다. 빈 문자열은 공백 제거 후
 판단하며, 삭제된 값은 DB에 `NULL`로 저장한다.
 
 ## 재시도와 트랜잭션
 
-- **생성은 멱등하지 않다.** `create_task`, `create_milestone`, `create_comment`는 동일한 입력을
+- **생성은 멱등하지 않다.** `create_project`, `create_task`, `create_milestone`, `create_comment`는 동일한 입력을
   다시 호출해도 새 항목을 만든다. 성공 후 응답이 유실되면 재시도로 중복될 수 있다.
   JSON-RPC `id`를 중복 방지 키로 사용하지 않는다.
 - 수정은 전달한 필드를 공통 writer에 적용한다. 같은 값이나 변경 필드 없는 요청도 기존과 같은
