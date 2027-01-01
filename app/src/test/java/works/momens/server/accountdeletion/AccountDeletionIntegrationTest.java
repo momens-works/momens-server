@@ -27,9 +27,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -138,6 +140,29 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
                 teamWorkspace))
         .isEqualTo(2);
     assertThat(jdbcTemplate.queryForMap(rowSql, assigned)).isEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("마이그레이션은 이미 탈퇴한 담당자의 삭제되지 않은 태스크에만 task.updated를 남긴다")
+  void migrationRecordsTaskEventsForAlreadyDeletedAssignees() {
+    UUID userId = user();
+    UUID teammate = user();
+    UUID teamWorkspace = workspace(teammate);
+    UUID assigned = task(teamWorkspace, userId);
+    UUID deleted = task(teamWorkspace, userId);
+    jdbcTemplate.update("UPDATE tasks SET deleted_at = NOW() WHERE id = ?", deleted);
+    UUID teammatesTask = task(teamWorkspace, teammate);
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(status -> userDeleter.delete(userId));
+
+    new ResourceDatabasePopulator(
+            new ClassPathResource(
+                "db/migration/V20270101180000__record_task_events_for_deleted_assignees.sql"))
+        .execute(jdbcTemplate.getDataSource());
+
+    assertThat(taskUpdatedEvents(assigned)).isOne();
+    assertThat(taskUpdatedEvents(deleted)).isZero();
+    assertThat(taskUpdatedEvents(teammatesTask)).isZero();
   }
 
   @Test
