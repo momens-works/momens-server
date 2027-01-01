@@ -11,6 +11,7 @@ import works.momens.server.auth.AppleTokenRevocation;
 import works.momens.server.auth.UserSessionRevoker;
 import works.momens.server.mcp.grant.McpGrantWriter;
 import works.momens.server.notification.PushUserDataCleaner;
+import works.momens.server.project.task.TaskWriter;
 import works.momens.server.user.UserDeleter;
 import works.momens.server.workspace.core.WorkspaceDeparture;
 import works.momens.server.workspace.core.WorkspaceDeparturePlan;
@@ -26,6 +27,7 @@ class AccountDeletionImpl implements AccountDeletion {
   private final AppleTokenRevocation appleTokenRevocation;
   private final McpGrantWriter mcpGrantWriter;
   private final PushUserDataCleaner pushUserDataCleaner;
+  private final TaskWriter taskWriter;
 
   @Override
   @Transactional(readOnly = true)
@@ -43,6 +45,7 @@ class AccountDeletionImpl implements AccountDeletion {
     appleTokenRevocation.request(userId);
     mcpGrantWriter.revokeAllByUserId(userId);
     pushUserDataCleaner.cleanUp(userId);
+    taskWriter.recordAssigneeDeleted(userId);
     userDeleter.delete(userId);
     log.info("account deleted userId={}", userId);
   }

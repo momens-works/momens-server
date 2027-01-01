@@ -178,6 +178,14 @@ class TaskWriterImpl implements TaskWriter {
   }
 
   @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void recordAssigneeDeleted(UUID userId) {
+    taskRepository
+        .findEventTargetsByAssigneeId(userId)
+        .forEach(task -> appendUpdatedEvent(task.workspaceId(), task.taskId()));
+  }
+
+  @Override
   @Transactional
   public void delete(UUID taskId, Long version) {
     softDelete(findTask(taskId), version);
@@ -297,11 +305,14 @@ class TaskWriterImpl implements TaskWriter {
     if (before.equals(TaskRowFields.from(task))) {
       return;
     }
-    String taskId = task.getId().toString();
+    appendUpdatedEvent(task.getWorkspaceId(), task.getId());
+  }
+
+  private void appendUpdatedEvent(UUID workspaceId, UUID taskId) {
     outboxAppender.appendWithIdempotencyKey(
-        task.getWorkspaceId(),
+        workspaceId,
         "task",
-        taskId,
+        taskId.toString(),
         EVENT_TASK_UPDATED,
         Map.of(),
         EVENT_TASK_UPDATED + ":" + taskId + ":" + UUID.randomUUID());

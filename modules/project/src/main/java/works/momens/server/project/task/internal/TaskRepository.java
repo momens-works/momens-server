@@ -75,6 +75,15 @@ interface TaskRepository extends JpaRepository<Task, UUID> {
       """)
   Optional<TaskScope> findScopeIncludingDeletedById(UUID taskId);
 
+  /** 이벤트 발행용 projection 조회입니다. 사용자가 담당한 태스크를 모든 워크스페이스에서 찾고, 소프트 삭제된 태스크는 제외합니다. */
+  @Query(
+      """
+      select new works.momens.server.project.task.internal.TaskEventTarget(t.workspaceId, t.id)
+      from Task t
+      where t.assigneeId = :assigneeId and t.deletedAt is null
+      """)
+  List<TaskEventTarget> findEventTargetsByAssigneeId(UUID assigneeId);
+
   /**
    * 보드용 조회. 주어진 상태의 소프트 삭제되지 않은 태스크를 생성 시각 내림차순으로, 같은 시각은 id 내림차순으로 정렬합니다. id 보조 정렬은 같은 마이크로초 생성 행의
    * 순서를 고정하기 위한 것입니다(pagination-tiebreaker 규칙).
