@@ -170,7 +170,19 @@ class WebAuthSessionImplTest {
             new MockHttpServletRequest(), null, null, null, "user_cancelled_authorize");
 
     assertThat(result.redirectUri()).isEqualTo(FAILURE_URI + "?error=access_denied");
-    assertThat(result.setCookieHeaders()).allMatch(c -> c.contains("Max-Age=0"));
+    assertThat(result.setCookieHeaders()).allMatch(c -> c.contains("Max-Age=0")).hasSize(2);
+  }
+
+  @Test
+  @DisplayName("이메일 인증이 완료되지 않은 Apple 계정으로 로그인하면 로그인 실패 URL로 email_not_verified를 전달한다")
+  void completeAppleLoginMapsEmailNotVerified() {
+    when(webAuthService.completeAppleLogin(any(), any(), any(), any(), any()))
+        .thenThrow(new BusinessException(AuthErrorCode.AUTH_APPLE_EMAIL_NOT_VERIFIED));
+
+    WebAuthRedirect result =
+        session.completeAppleLogin(new MockHttpServletRequest(), "auth-code", "state", null, null);
+
+    assertThat(result.redirectUri()).isEqualTo(FAILURE_URI + "?error=email_not_verified");
   }
 
   @Test
