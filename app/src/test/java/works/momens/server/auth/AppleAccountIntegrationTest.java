@@ -83,6 +83,10 @@ import works.momens.server.user.UserService;
 class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
 
   private static final String CLIENT_ID = "works.momens.test";
+  private static final String WEB_CLIENT_ID = "works.momens.test.web";
+  private static final AppleClientRegistration APP = new AppleClientRegistration(CLIENT_ID, null);
+  private static final AppleClientRegistration WEB =
+      new AppleClientRegistration(WEB_CLIENT_ID, null);
   private static final String NONCE = "raw-nonce";
   private static final String NONCE_SHA256 =
       "2c5d107938053a2275f022c153c9a71f65ee07754b8bca543ee97a0c3cc66990";
@@ -175,15 +179,13 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
   @DisplayName("동일한 사용자가 앱에서 다시 로그인하더라도 웹에서 발급받은 Apple refresh token은 유지된다")
   void reloginOnOneClientKeepsAppleTokenOfOtherClient() {
     UUID userId = UUID.randomUUID();
-    AppleClientRegistration app = new AppleClientRegistration(CLIENT_ID, null);
-    AppleClientRegistration web = new AppleClientRegistration("works.momens.test.web", null);
 
-    appleRefreshTokenStore.save(userId, app, "first-app-refresh");
-    appleRefreshTokenStore.save(userId, web, "web-refresh");
-    appleRefreshTokenStore.save(userId, app, "second-app-refresh");
+    appleRefreshTokenStore.save(userId, APP, "first-app-refresh");
+    appleRefreshTokenStore.save(userId, WEB, "web-refresh");
+    appleRefreshTokenStore.save(userId, APP, "second-app-refresh");
 
-    assertThat(appleTokenOf(userId, app.clientId())).isEqualTo("second-app-refresh");
-    assertThat(appleTokenOf(userId, web.clientId())).isEqualTo("web-refresh");
+    assertThat(appleTokenOf(userId, CLIENT_ID)).isEqualTo("second-app-refresh");
+    assertThat(appleTokenOf(userId, WEB_CLIENT_ID)).isEqualTo("web-refresh");
   }
 
   @Test
@@ -333,16 +335,24 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("탈퇴한 사용자의 Apple 토큰만 폐기하고 DB에서 지운다")
-  void revokesTokenOfDeletedAccountOnly() throws Exception {
-    UUID deleted = loginAndGetUserId("deleted-sub", "deleted-refresh");
+  @DisplayName("탈퇴한 사용자가 앱과 웹에서 발급받은 Apple 토큰만 각각의 client ID로 폐기하고 DB에서 지운다")
+  void revokesTokensOfDeletedAccountOnlyWithIssuingClientId() throws Exception {
+    UUID deleted = loginAndGetUserId("deleted-sub", "deleted-app-refresh");
+    appleRefreshTokenStore.save(deleted, WEB, "deleted-web-refresh");
     UUID active = loginAndGetUserId("active-sub", "active-refresh");
 
     accountDeletion.delete(deleted, Set.of());
     assertThat(REVOKE_REQUESTS).isEmpty();
     appleTokenRevocationService.revokeDue();
 
-    assertThat(REVOKE_REQUESTS).singleElement().asString().contains("token=deleted-refresh");
+    assertThat(REVOKE_REQUESTS)
+        .satisfiesExactlyInAnyOrder(
+            request ->
+                assertThat(request)
+                    .contains("client_id=" + CLIENT_ID + "&", "token=deleted-app-refresh&"),
+            request ->
+                assertThat(request)
+                    .contains("client_id=" + WEB_CLIENT_ID + "&", "token=deleted-web-refresh&"));
     assertThat(countAppleTokens(deleted)).isZero();
     assertThat(countAppleTokens(active)).isOne();
   }
@@ -395,10 +405,7 @@ class AppleAccountIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID userId = loginAndGetUserId(sub, "old-refresh");
     accountDeletion.delete(userId, Set.of());
     revokeStatus = firstStatus;
-    onRevoke =
-        () ->
-            appleRefreshTokenStore.save(
-                userId, new AppleClientRegistration(CLIENT_ID, null), "new-refresh");
+    onRevoke = () -> appleRefreshTokenStore.save(userId, APP, "new-refresh");
 
     appleTokenRevocationService.revokeDue();
     assertThat(countAppleTokens(userId)).isOne();

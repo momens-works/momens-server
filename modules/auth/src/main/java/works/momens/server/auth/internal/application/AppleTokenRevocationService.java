@@ -52,7 +52,7 @@ public class AppleTokenRevocationService implements AppleTokenRevocation {
 
   private void revoke(PendingRevocation pending) {
     try {
-      appleOAuthClient.revoke(appleRefreshTokenStore.decrypt(pending));
+      appleOAuthClient.revoke(pending.clientId(), appleRefreshTokenStore.decrypt(pending));
     } catch (RuntimeException e) {
       handleFailure(pending, e);
       return;

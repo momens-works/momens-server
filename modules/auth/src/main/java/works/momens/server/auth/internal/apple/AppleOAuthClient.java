@@ -59,10 +59,10 @@ public class AppleOAuthClient {
   }
 
   /** 이미 폐기된 토큰에도 Apple은 성공으로 응답합니다. 폐기하지 못하면 예외를 발생시킵니다. */
-  public void revoke(String refreshToken) {
+  public void revoke(String clientId, String refreshToken) {
     MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
-    form.add("client_id", properties.clientId());
-    form.add("client_secret", clientSecret(properties.app()));
+    form.add("client_id", clientId);
+    form.add("client_secret", clientSecret(clientId));
     form.add("token", refreshToken);
     form.add("token_type_hint", "refresh_token");
     restClient
@@ -78,7 +78,7 @@ public class AppleOAuthClient {
     MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
     form.add("grant_type", "authorization_code");
     form.add("client_id", client.clientId());
-    form.add("client_secret", clientSecret(client));
+    form.add("client_secret", clientSecret(client.clientId()));
     form.add("code", code);
     if (client.redirectUri() != null) {
       form.add("redirect_uri", client.redirectUri());
@@ -99,14 +99,14 @@ public class AppleOAuthClient {
     }
   }
 
-  private String clientSecret(AppleClientRegistration client) {
+  private String clientSecret(String clientId) {
     Instant now = Instant.now();
     SignedJWT jwt =
         new SignedJWT(
             new JWSHeader.Builder(JWSAlgorithm.ES256).keyID(properties.keyId()).build(),
             new JWTClaimsSet.Builder()
                 .issuer(properties.teamId())
-                .subject(client.clientId())
+                .subject(clientId)
                 .audience(CLIENT_SECRET_AUDIENCE)
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(now.plus(CLIENT_SECRET_TTL)))
