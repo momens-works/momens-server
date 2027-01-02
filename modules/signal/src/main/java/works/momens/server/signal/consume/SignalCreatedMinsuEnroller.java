@@ -10,21 +10,23 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.minsu.SignalDigestGenerator;
 import works.momens.server.minsu.SignalDigestInput;
+import works.momens.server.minsu.SignalUrgencyEvaluator;
+import works.momens.server.minsu.SignalUrgencyInput;
 import works.momens.server.outbox.OutboxEventReader;
 import works.momens.server.outbox.OutboxEventView;
 import works.momens.server.signal.BriefDay;
 import works.momens.server.signal.SignalReader;
 
 /**
- * 시그널 생성 이벤트를 소비하여 해당 기준일의 요약 문단 생성을 요청합니다(ADR-0026).
+ * 시그널 생성 이벤트를 소비하여 해당 기준일의 요약 문단 생성(ADR-0026)과 시그널의 시급도 평가(ADR-0028)를 요청합니다.
  *
  * <p>생성 요청이 유실되지 않도록 요청 접수와 이벤트 소비 위치 갱신의 원자성을 보장합니다. 접수에 실패한 이벤트는 이후 다시 처리할 수 있도록 소비 위치를 유지합니다. 최초
- * 소비를 시작하기 이전에 누적된 이벤트는 요약 문단 생성 대상으로 소급하여 처리하지 않습니다.
+ * 소비를 시작하기 이전에 누적된 이벤트는 소급하여 처리하지 않습니다.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
-class SignalCreatedDigestEnroller {
+class SignalCreatedMinsuEnroller {
 
   static final String CONSUMER_NAME = "signal_created_digest";
   static final String EVENT_SIGNAL_CREATED = "signal.created";
@@ -35,6 +37,7 @@ class SignalCreatedDigestEnroller {
   private final OutboxEventReader outboxEventReader;
   private final SignalReader signalReader;
   private final SignalDigestGenerator signalDigestGenerator;
+  private final SignalUrgencyEvaluator signalUrgencyEvaluator;
 
   @Transactional
   public void enroll() {
@@ -44,14 +47,16 @@ class SignalCreatedDigestEnroller {
     if (events.isEmpty()) {
       return;
     }
+    List<SignalReader.Snapshot> signals =
+        events.stream()
+            .filter(event -> EVENT_SIGNAL_CREATED.equals(event.eventType()))
+            .map(this::findSignal)
+            .flatMap(Optional::stream)
+            .toList();
+    signals.forEach(this::enrollUrgency);
     // 동일한 요약 대상에 대한 불필요한 조회와 생성 요청 접수를 방지하기 위해
     // 한 번의 이벤트 소비 과정에서는 프로젝트와 기준일이 같은 대상을 한 번만 접수합니다.
-    events.stream()
-        .filter(event -> EVENT_SIGNAL_CREATED.equals(event.eventType()))
-        .map(this::findTarget)
-        .flatMap(Optional::stream)
-        .distinct()
-        .forEach(this::enrollDay);
+    signals.stream().map(DigestTarget::of).distinct().forEach(this::enrollDay);
     offset.advanceTo(events.getLast().id());
   }
 
@@ -65,7 +70,7 @@ class SignalCreatedDigestEnroller {
         });
   }
 
-  private Optional<DigestTarget> findTarget(OutboxEventView event) {
+  private Optional<SignalReader.Snapshot> findSignal(OutboxEventView event) {
     UUID signalId;
     try {
       signalId = UUID.fromString(event.aggregateId());
@@ -81,11 +86,21 @@ class SignalCreatedDigestEnroller {
       log.warn(
           "signal.created에 해당하는 Signal이 없어 건너뜀 outboxEventId={} signalId={}", event.id(), signalId);
     }
-    return signal.map(snapshot ->
-        new DigestTarget(
-            snapshot.workspaceId(),
-            snapshot.projectId(),
-            BriefDay.rangeOf(BriefDay.dateOf(snapshot.createdAt()))));
+    return signal;
+  }
+
+  private void enrollUrgency(SignalReader.Snapshot signal) {
+    List<SignalUrgencyInput.Evidence> evidence =
+        signalReader.findDraftEvidence(signal.id()).stream()
+            .map(item ->
+                new SignalUrgencyInput.Evidence(item.target(), item.change(), item.impact()))
+            .toList();
+    signalUrgencyEvaluator.enroll(
+        new SignalUrgencyInput(
+            signal.workspaceId(),
+            signal.id(),
+            new SignalUrgencyInput.Signal(
+                signal.type(), signal.title(), signal.description(), signal.impact(), evidence)));
   }
 
   private void enrollDay(DigestTarget target) {
@@ -108,5 +123,13 @@ class SignalCreatedDigestEnroller {
         signals.size());
   }
 
-  private record DigestTarget(UUID workspaceId, UUID projectId, BriefDay.Range range) {}
+  private record DigestTarget(UUID workspaceId, UUID projectId, BriefDay.Range range) {
+
+    static DigestTarget of(SignalReader.Snapshot signal) {
+      return new DigestTarget(
+          signal.workspaceId(),
+          signal.projectId(),
+          BriefDay.rangeOf(BriefDay.dateOf(signal.createdAt())));
+    }
+  }
 }
