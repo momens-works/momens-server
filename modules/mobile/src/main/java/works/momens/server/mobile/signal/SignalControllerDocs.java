@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.security.Principal;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import works.momens.server.common.api.ApiException;
@@ -48,11 +49,11 @@ interface SignalControllerDocs {
               description =
                   "처리 상태입니다. unprocessed는 처리하지 않은 시그널, reviewed는 검토 완료하거나 작업으로 전환한 시그널을 반환합니다.")
           SignalListStatus status,
-      @Parameter(description = "지정한 유형의 시그널만 반환합니다. 생략하면 모든 유형을 반환합니다.") SignalType type,
+      @Parameter(description = "지정한 유형의 시그널만 반환합니다. 생략하면 모든 유형을 반환합니다.") Optional<SignalType> type,
       @Parameter(
               description =
                   "정렬 기준입니다. latest는 생성 시각 내림차순, oldest는 오름차순이며, 생성 시각이 같으면 id를 같은 방향으로 정렬합니다. "
-                      + "urgency는 민수가 평가한 시급도가 높은 순이고, 시급도가 같으면 latest와 같습니다. 아직 평가되지 않은 시그널은 보통으로 취급합니다.")
+                      + "urgency는 민수가 평가한 시급도가 높은 순이고, 시급도가 같으면 latest와 같습니다. 아직 평가되지 않았거나 평가에 실패한 시그널은 보통으로 취급합니다.")
           SignalSort sort,
       @Parameter(
               description =

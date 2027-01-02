@@ -1,6 +1,7 @@
 package works.momens.server.mobile.signal;
 
 import java.security.Principal;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -48,7 +49,7 @@ class SignalController implements SignalControllerDocs {
   public SignalListResponse listSignals(
       @PathVariable UUID projectId,
       @RequestParam(name = "status", defaultValue = "unprocessed") SignalListStatus status,
-      @RequestParam(name = "type", required = false) SignalType type,
+      @RequestParam(name = "type", required = false) Optional<SignalType> type,
       @RequestParam(name = "sort", defaultValue = "latest") SignalSort sort,
       @RequestParam(name = "cursor", required = false) String cursor,
       @RequestParam(name = "limit", required = false) Integer limit,
@@ -59,7 +60,7 @@ class SignalController implements SignalControllerDocs {
             projectId,
             CurrentUser.id(principal),
             status,
-            type,
+            type.orElse(null),
             sort,
             params.cursor(),
             params.pageSize()));
