@@ -472,6 +472,55 @@ class WebWorkspaceMembersIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   @Test
+  @DisplayName("이미 참여 중인 워크스페이스의 사용된 초대를 수락하면 HTTP 409와 함께 해당 워크스페이스의 slug를 반환한다")
+  void acceptUsedInvitationAsMemberReturnsWorkspaceSlug() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-accept-again");
+    UserProfile member = user("members-accept-again@momens.works", "홍길동");
+    addMember(workspaceId, member.id(), "member");
+    UUID invitation = insertPendingInvitation(workspaceId, member.email());
+    String rawToken = "accept-again-" + invitation;
+    jdbcTemplate.update(
+        "UPDATE workspace_invitations SET status = 'accepted', accepted_at = NOW(),"
+            + " token_hash = encode(sha256(convert_to(?, 'UTF8')), 'hex') WHERE id = ?",
+        rawToken,
+        invitation);
+
+    mockMvc
+        .perform(
+            authorized(post("/api/invitations/accept"), member.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + rawToken + "\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("WORKSPACE_MEMBER_ALREADY_EXISTS"))
+        .andExpect(jsonPath("$.error.details.slug").value("web-members-accept-again"));
+  }
+
+  @Test
+  @DisplayName(
+      "로그인한 계정의 이메일과 초대받은 이메일이 일치하지 않는 상태에서 인증번호 없이 초대를 수락하면 HTTP 403을 반환하며 초대받은 이메일은 일부를 마스킹한 형태로만 제공한다")
+  void acceptWithOtherEmailReturnsOnlyMaskedEmail() throws Exception {
+    UUID workspaceId = insertWorkspace("web-members-masked");
+    UserProfile other = user("members-masked-other@momens.works", "홍길동");
+    UUID invitation = insertPendingInvitation(workspaceId, "invited-address@momens.works");
+    String rawToken = "masked-" + invitation;
+    jdbcTemplate.update(
+        "UPDATE workspace_invitations SET token_hash = encode(sha256(convert_to(?, 'UTF8')), 'hex')"
+            + " WHERE id = ?",
+        rawToken,
+        invitation);
+
+    mockMvc
+        .perform(
+            authorized(post("/api/invitations/accept"), other.id())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + rawToken + "\"}"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.error.code").value("INVITATION_EMAIL_MISMATCH"))
+        .andExpect(jsonPath("$.error.details.length()").value(1))
+        .andExpect(jsonPath("$.error.details.masked_email").value("i•••@momens.works"));
+  }
+
+  @Test
   @DisplayName("owner가 나가려 하면 409로 거부하고 owner와 대기 중인 초대를 유지한다")
   void leaveRejectsOwner() throws Exception {
     UUID workspaceId = insertWorkspace("web-members-leave-owner");

@@ -2,8 +2,11 @@ package works.momens.server.workspace.invitation.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
@@ -12,6 +15,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -24,6 +29,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.mockito.ArgumentCaptor;
@@ -42,6 +48,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.common.api.BusinessException;
+import works.momens.server.common.api.ErrorCode;
 import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.user.AvatarPreference;
@@ -53,19 +60,24 @@ import works.momens.server.workspace.core.WorkspaceReader;
 import works.momens.server.workspace.email.EmailSendFailedException;
 import works.momens.server.workspace.email.InvitationEmail;
 import works.momens.server.workspace.email.InvitationEmailSender;
+import works.momens.server.workspace.email.InvitationVerificationCodeEmail;
 import works.momens.server.workspace.invitation.AcceptInvitationCommand;
 import works.momens.server.workspace.invitation.CreateInvitationCommand;
 import works.momens.server.workspace.invitation.InvitationErrorCode;
 import works.momens.server.workspace.invitation.InvitationStatus;
 import works.momens.server.workspace.invitation.ResendInvitationCommand;
 import works.momens.server.workspace.invitation.RevokeInvitationCommand;
+import works.momens.server.workspace.invitation.SendInvitationVerificationCodeCommand;
 import works.momens.server.workspace.invitation.WorkspaceInvitationAcceptor;
 import works.momens.server.workspace.invitation.WorkspaceInvitationDetail;
+import works.momens.server.workspace.invitation.WorkspaceInvitationVerificationCodeSender;
 import works.momens.server.workspace.invitation.WorkspaceInvitationWriter;
 import works.momens.server.workspace.membership.AddMembershipCommand;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
 import works.momens.server.workspace.membership.MembershipErrorCode;
+import works.momens.server.workspace.membership.PendingInvitationRevoker;
 import works.momens.server.workspace.membership.WorkspaceMembershipDetail;
+import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
@@ -83,6 +95,8 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
 
   @Autowired private WorkspaceInvitationWriter invitationWriter;
   @Autowired private WorkspaceInvitationAcceptor invitationAcceptor;
+  @Autowired private PendingInvitationRevoker pendingInvitationRevoker;
+  @Autowired private WorkspaceInvitationVerificationCodeSender verificationCodeSender;
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private TestEntityManager entityManager;
   @Autowired private JdbcTemplate jdbcTemplate;
@@ -90,6 +104,7 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
   @MockitoSpyBean private WorkspaceInvitationRepository invitationRepository;
 
   @MockitoBean private WorkspaceReader workspaceReader;
+  @MockitoBean private WorkspaceMembershipReader membershipReader;
   @MockitoBean private WorkspaceMembershipWriter membershipWriter;
   @MockitoBean private UserService userService;
   @MockitoBean private InvitationEmailSender emailSender;
@@ -109,7 +124,7 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
                 new WorkspaceMembershipDetail(inviteeId, "member", Instant.now(), Instant.now())));
 
     WorkspaceInvitationDetail invitation = create(workspaceId, inviterId);
-    invitationAcceptor.accept(new AcceptInvitationCommand(inviteeId, sentToken()));
+    invitationAcceptor.accept(new AcceptInvitationCommand(inviteeId, sentToken(), null));
 
     assertThat(invitation.status()).isEqualTo(InvitationStatus.PENDING);
     verify(membershipWriter)
@@ -188,6 +203,187 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
     assertThat(invitation.email()).isEqualTo(email);
   }
 
+  @ParameterizedTest
+  @EnumSource(MembershipEnd.class)
+  @DisplayName("프로필 이메일이 변경되었더라도 워크스페이스에서 나가거나 회원 탈퇴하면 기존에 초대받은 이메일로 발송된 대기 중인 초대를 폐기한다")
+  void revokesInvitationSentToAcceptedEmail(MembershipEnd end) {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-accepted-email");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+    UUID memberId = WorkspaceSeedSql.insertUser(entityManager, EMAIL);
+    stubWorkspace(workspaceId);
+    stubProfile(inviterId, "admin@momens.works");
+    stubProfile(memberId, EMAIL);
+    when(membershipWriter.addIfAbsent(any()))
+        .thenReturn(
+            Optional.of(
+                new WorkspaceMembershipDetail(memberId, "member", Instant.now(), Instant.now())));
+    create(workspaceId, inviterId);
+    invitationAcceptor.accept(new AcceptInvitationCommand(memberId, lastSentToken(), null));
+    stubProfile(memberId, "changed@momens.works");
+    create(workspaceId, inviterId);
+
+    switch (end) {
+      case LEAVE -> pendingInvitationRevoker.revokePending(workspaceId, memberId, memberId);
+      case ACCOUNT_DELETION -> pendingInvitationRevoker.revokeAllPending(memberId);
+    }
+
+    assertThatThrownBy(() ->
+            invitationAcceptor.accept(new AcceptInvitationCommand(memberId, lastSentToken(), null)))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(InvitationErrorCode.INVITATION_REVOKED);
+  }
+
+  /**
+   * 메일 발송에 실패한 요청이 이미 커밋된 발송 기록에 반영되지 않는지 검증합니다. 실제 트랜잭션의 커밋과 이후 복구 동작을 검증할 수 있도록 테스트 자체는 트랜잭션으로
+   * 감싸지 않으며, 테스트 데이터는 별도로 정리합니다.
+   */
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @DisplayName("메일 발송에 실패한 요청은 재발송 간격과 발송 횟수 제한에 포함하지 않는다")
+  void failedVerificationCodeEmailIsNotCounted() {
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    UUID workspaceId =
+        tx.execute(status -> WorkspaceSeedSql.insertWorkspace(entityManager, "invite-code-fail"));
+    UUID inviterId =
+        tx.execute(status -> WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works"));
+    UUID userId =
+        tx.execute(status -> WorkspaceSeedSql.insertUser(entityManager, "relay@momens.works"));
+    try {
+      stubWorkspace(workspaceId);
+      stubProfile(inviterId, "admin@momens.works");
+      create(workspaceId, inviterId);
+      SendInvitationVerificationCodeCommand command =
+          new SendInvitationVerificationCodeCommand(userId, sentToken());
+
+      doThrow(new EmailSendFailedException("send failed", null))
+          .when(emailSender)
+          .sendVerificationCode(any());
+      for (int failed = 0; failed < 5; failed++) {
+        assertVerificationCodeRejected(
+            command, InvitationErrorCode.INVITATION_VERIFICATION_EMAIL_SEND_FAILED);
+      }
+      doNothing().when(emailSender).sendVerificationCode(any());
+
+      assertThat(verificationCodeSender.send(command).resendAvailableAt()).isAfter(Instant.now());
+      assertVerificationCodeRejected(
+          command, InvitationErrorCode.INVITATION_VERIFICATION_RESEND_TOO_SOON);
+    } finally {
+      tx.executeWithoutResult(status -> {
+        entityManager
+            .getEntityManager()
+            .createNativeQuery("DELETE FROM workspaces WHERE id = ?1")
+            .setParameter(1, workspaceId)
+            .executeUpdate();
+        entityManager
+            .getEntityManager()
+            .createNativeQuery("DELETE FROM users WHERE id IN (?1, ?2)")
+            .setParameter(1, inviterId)
+            .setParameter(2, userId)
+            .executeUpdate();
+      });
+    }
+  }
+
+  @Test
+  @DisplayName("로그인한 계정의 이메일과 초대받은 이메일이 일치하지 않더라도 유효한 인증번호로 초대를 수락할 수 있다")
+  void acceptsWithVerificationCode() {
+    UUID workspaceId = WorkspaceSeedSql.insertWorkspace(entityManager, "invite-code-accept");
+    UUID inviterId = WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works");
+    UUID userId = WorkspaceSeedSql.insertUser(entityManager, "relay@momens.works");
+    stubWorkspace(workspaceId);
+    stubProfile(inviterId, "admin@momens.works");
+    stubProfile(userId, "relay@momens.works");
+    when(membershipWriter.addIfAbsent(any()))
+        .thenReturn(
+            Optional.of(
+                new WorkspaceMembershipDetail(userId, "member", Instant.now(), Instant.now())));
+    create(workspaceId, inviterId);
+    String token = sentToken();
+    verificationCodeSender.send(new SendInvitationVerificationCodeCommand(userId, token));
+
+    invitationAcceptor.accept(new AcceptInvitationCommand(userId, token, sentCode()));
+
+    verify(membershipWriter)
+        .addIfAbsent(new AddMembershipCommand(workspaceId, userId, WorkspaceRole.MEMBER));
+  }
+
+  /**
+   * 동시에 처리되는 요청 간에도 입력 실패 횟수 제한이 일관되게 적용되는지 검증합니다. 각 요청의 트랜잭션이 독립적으로 커밋될 수 있도록 테스트 자체는 트랜잭션으로 감싸지
+   * 않으며, 테스트 데이터는 별도로 정리합니다.
+   */
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @DisplayName("인증번호 검증 요청이 동시에 처리되더라도 입력 실패 횟수는 최대 10회로 제한되며 이후에는 올바른 인증번호도 사용할 수 없다")
+  void limitsConcurrentWrongCodes() throws Exception {
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    UUID workspaceId =
+        tx.execute(status -> WorkspaceSeedSql.insertWorkspace(entityManager, "invite-code-race"));
+    UUID inviterId =
+        tx.execute(status -> WorkspaceSeedSql.insertUser(entityManager, "admin@momens.works"));
+    UUID userId =
+        tx.execute(status -> WorkspaceSeedSql.insertUser(entityManager, "relay@momens.works"));
+    try (ExecutorService executor = Executors.newFixedThreadPool(4)) {
+      stubWorkspace(workspaceId);
+      stubProfile(inviterId, "admin@momens.works");
+      stubProfile(userId, "relay@momens.works");
+      create(workspaceId, inviterId);
+      String token = sentToken();
+      verificationCodeSender.send(new SendInvitationVerificationCodeCommand(userId, token));
+      String code = sentCode();
+      String wrongCode = code.equals("000000") ? "000001" : "000000";
+
+      List<Future<ErrorCode>> attempts = new ArrayList<>();
+      for (int attempt = 0; attempt < 12; attempt++) {
+        attempts.add(executor.submit(() -> acceptError(userId, token, wrongCode)));
+      }
+      List<ErrorCode> errors = new ArrayList<>();
+      for (Future<ErrorCode> attempt : attempts) {
+        errors.add(attempt.get(10, TimeUnit.SECONDS));
+      }
+
+      assertThat(errors)
+          .containsOnly(
+              InvitationErrorCode.INVITATION_VERIFICATION_CODE_INVALID,
+              InvitationErrorCode.INVITATION_VERIFICATION_ATTEMPTS_EXCEEDED);
+      assertThat(errors)
+          .filteredOn(InvitationErrorCode.INVITATION_VERIFICATION_CODE_INVALID::equals)
+          .hasSize(10);
+      assertThat(acceptError(userId, token, code))
+          .isEqualTo(InvitationErrorCode.INVITATION_VERIFICATION_ATTEMPTS_EXCEEDED);
+    } finally {
+      jdbcTemplate.update("DELETE FROM workspaces WHERE id = ?", workspaceId);
+      jdbcTemplate.update("DELETE FROM users WHERE id IN (?, ?)", inviterId, userId);
+    }
+  }
+
+  private ErrorCode acceptError(UUID userId, String token, String code) {
+    return catchThrowableOfType(
+            BusinessException.class,
+            () -> invitationAcceptor.accept(new AcceptInvitationCommand(userId, token, code)))
+        .getErrorCode();
+  }
+
+  private String sentCode() {
+    ArgumentCaptor<InvitationVerificationCodeEmail> email =
+        ArgumentCaptor.forClass(InvitationVerificationCodeEmail.class);
+    verify(emailSender).sendVerificationCode(email.capture());
+    return email.getValue().code();
+  }
+
+  private void assertVerificationCodeRejected(
+      SendInvitationVerificationCodeCommand command, InvitationErrorCode expected) {
+    assertThatThrownBy(() -> verificationCodeSender.send(command))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(expected);
+  }
+
+  private enum MembershipEnd {
+    LEAVE,
+    ACCOUNT_DELETION
+  }
+
   /**
    * 수락이 실패하면 초대 수락 상태 반영이 롤백되는지 확인합니다. 롤백을 확인하려면 수락이 독립 트랜잭션에서 실행되어야 하므로 테스트 메서드는
    * 비트랜잭션(NOT_SUPPORTED)으로 두고, 준비한 행은 직접 정리합니다.
@@ -209,8 +405,8 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
       when(membershipWriter.addIfAbsent(any())).thenReturn(Optional.empty());
       WorkspaceInvitationDetail invitation = create(workspaceId, inviterId);
 
-      assertThatThrownBy(
-              () -> invitationAcceptor.accept(new AcceptInvitationCommand(inviteeId, sentToken())))
+      assertThatThrownBy(() ->
+              invitationAcceptor.accept(new AcceptInvitationCommand(inviteeId, sentToken(), null)))
           .isInstanceOf(BusinessException.class)
           .extracting(e -> ((BusinessException) e).getErrorCode())
           .isEqualTo(MembershipErrorCode.WORKSPACE_MEMBER_ALREADY_EXISTS);
@@ -530,6 +726,12 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
         new CreateInvitationCommand(workspaceId, inviterId, EMAIL, AssignableWorkspaceRole.MEMBER));
   }
 
+  private String lastSentToken() {
+    ArgumentCaptor<InvitationEmail> email = ArgumentCaptor.forClass(InvitationEmail.class);
+    verify(emailSender, atLeastOnce()).send(email.capture());
+    return email.getValue().rawToken();
+  }
+
   private String sentToken() {
     ArgumentCaptor<InvitationEmail> email = ArgumentCaptor.forClass(InvitationEmail.class);
     verify(emailSender).send(email.capture());
@@ -565,17 +767,18 @@ class WorkspaceInvitationIntegrationTest extends AbstractPostgresIntegrationTest
   }
 
   private void stubProfile(UUID userId, String email) {
-    when(userService.getProfile(userId))
-        .thenReturn(
-            new UserProfile(
-                userId,
-                email,
-                "홍길동",
-                null,
-                null,
-                AvatarPreference.PHOTO,
-                Instant.now(),
-                Instant.now(),
-                false));
+    UserProfile profile =
+        new UserProfile(
+            userId,
+            email,
+            "홍길동",
+            null,
+            null,
+            AvatarPreference.PHOTO,
+            Instant.now(),
+            Instant.now(),
+            false);
+    when(userService.getProfile(userId)).thenReturn(profile);
+    when(userService.getProfiles(List.of(userId))).thenReturn(List.of(profile));
   }
 }

@@ -63,6 +63,12 @@ interface WorkspaceInvitationRepository extends JpaRepository<WorkspaceInvitatio
   int revoke(
       @Param("id") UUID id, @Param("revokerUserId") UUID revokerUserId, @Param("now") Instant now);
 
+  /**
+   * 인증번호로 초대를 수락한 사용자는 프로필 이메일과 초대받은 이메일이 다를 수 있습니다. 이전에 받은 초대로 워크스페이스에 다시 참여하지 못하도록 두 이메일로 발송된 대기
+   * 중인 초대를 모두 폐기합니다.
+   *
+   * <p>멤버 제거와 회원 탈퇴가 동시에 진행되더라도 잠금 순서의 차이로 인한 데드락이 발생하지 않도록 일관된 잠금 순서를 유지합니다.
+   */
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(
       value =
@@ -70,15 +76,32 @@ interface WorkspaceInvitationRepository extends JpaRepository<WorkspaceInvitatio
           UPDATE workspace_invitations
           SET status = 'revoked', revoked_at = :now, revoked_by_user_id = :revokerUserId,
               updated_at = :now
-          WHERE workspace_id = :workspaceId AND lower(email) = :email AND status = 'pending'
+          WHERE id IN (
+              SELECT pending.id
+              FROM workspace_invitations pending
+              WHERE pending.workspace_id = :workspaceId AND pending.status = 'pending'
+                AND (lower(pending.email) = :email
+                  OR EXISTS (
+                      SELECT 1
+                      FROM workspace_invitations accepted
+                      WHERE accepted.workspace_id = pending.workspace_id
+                        AND accepted.accepted_by_user_id = :inviteeUserId
+                        AND lower(accepted.email) = lower(pending.email)))
+              ORDER BY pending.id
+              FOR UPDATE)
           """,
       nativeQuery = true)
-  int revokePendingByEmail(
+  int revokePendingOfInvitee(
       @Param("workspaceId") UUID workspaceId,
+      @Param("inviteeUserId") UUID inviteeUserId,
       @Param("email") String email,
       @Param("revokerUserId") UUID revokerUserId,
       @Param("now") Instant now);
 
+  /**
+   * 초대를 수락한 이메일은 해당 워크스페이스 내에서만 유효한 참여 이력으로 취급합니다. 다른 워크스페이스에서 동일한 이메일로 발송한 초대는 다른 사용자를 대상으로 할 수
+   * 있으므로 폐기 대상에 포함하지 않습니다.
+   */
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(
       value =
@@ -86,10 +109,23 @@ interface WorkspaceInvitationRepository extends JpaRepository<WorkspaceInvitatio
           UPDATE workspace_invitations
           SET status = 'revoked', revoked_at = :now, revoked_by_user_id = :revokerUserId,
               updated_at = :now
-          WHERE lower(email) = :email AND status = 'pending'
+          WHERE id IN (
+              SELECT pending.id
+              FROM workspace_invitations pending
+              WHERE pending.status = 'pending'
+                AND (lower(pending.email) = :email
+                  OR EXISTS (
+                      SELECT 1
+                      FROM workspace_invitations accepted
+                      WHERE accepted.workspace_id = pending.workspace_id
+                        AND accepted.accepted_by_user_id = :inviteeUserId
+                        AND lower(accepted.email) = lower(pending.email)))
+              ORDER BY pending.id
+              FOR UPDATE)
           """,
       nativeQuery = true)
-  void revokeAllPendingByEmail(
+  void revokeAllPendingOfInvitee(
+      @Param("inviteeUserId") UUID inviteeUserId,
       @Param("email") String email,
       @Param("revokerUserId") UUID revokerUserId,
       @Param("now") Instant now);

@@ -104,6 +104,11 @@ worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 in
   `WorkspaceLabelSequence`)를 소유합니다. 저장 책임의 분리가 트랜잭션 분리를 뜻하지는 않습니다.
   워크스페이스 생성은 owner 멤버십을 함께 저장하고, onboarding은 초기 프로젝트·메모리까지
   같은 트랜잭션으로 묶어 전체 실패 시 함께 롤백합니다.
+- `invitation`은 `WorkspaceInvitation`과 `WorkspaceInvitationVerification`을 각각 독립된 aggregate로 소유합니다.
+
+  `WorkspaceInvitationVerification`은 초대별 인증번호와 발송 횟수, 입력 실패 횟수를 관리합니다. 관련 데이터는 `workspace_invitation_verifications`에 저장하며, 초대는 ID로 참조합니다.
+
+  동일한 초대에 대한 요청이 동시에 처리되더라도 발송 및 입력 횟수 제한을 초과하지 않도록, 해당 초대에 대한 잠금이 유지되는 트랜잭션 내에서 조회하고 변경합니다.
 - 탈퇴해도 `users` 행이 남아 외래 키로는 탈퇴한 사용자의 멤버십 추가를 막지 못합니다. 그래서 멤버십을 추가할
   때 `user`의 public API로 사용자를 잠그고 탈퇴 여부를 확인합니다.
 - 라벨 발급은 단일 문장(UPSERT)으로 호출자 트랜잭션에 참여합니다(MANDATORY). 라벨을 사용하는

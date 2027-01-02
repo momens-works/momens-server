@@ -21,8 +21,9 @@ class PendingInvitationRevokerImpl implements PendingInvitationRevoker {
     userService
         .getProfiles(List.of(inviteeUserId))
         .forEach(invitee ->
-            repository.revokePendingByEmail(
+            repository.revokePendingOfInvitee(
                 workspaceId,
+                inviteeUserId,
                 WorkspaceInvitationWriterImpl.normalizeEmail(invitee.email()),
                 revokerUserId,
                 clock.instant()));
@@ -32,7 +33,10 @@ class PendingInvitationRevokerImpl implements PendingInvitationRevoker {
   @Transactional
   public void revokeAllPending(UUID inviteeUserId) {
     String email = userService.getProfile(inviteeUserId).email();
-    repository.revokeAllPendingByEmail(
-        WorkspaceInvitationWriterImpl.normalizeEmail(email), inviteeUserId, clock.instant());
+    repository.revokeAllPendingOfInvitee(
+        inviteeUserId,
+        WorkspaceInvitationWriterImpl.normalizeEmail(email),
+        inviteeUserId,
+        clock.instant());
   }
 }

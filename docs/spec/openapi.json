@@ -7,6 +7,13 @@
           "token" : {
             "description" : "초대 링크에 포함된 토큰",
             "type" : "string"
+          },
+          "verification_code" : {
+            "description" : "초대받은 이메일로 발송된 인증번호입니다. 로그인한 계정의 이메일과 초대받은 이메일이 일치하지 않는 경우에만 필요합니다.",
+            "type" : [
+              "string",
+              "null"
+            ]
           }
         },
         "type" : "object"
@@ -2349,6 +2356,36 @@
         },
         "required" : [
           "resolving_memory_id"
+        ],
+        "type" : "object"
+      },
+      "SendInvitationVerificationCodeRequest" : {
+        "description" : "초대 인증번호 발송 요청",
+        "properties" : {
+          "token" : {
+            "description" : "초대 링크에 포함된 토큰",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SendInvitationVerificationCodeResponse" : {
+        "description" : "초대 인증번호 발송 응답",
+        "properties" : {
+          "expires_at" : {
+            "description" : "인증번호 만료 시각(UTC)",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "resend_available_at" : {
+            "description" : "인증번호 재발송 가능 시각(UTC)",
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "expires_at",
+          "resend_available_at"
         ],
         "type" : "object"
       },
@@ -8392,7 +8429,7 @@
     },
     "/api/invitations/accept" : {
       "post" : {
-        "description" : "초대 링크에 포함된 토큰으로 워크스페이스에 참여합니다. 로그인한 계정의 이메일 주소가 초대받은 이메일 주소와 일치해야 합니다.",
+        "description" : "초대 링크의 토큰으로 워크스페이스 초대를 수락합니다. 로그인한 계정의 이메일과 초대받은 이메일이 일치하지 않는 경우에는 초대받은 이메일로 발송된 인증번호가 필요합니다. 두 이메일이 일치하지 않는 상태에서 인증번호 없이 요청하면 INVITATION_EMAIL_MISMATCH를 반환하며, 오류 응답의 details에 일부를 마스킹한 초대 이메일(masked_email)을 포함합니다. 이미 참여 중인 워크스페이스의 초대인 경우 WORKSPACE_MEMBER_ALREADY_EXISTS를 반환하며, 오류 응답의 details에 해당 워크스페이스의 slug를 포함합니다.",
         "operationId" : "acceptInvitation",
         "parameters" : [
           {
@@ -8459,6 +8496,16 @@
                       "error" : {
                         "code" : "INVITATION_INVALID_TOKEN",
                         "message" : "초대 토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "INVITATION_VERIFICATION_CODE_INVALID" : {
+                    "description" : "인증번호가 일치하지 않습니다.",
+                    "summary" : "INVITATION_VERIFICATION_CODE_INVALID",
+                    "value" : {
+                      "error" : {
+                        "code" : "INVITATION_VERIFICATION_CODE_INVALID",
+                        "message" : "인증번호가 일치하지 않습니다."
                       }
                     }
                   },
@@ -8667,6 +8714,16 @@
                       }
                     }
                   },
+                  "INVITATION_VERIFICATION_CODE_EXPIRED" : {
+                    "description" : "유효한 인증번호가 없습니다. 인증번호를 다시 요청해 주세요.",
+                    "summary" : "INVITATION_VERIFICATION_CODE_EXPIRED",
+                    "value" : {
+                      "error" : {
+                        "code" : "INVITATION_VERIFICATION_CODE_EXPIRED",
+                        "message" : "유효한 인증번호가 없습니다. 인증번호를 다시 요청해 주세요."
+                      }
+                    }
+                  },
                   "WORKSPACE_MEMBER_ALREADY_EXISTS" : {
                     "description" : "이미 워크스페이스에 참여 중인 멤버입니다.",
                     "summary" : "WORKSPACE_MEMBER_ALREADY_EXISTS",
@@ -8700,6 +8757,25 @@
               }
             },
             "description" : "Unsupported Media Type"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INVITATION_VERIFICATION_ATTEMPTS_EXCEEDED" : {
+                    "description" : "인증번호 입력 횟수를 초과했습니다.",
+                    "summary" : "INVITATION_VERIFICATION_ATTEMPTS_EXCEEDED",
+                    "value" : {
+                      "error" : {
+                        "code" : "INVITATION_VERIFICATION_ATTEMPTS_EXCEEDED",
+                        "message" : "인증번호 입력 횟수를 초과했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Too Many Requests"
           },
           "500" : {
             "content" : {
@@ -8741,6 +8817,391 @@
           }
         },
         "summary" : "워크스페이스 초대 수락",
+        "tags" : [
+          "Web"
+        ]
+      }
+    },
+    "/api/invitations/send-verification-code" : {
+      "post" : {
+        "description" : "로그인한 계정의 이메일과 초대받은 이메일이 일치하지 않는 경우, 초대받은 이메일로 6자리 인증번호를 발송합니다. 인증번호를 재발송하면 이전 인증번호는 무효화되며, 누적된 입력 실패 횟수는 유지됩니다. INVITATION_VERIFICATION_RESEND_TOO_SOON 오류 응답의 details에는 재발송 가능 시각인 resend_available_at을 포함합니다.",
+        "operationId" : "sendInvitationVerificationCode",
+        "parameters" : [
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendInvitationVerificationCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SendInvitationVerificationCodeResponse"
+                }
+              }
+            },
+            "description" : "인증번호 발송 성공"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "INVITATION_INVALID_TOKEN" : {
+                    "description" : "초대 토큰이 유효하지 않습니다.",
+                    "summary" : "INVITATION_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "INVITATION_INVALID_TOKEN",
+                        "message" : "초대 토큰이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "INVITATION_NOT_FOUND" : {
+                    "description" : "초대를 찾을 수 없습니다.",
+                    "summary" : "INVITATION_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "INVITATION_NOT_FOUND",
+                        "message" : "초대를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "USER_NOT_FOUND" : {
+                    "description" : "사용자를 찾을 수 없습니다.",
+                    "summary" : "USER_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "USER_NOT_FOUND",
+                        "message" : "사용자를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "WORKSPACE_NOT_FOUND" : {
+                    "description" : "워크스페이스를 찾을 수 없습니다.",
+                    "summary" : "WORKSPACE_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "WORKSPACE_NOT_FOUND",
+                        "message" : "워크스페이스를 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  },
+                  "INVITATION_ALREADY_ACCEPTED" : {
+                    "description" : "이미 수락된 초대입니다.",
+                    "summary" : "INVITATION_ALREADY_ACCEPTED",
+                    "value" : {
+                      "error" : {
+                        "code" : "INVITATION_ALREADY_ACCEPTED",
+                        "message" : "이미 수락된 초대입니다."
+                      }
+                    }
+                  },
+                  "INVITATION_EXPIRED" : {
+                    "description" : "만료된 초대입니다.",
+                    "summary" : "INVITATION_EXPIRED",
+                    "value" : {
+                      "error" : {
+                        "code" : "INVITATION_EXPIRED",
+                        "message" : "만료된 초대입니다."
+                      }
+                    }
+                  },
+                  "INVITATION_REVOKED" : {
+                    "description" : "폐기된 초대입니다.",
+                    "summary" : "INVITATION_REVOKED",
+                    "value" : {
+                      "error" : {
+                        "code" : "INVITATION_REVOKED",
+                        "message" : "폐기된 초대입니다."
+                      }
+                    }
+                  },
+                  "WORKSPACE_MEMBER_ALREADY_EXISTS" : {
+                    "description" : "이미 워크스페이스에 참여 중인 멤버입니다.",
+                    "summary" : "WORKSPACE_MEMBER_ALREADY_EXISTS",
+                    "value" : {
+                      "error" : {
+                        "code" : "WORKSPACE_MEMBER_ALREADY_EXISTS",
+                        "message" : "이미 워크스페이스에 참여 중인 멤버입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INVITATION_VERIFICATION_ATTEMPTS_EXCEEDED" : {
+                    "description" : "인증번호 입력 횟수를 초과했습니다.",
+                    "summary" : "INVITATION_VERIFICATION_ATTEMPTS_EXCEEDED",
+                    "value" : {
+                      "error" : {
+                        "code" : "INVITATION_VERIFICATION_ATTEMPTS_EXCEEDED",
+                        "message" : "인증번호 입력 횟수를 초과했습니다."
+                      }
+                    }
+                  },
+                  "INVITATION_VERIFICATION_RESEND_TOO_SOON" : {
+                    "description" : "아직 인증번호를 다시 발송할 수 없습니다.",
+                    "summary" : "INVITATION_VERIFICATION_RESEND_TOO_SOON",
+                    "value" : {
+                      "error" : {
+                        "code" : "INVITATION_VERIFICATION_RESEND_TOO_SOON",
+                        "message" : "아직 인증번호를 다시 발송할 수 없습니다."
+                      }
+                    }
+                  },
+                  "INVITATION_VERIFICATION_SEND_LIMIT_EXCEEDED" : {
+                    "description" : "인증번호 발송 횟수를 초과했습니다.",
+                    "summary" : "INVITATION_VERIFICATION_SEND_LIMIT_EXCEEDED",
+                    "value" : {
+                      "error" : {
+                        "code" : "INVITATION_VERIFICATION_SEND_LIMIT_EXCEEDED",
+                        "message" : "인증번호 발송 횟수를 초과했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Too Many Requests"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  },
+                  "INVITATION_VERIFICATION_EMAIL_SEND_FAILED" : {
+                    "description" : "인증번호를 발송하지 못했습니다. 다시 시도해 주세요.",
+                    "summary" : "INVITATION_VERIFICATION_EMAIL_SEND_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "INVITATION_VERIFICATION_EMAIL_SEND_FAILED",
+                        "message" : "인증번호를 발송하지 못했습니다. 다시 시도해 주세요."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "summary" : "워크스페이스 초대 인증번호 발송",
         "tags" : [
           "Web"
         ]
