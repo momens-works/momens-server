@@ -10,8 +10,6 @@ import works.momens.server.signal.SignalType;
 
 @Schema(description = "Signal 목록 응답")
 public record SignalListResponse(
-    @Schema(description = "카드 헤더 제목") String title,
-    @Schema(description = "카드 헤더 설명") String description,
     @Schema(description = "프로젝트의 전체 미처리 Signal 수입니다. 조회 조건과 페이지 크기의 영향을 받지 않습니다.")
         long unprocessedCount,
     @Schema(description = "프로젝트에서 검토 완료하거나 작업으로 전환한 전체 Signal 수입니다. 조회 조건과 페이지 크기의 영향을 받지 않습니다.")
@@ -19,9 +17,6 @@ public record SignalListResponse(
     @Schema(description = "요청한 처리 상태의 Signal 목록. 없으면 빈 배열입니다.") List<SignalItem> signals,
     @Schema(description = "다음 페이지의 cursor입니다. 다음 페이지가 없으면 `null`로 포함됩니다.", nullable = true)
         String nextCursor) {
-
-  private static final String TITLE = "오늘 확인해야 할 시그널";
-  private static final String DESCRIPTION = "프로젝트의 의사결정에 영향을 줄 수 있는 변화입니다.";
 
   @Schema(description = "Signal 목록 카드 한 건")
   public record SignalItem(
@@ -42,8 +37,6 @@ public record SignalListResponse(
 
   public static SignalListResponse from(SignalListPage page) {
     return new SignalListResponse(
-        TITLE,
-        DESCRIPTION,
         page.unprocessedCount(),
         page.reviewedCount(),
         page.items().stream().map(SignalListResponse::toItem).toList(),

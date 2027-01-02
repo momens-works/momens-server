@@ -2581,10 +2581,6 @@
       "SignalListResponse" : {
         "description" : "Signal 목록 응답",
         "properties" : {
-          "description" : {
-            "description" : "카드 헤더 설명",
-            "type" : "string"
-          },
           "next_cursor" : {
             "description" : "다음 페이지의 cursor입니다. 다음 페이지가 없으면 `null`로 포함됩니다.",
             "type" : [
@@ -2604,10 +2600,6 @@
             },
             "type" : "array"
           },
-          "title" : {
-            "description" : "카드 헤더 제목",
-            "type" : "string"
-          },
           "unprocessed_count" : {
             "description" : "프로젝트의 전체 미처리 Signal 수입니다. 조회 조건과 페이지 크기의 영향을 받지 않습니다.",
             "format" : "int64",
@@ -2615,11 +2607,9 @@
           }
         },
         "required" : [
-          "description",
           "next_cursor",
           "reviewed_count",
           "signals",
-          "title",
           "unprocessed_count"
         ],
         "type" : "object"

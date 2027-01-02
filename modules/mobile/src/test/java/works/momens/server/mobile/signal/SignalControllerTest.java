@@ -87,8 +87,6 @@ class SignalControllerTest {
                 .principal(principal)
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.title").value("오늘 확인해야 할 시그널"))
-        .andExpect(jsonPath("$.description").value("프로젝트의 의사결정에 영향을 줄 수 있는 변화입니다."))
         .andExpect(jsonPath("$.unprocessed_count").value(12))
         .andExpect(jsonPath("$.reviewed_count").value(3))
         .andExpect(jsonPath("$.signals.length()").value(1))
