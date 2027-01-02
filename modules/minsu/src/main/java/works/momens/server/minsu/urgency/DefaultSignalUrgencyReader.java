@@ -33,7 +33,7 @@ class DefaultSignalUrgencyReader implements SignalUrgencyReader {
         .stream()
         .collect(
             Collectors.toMap(
-                SignalUrgencyEvaluation::getSignalId,
-                evaluation -> BY_VALUE.get(evaluation.getUrgency())));
+                SignalUrgencyEvaluationRepository.EvaluatedUrgency::signalId,
+                evaluation -> BY_VALUE.get(evaluation.urgency())));
   }
 }

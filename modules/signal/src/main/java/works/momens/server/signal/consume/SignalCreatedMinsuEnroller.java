@@ -1,6 +1,7 @@
 package works.momens.server.signal.consume;
 
 import java.time.Duration;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,10 +29,12 @@ import works.momens.server.signal.SignalReader;
 @RequiredArgsConstructor
 class SignalCreatedMinsuEnroller {
 
+  // 저장된 소비 위치의 키입니다. 이름을 바꾸면 최신 위치에서 새로 시작해 아직 소비하지 않은 이벤트를 건너뜁니다.
   static final String CONSUMER_NAME = "signal_created_digest";
   static final String EVENT_SIGNAL_CREATED = "signal.created";
   static final Duration SAFETY_LAG = Duration.ofSeconds(2);
   private static final int BATCH_SIZE = 100;
+  private static final ZoneId ZONE = ZoneId.of(BriefDay.ZONE_ID);
 
   private final SignalConsumerOffsetRepository offsetRepository;
   private final OutboxEventReader outboxEventReader;
@@ -100,7 +103,12 @@ class SignalCreatedMinsuEnroller {
             signal.workspaceId(),
             signal.id(),
             new SignalUrgencyInput.Signal(
-                signal.type(), signal.title(), signal.description(), signal.impact(), evidence)));
+                signal.createdAt().atZone(ZONE).toOffsetDateTime(),
+                signal.type(),
+                signal.title(),
+                signal.description(),
+                signal.impact(),
+                evidence)));
   }
 
   private void enrollDay(DigestTarget target) {

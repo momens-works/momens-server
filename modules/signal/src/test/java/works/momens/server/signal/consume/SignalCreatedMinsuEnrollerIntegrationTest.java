@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -141,7 +142,7 @@ class SignalCreatedMinsuEnrollerIntegrationTest extends AbstractPostgresIntegrat
   }
 
   @Test
-  @DisplayName("생성된 시그널마다 근거를 포함해 시급도 평가를 접수한다")
+  @DisplayName("생성된 시그널마다 한국 시간의 생성 시각과 근거를 포함해 시급도 평가를 접수한다")
   void enrollsUrgencyForEachSignal() {
     UUID first = insertSignal("첫 시그널", Instant.parse("2026-12-03T01:00:00Z"), null);
     UUID second = insertSignal("둘째 시그널", Instant.parse("2026-12-03T02:00:00Z"), null);
@@ -158,16 +159,26 @@ class SignalCreatedMinsuEnrollerIntegrationTest extends AbstractPostgresIntegrat
     verify(signalUrgencyEvaluator)
         .enroll(
             urgencyInput(
-                first, "첫 시그널", List.of(new SignalUrgencyInput.Evidence("대상", "변화", "영향"))));
-    verify(signalUrgencyEvaluator).enroll(urgencyInput(second, "둘째 시그널", List.of()));
+                first,
+                "2026-12-03T10:00:00+09:00",
+                "첫 시그널",
+                List.of(new SignalUrgencyInput.Evidence("대상", "변화", "영향"))));
+    verify(signalUrgencyEvaluator)
+        .enroll(urgencyInput(second, "2026-12-03T11:00:00+09:00", "둘째 시그널", List.of()));
   }
 
   private static SignalUrgencyInput urgencyInput(
-      UUID signalId, String title, List<SignalUrgencyInput.Evidence> evidence) {
+      UUID signalId, String createdAt, String title, List<SignalUrgencyInput.Evidence> evidence) {
     return new SignalUrgencyInput(
         WORKSPACE_ID,
         signalId,
-        new SignalUrgencyInput.Signal("risk", title, title + " 설명", title + " 영향", evidence));
+        new SignalUrgencyInput.Signal(
+            OffsetDateTime.parse(createdAt),
+            "risk",
+            title,
+            title + " 설명",
+            title + " 영향",
+            evidence));
   }
 
   @Test

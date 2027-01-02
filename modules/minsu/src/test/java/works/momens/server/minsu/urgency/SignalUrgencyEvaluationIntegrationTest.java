@@ -9,16 +9,20 @@ import static org.mockito.Mockito.when;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -208,6 +212,44 @@ class SignalUrgencyEvaluationIntegrationTest extends AbstractPostgresIntegration
     assertThat(evaluationOf(signalId).getAttemptCount()).isZero();
   }
 
+  @Test
+  @DisplayName("마감까지 남은 기간을 판단하도록 생성 시각을 입력 데이터에 담는다")
+  void passesCreatedAt() {
+    enroll(true);
+
+    assertThat(ledger.claimDue(1).getFirst().signalJson()).contains("2027-01-02T09:00+09:00");
+  }
+
+  @ParameterizedTest
+  @MethodSource("claimQueries")
+  @DisplayName("평가 대상 조회 시 부분 인덱스를 사용할 수 있다")
+  void claimIndexIsUsableForClaimPredicate(String sql, String index) {
+    entityManager
+        .getEntityManager()
+        .createNativeQuery("SET LOCAL enable_seqscan = off")
+        .executeUpdate();
+
+    @SuppressWarnings("unchecked")
+    List<String> plan =
+        entityManager
+            .getEntityManager()
+            .createNativeQuery("EXPLAIN " + sql)
+            .setParameter("limit", 10)
+            .getResultList();
+
+    assertThat(String.join("\n", plan)).contains(index);
+  }
+
+  private static Stream<Arguments> claimQueries() {
+    return Stream.of(
+        Arguments.of(
+            SignalUrgencyEvaluationRepository.LOCK_DUE_PENDING_SQL,
+            "idx_minsu_signal_urgency_evaluations_pending_next_attempt"),
+        Arguments.of(
+            SignalUrgencyEvaluationRepository.LOCK_EXPIRED_PROCESSING_SQL,
+            "idx_minsu_signal_urgency_evaluations_expired_lease"));
+  }
+
   private UUID enroll(boolean enabled) {
     UUID signalId = UUID.randomUUID();
     evaluator(enabled).enroll(input(signalId));
@@ -224,6 +266,7 @@ class SignalUrgencyEvaluationIntegrationTest extends AbstractPostgresIntegration
         workspaceId,
         signalId,
         new SignalUrgencyInput.Signal(
+            OffsetDateTime.parse("2027-01-02T09:00:00+09:00"),
             "risk",
             "결제 실패 증가",
             "카드 결제 실패가 늘었다",
