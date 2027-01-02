@@ -26,14 +26,14 @@
 | `context` | 엔티티 연결의 읽기·쓰기. 본문 hydrate와 리소스 인가는 호출자가 수행 |
 | `onboarding` | workspace·project·memory를 조합하는 초기 데이터 생성 트랜잭션 |
 | `accountdeletion` | user·auth·workspace·project·mcp·notification을 조합하는 회원 탈퇴 트랜잭션 |
-| `minsu` | task draft 생성·시그널 요약 문단 생성·공통 LLM 호출 경계 |
+| `minsu` | task draft 생성·시그널 요약 문단 생성·시그널 시급도 평가·공통 LLM 호출 경계 |
 
 `retrieval`은 이 서버의 Gradle 모듈이 아니다. 서버는 도메인 변경과 outbox를 원자적으로 기록하고,
 worker가 projection·소비 상태·재시도·DLQ를, `momens-retrieval`이 indexing을 담당한다
 ([ADR-0008](../adr/0008-outbox-worker-projection-boundary.md)). Signal push 소비는 이와 별도로
 서버의 `notification` 책임이다([ADR-0009](../adr/0009-notification-consumer-ownership.md)).
-시그널 생성 이벤트 소비 및 요약 문단 생성 요청은 서버의 `signal` 모듈이 담당한다
-([ADR-0026](../adr/0026-brief-signal-digest-generation.md)).
+시그널 생성 이벤트 소비와 요약 문단 생성·시급도 평가 요청은 서버의 `signal` 모듈이 담당한다
+([ADR-0026](../adr/0026-brief-signal-digest-generation.md), [ADR-0028](../adr/0028-signal-urgency-evaluation.md)).
 
 ## 표면과 조합 경계
 
@@ -179,6 +179,7 @@ Signal·task 생성, Signal 처리, 워크스페이스 삭제의 기본 이벤�
 | `task.created` | api-server | task | `{ "origin_type": "manual\|signal", "origin_signal_id": null\|"<signal_id>" }` |
 | `signal.converted_to_task` | api-server | signal | `{ "task_id": "<task_id>" }` |
 | `signal.dismissed` | api-server | signal | `{}` |
+| `signal.reviewed` | api-server | signal | `{}` |
 | `workspace.deleted` | api-server | workspace | `{}` |
 
 비동기 draft가 실제로 바뀔 때만 task 변경·원장 종료와 같은 트랜잭션에 `task.draft_generated`를 남긴다.
@@ -258,7 +259,7 @@ context의 `EntityRelationReader`·`EntityRelationWriter`는 연결을 조회·�
   소비 replay의 중복 방지 기록은 dispatch가 소유하고 SDK 타입은 fcm 밖으로 노출하지 않는다.
   설치 HTTP는 mobile이 `PushDeviceRegistrar`에 위임한다. 전달·복구 계약은
   [운영 준비 대장](../prod-readiness-ledger.md#signal-push-운영)에 모은다.
-- minsu의 draft는 시그널을 바탕으로 task draft를 생성하고 관리하는 책임을 담당하며, digest는 시그널 요약 문단의 생성과 조회를 담당한다. llm은 각 nested module에서 공통으로 사용하는 provider에 독립적인 LLM 호출 경계와, 원장 기반 비동기 호출의 실행기(동시 실행 슬롯·시도 시간 상한)와 실행 설정(timeout·lease·재시도·동시 실행 수)을 담당한다. Google adapter는 llm 내부에 두고 다른 Gradle 모듈에는 root 공개 계약만 노출한다.
+- minsu의 draft는 시그널을 바탕으로 task draft를 생성하고 관리하는 책임을 담당하며, digest는 시그널 요약 문단의 생성과 조회를, urgency는 시그널 시급도의 평가와 조회를 담당한다. llm은 각 nested module에서 공통으로 사용하는 provider에 독립적인 LLM 호출 경계와, 원장 기반 비동기 호출의 실행기(동시 실행 슬롯·시도 시간 상한)와 실행 설정(timeout·lease·재시도·동시 실행 수)을 담당한다. Google adapter는 llm 내부에 두고 다른 Gradle 모듈에는 root 공개 계약만 노출한다.
   [아래 생성·반영 경계](#minsu-생성반영-경계)와 [ADR-0015](../adr/0015-minsu-async-task-draft-generation.md)를 따른다.
 
 ### Dev Signal 생성 경계

@@ -50,11 +50,11 @@ ADR 본문 상태·인덱스·현행 규칙·후속 ADR의 대체 표시를 함�
 | [0004](0004-token-issuance-verification-stack.md) | 토큰 발급·검증 스택: Resource Server + JOSE | Accepted |
 | [0005](0005-refresh-token-storage-model.md) | Refresh token 저장 모델: 서버 저장형 + PostgreSQL 원장 | Accepted |
 | [0006](0006-api-path-and-versioning-policy.md) | API path·버저닝 정책: `/api` 단일화 + 전 엔드포인트 버저닝 | Accepted |
-| [0007](0007-signal-backing-and-module-boundary.md) | Signal backing과 모듈 경계: 신규 `signals` + `signal` 모듈 | Accepted |
+| [0007](0007-signal-backing-and-module-boundary.md) | Signal backing과 모듈 경계: 신규 `signals` + `signal` 모듈 | Accepted (처리된 Signal 목록의 시점은 [0027](0027-signal-review-action.md)로 대체) |
 | [0008](0008-outbox-worker-projection-boundary.md) | Projection 경계: api-server outbox 발행 + worker 소비 | Accepted (notification 부분은 [0009](0009-notification-consumer-ownership.md)로, 이벤트 목록은 [0015](0015-minsu-async-task-draft-generation.md)로 개정) |
 | [0009](0009-notification-consumer-ownership.md) | Notification 소유권: api-server가 `signal.created` outbox consumer | Accepted |
 | [0010](0010-event-contract-conventions.md) | 이벤트 계약 규약: event_type 네이밍·하위호환성·버저닝 | Accepted |
-| [0011](0011-signal-evidence-and-task-draft-contract.md) | Signal evidence와 task draft 생산·저장 계약 | Accepted (draft 생성 시점·저장·outbox 부분은 [0015](0015-minsu-async-task-draft-generation.md)로, prod 스키마 소유권은 [0019](0019-prod-schema-ownership-transfer.md)로 대체) |
+| [0011](0011-signal-evidence-and-task-draft-contract.md) | Signal evidence와 task draft 생산·저장 계약 | Accepted (draft 생성 시점·저장·outbox 부분은 [0015](0015-minsu-async-task-draft-generation.md)로, prod 스키마 소유권은 [0019](0019-prod-schema-ownership-transfer.md)로, 상세 조회 범위는 [0027](0027-signal-review-action.md)로 대체) |
 | [0012](0012-brief-signal-digest-backing.md) | 브리프 시그널 요약 문단의 backing과 모듈 소유권 | Accepted (prod 스키마 소유권에 관한 결정은 [0019](0019-prod-schema-ownership-transfer.md)로, 요약 문단의 생성·저장 및 하루의 시간 범위에 관한 일부 결정은 [0026](0026-brief-signal-digest-generation.md)으로 대체) |
 | [0013](0013-project-progress-derivation.md) | 프로젝트 진행률을 태스크에서 계산 | Accepted |
 | [0014](0014-minsu-task-draft-module-and-llm-boundary.md) | Minsu task draft 모듈과 LLM 경계 | Accepted (생성 시점·저장·모듈 의존 부분은 [0015](0015-minsu-async-task-draft-generation.md)로 대체) |
@@ -70,3 +70,5 @@ ADR 본문 상태·인덱스·현행 규칙·후속 ADR의 대체 표시를 함�
 | [0024](0024-mcp-grant-web-surface.md) | MCP grant 관리의 웹 HTTP 표면 분리 | Accepted |
 | [0025](0025-module-boundary-criteria.md) | 모듈 경계를 정하는 기준 | Accepted |
 | [0026](0026-brief-signal-digest-generation.md) | 브리프 시그널 요약 문단의 생성 책임과 하루의 시간 범위 | Accepted |
+| [0027](0027-signal-review-action.md) | Signal 검토 완료 처리와 처리 기록의 변경 범위 | Accepted |
+| [0028](0028-signal-urgency-evaluation.md) | Signal 시급도의 평가 주체와 정렬 기준 | Accepted |

@@ -1,6 +1,6 @@
 # 0007. Signal backing과 모듈 경계: 신규 `signals` + `signal` 모듈
 
-- 상태: Accepted
+- 상태: Accepted (처리된 Signal 목록의 시점은 [ADR-0027](0027-signal-review-action.md)로 대체)
 - 날짜: 2026-07-06
 - 작성자: Kimgyuilli
 

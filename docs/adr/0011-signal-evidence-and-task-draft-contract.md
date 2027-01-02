@@ -1,6 +1,6 @@
 # 0011. Signal evidence와 task draft 생산·저장 계약
 
-- 상태: Accepted (draft 생성 시점·저장·outbox 부분은 [ADR-0015](0015-minsu-async-task-draft-generation.md)로, prod 스키마 소유권은 [ADR-0019](0019-prod-schema-ownership-transfer.md)로 대체)
+- 상태: Accepted (draft 생성 시점·저장·outbox 부분은 [ADR-0015](0015-minsu-async-task-draft-generation.md)로, prod 스키마 소유권은 [ADR-0019](0019-prod-schema-ownership-transfer.md)로, 상세 조회 범위는 [ADR-0027](0027-signal-review-action.md)로 대체)
 - 날짜: 2026-07-11
 - 작성자: Kimgyuilli
 

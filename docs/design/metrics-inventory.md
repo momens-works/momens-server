@@ -13,23 +13,26 @@
 
 | 지표 이름 | 계기 | 태그 | 무엇을 판단하는 값인가 |
 | --- | --- | --- | --- |
-| `momens.minsu.llm.config.valid` | gauge | `use.case` (`signal_task_draft`, `signal_digest`), `enabled`, `provider`, `model` | 호출 용도별 LLM 배포 설정의 유효성을 확인한다. 기능이 비활성화된 경우에는 유효한 설정으로 간주한다. |
-| `momens.minsu.llm.tokens` | summary (`tokens`) | `use.case` (`signal_task_draft`, `signal_digest`), `provider`, `model`, `type` (`prompt`, `candidate`, `thoughts`) | 호출 용도와 모델, token 종류별 사용량 분포를 판단한다. |
+| `momens.minsu.llm.config.valid` | gauge | `use.case` (`signal_task_draft`, `signal_digest`, `signal_urgency`), `enabled`, `provider`, `model` | 호출 용도별 LLM 배포 설정의 유효성을 확인한다. 기능이 비활성화된 경우에는 유효한 설정으로 간주한다. |
+| `momens.minsu.llm.tokens` | summary (`tokens`) | `use.case` (`signal_task_draft`, `signal_digest`, `signal_urgency`), `provider`, `model`, `type` (`prompt`, `candidate`, `thoughts`) | 호출 용도와 모델, token 종류별 사용량 분포를 판단한다. |
 | `momens.minsu.task.draft.requests` | counter | `outcome`, `fallback.reason` | provider를 호출하지 않은 경로까지 포함해 task draft 요청이 어떤 결과로 끝났는지 판단한다. |
 | `momens.minsu.task.draft.generate` | timer | `provider`, `model`, `prompt.version`, `mode`, `outcome`, `fallback.reason`, `finish.reason`, `error` | provider 경계의 소요 시간과 경로·결과별 성공 및 실패 분포를 판단한다. |
 | `momens.minsu.signal.digest.generate` | timer | `provider`, `model`, `prompt.version`, `outcome`, `error` | 요약 문단 생성 과정에서 provider 호출의 소요 시간과 호출 결과별 분포를 확인한다. |
 | `momens.minsu.signal.digest.completion.attempts` | summary (`attempts`) | `completion.reason` (`generated`, `retry_exhausted`, `invalid_config`, `insufficient_context`, `deadline_exceeded`) | 요약 문단 생성 작업이 종료되기까지의 시도 횟수 분포를 종료 사유별로 확인한다. |
-| `executor.completed` | counter (`tasks`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`) | 호출 용도별 비동기 생성 실행기가 완료한 작업 누적 수를 판단한다. |
-| `executor.active` | gauge (`threads`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`) | 호출 용도별 비동기 생성 실행기에서 현재 작업을 실행 중인 thread 수를 판단한다. |
-| `executor.queued` | gauge (`tasks`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`) | 호출 용도별 비동기 생성 실행기에서 시작을 기다리는 작업 수를 판단한다. |
-| `executor.queue.remaining` | gauge (`tasks`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`) | 표준 바인더가 등록하지만, 현재 무제한 `LinkedBlockingQueue`에서는 값이 사실상 `Integer.MAX_VALUE`에 가까워 수용량·포화 판단에는 사용하지 않는다. |
-| `executor.pool.size` | gauge (`threads`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`) | 호출 용도별 비동기 생성 실행기의 현재 thread 수를 판단한다. |
-| `executor.pool.core` | gauge (`threads`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`) | 호출 용도별 비동기 생성 실행기의 core thread 설정을 판단한다. |
-| `executor.pool.max` | gauge (`threads`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`) | 호출 용도별 비동기 생성 실행기의 최대 thread 설정을 판단한다. |
+| `momens.minsu.signal.urgency.evaluate` | timer | `provider`, `model`, `prompt.version`, `outcome`, `error` | 시급도 평가에서 provider 호출의 소요 시간과 호출 결과별 분포를 확인한다. |
+| `executor.completed` | counter (`tasks`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`, `minsu-signal-urgency`) | 호출 용도별 비동기 생성 실행기가 완료한 작업 누적 수를 판단한다. |
+| `executor.active` | gauge (`threads`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`, `minsu-signal-urgency`) | 호출 용도별 비동기 생성 실행기에서 현재 작업을 실행 중인 thread 수를 판단한다. |
+| `executor.queued` | gauge (`tasks`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`, `minsu-signal-urgency`) | 호출 용도별 비동기 생성 실행기에서 시작을 기다리는 작업 수를 판단한다. |
+| `executor.queue.remaining` | gauge (`tasks`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`, `minsu-signal-urgency`) | 표준 바인더가 등록하지만, 현재 무제한 `LinkedBlockingQueue`에서는 값이 사실상 `Integer.MAX_VALUE`에 가까워 수용량·포화 판단에는 사용하지 않는다. |
+| `executor.pool.size` | gauge (`threads`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`, `minsu-signal-urgency`) | 호출 용도별 비동기 생성 실행기의 현재 thread 수를 판단한다. |
+| `executor.pool.core` | gauge (`threads`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`, `minsu-signal-urgency`) | 호출 용도별 비동기 생성 실행기의 core thread 설정을 판단한다. |
+| `executor.pool.max` | gauge (`threads`) | `name` (`minsu-draft-drain`, `minsu-signal-digest`, `minsu-signal-urgency`) | 호출 용도별 비동기 생성 실행기의 최대 thread 설정을 판단한다. |
 | `momens.minsu.task.draft.drain.hung.attempts` | gauge | 없음 | wall-clock 상한을 넘긴 뒤에도 반환하지 않아 실행 슬롯을 점유한 시도 수를 판단한다. |
 | `momens.minsu.task.draft.drain.heartbeat.age` | gauge (`seconds`) | 없음 | drain scheduler의 마지막 성공 주기 이후 경과 시간으로 정지·지속 실패를 판단한다. |
 | `momens.minsu.signal.digest.hung.attempts` | gauge | 없음 | 요약 문단 생성에서 wall-clock 상한을 넘긴 뒤에도 반환하지 않아 실행 슬롯을 점유한 시도 수를 판단한다. |
 | `momens.minsu.signal.digest.heartbeat.age` | gauge (`seconds`) | 없음 | 요약 문단 생성 scheduler가 마지막으로 예외 없이 끝난 주기 이후 경과 시간으로 정지와 예외로 끝나는 주기의 반복을 판단한다. |
+| `momens.minsu.signal.urgency.hung.attempts` | gauge | 없음 | 시급도 평가에서 wall-clock 상한을 넘긴 뒤에도 반환하지 않아 실행 슬롯을 점유한 시도 수를 판단한다. |
+| `momens.minsu.signal.urgency.heartbeat.age` | gauge (`seconds`) | 없음 | 시급도 평가 scheduler가 마지막으로 예외 없이 끝난 주기 이후 경과 시간으로 정지와 예외로 끝나는 주기의 반복을 판단한다. |
 | `momens.minsu.task.draft.generations` | gauge | `status` (`pending`, `processing`) | 미종료 원장의 대기·처리 중 적체를 판단한다. 인스턴스별 같은 전역 값이므로 합이 아니라 최댓값으로 본다. |
 | `momens.minsu.task.draft.oldest.unfinished.age` | gauge (`seconds`) | 없음 | 가장 오래된 미종료 원장의 나이로 drain 정지를 판단한다. |
 | `momens.minsu.task.draft.expired.leases` | gauge | 없음 | 현재 lease가 만료된 `processing` 원장의 수를 판단한다. |
