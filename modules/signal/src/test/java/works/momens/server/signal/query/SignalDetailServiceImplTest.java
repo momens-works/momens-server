@@ -83,14 +83,15 @@ class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"review", "convert_to_task"})
-  @DisplayName("검토 완료하거나 전환한 Signal은 상세를 조회할 수 있다")
+  @DisplayName("검토 완료하거나 전환한 Signal은 처리한 action과 함께 상세를 조회할 수 있다")
   void returnsDetailWhenReviewed(String actionType) {
     UUID signalId = insertSignal();
     insertAction(signalId, actionType);
     when(workspaceMembershipReader.roleOf(workspaceId, CALLER_ID))
         .thenReturn(Optional.of(WorkspaceRole.MEMBER));
 
-    assertThat(signalDetailService.getDetail(signalId, CALLER_ID).id()).isEqualTo(signalId);
+    assertThat(signalDetailService.getDetail(signalId, CALLER_ID).processedAction())
+        .isEqualTo(actionType);
   }
 
   @Test
@@ -134,6 +135,7 @@ class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
 
     SignalDetail detail = signalDetailService.getDetail(signalId, CALLER_ID);
 
+    assertThat(detail.processedAction()).isNull();
     assertThat(detail.evidence())
         .extracting(SignalDetail.Evidence::sourceRefId)
         .containsExactly(ref0, ref1);

@@ -199,6 +199,7 @@ class SignalControllerTest {
                 "이탈 가능성",
                 "완료율에 영향",
                 "점검 제안",
+                "review",
                 List.of(
                     new SignalDetail.Evidence(
                         sourceRefId,
@@ -220,6 +221,7 @@ class SignalControllerTest {
         .andExpect(jsonPath("$.title").value("이탈 가능성"))
         .andExpect(jsonPath("$.impact").value("완료율에 영향"))
         .andExpect(jsonPath("$.minsu_suggestion").value("점검 제안"))
+        .andExpect(jsonPath("$.processed_action").value("review"))
         .andExpect(jsonPath("$.evidence[0].source_ref_id").value(sourceRefId.toString()))
         .andExpect(jsonPath("$.evidence[0].source").value("figma"))
         .andExpect(jsonPath("$.evidence[0].occurred_at").value("2026-07-06T00:00:00Z"))

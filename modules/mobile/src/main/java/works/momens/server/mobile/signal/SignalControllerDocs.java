@@ -96,7 +96,7 @@ interface SignalControllerDocs {
               + " 비동기 경로에서는 fallback으로 먼저 생성하고 draft_status가 generating인 동안 후속 생성을 진행합니다. 생성 결과는 title, role, priority가 초기 값과 같을 때만 반영하며, 생성 실패나 선행 편집 등으로 반영되지 않을 수 있습니다."
               + " draft_status는 후속 생성이 끝나거나 마감 시각이 지나면 ready가 되며, ready는 생성 성공을 뜻하지 않습니다. 최신 값은 작업 상세 조회로 확인합니다."
               + " 같은 시그널에 같은 action을 재요청하면 새 작업을 만들지 않고 기존 결과를 200으로"
-              + " 반환합니다.")
+              + " 반환합니다. 전환한 작업이 삭제되었으면 SIGNAL_INVALID_STATE입니다.")
   @ApiResponse(
       responseCode = "201",
       description = "새로 전환됨.",

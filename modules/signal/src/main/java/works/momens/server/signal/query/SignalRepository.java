@@ -17,6 +17,11 @@ interface SignalRepository extends JpaRepository<Signal, UUID> {
 
   List<Signal> findByWorkspaceIdAndIdInAndDeletedAtIsNull(UUID workspaceId, Collection<UUID> ids);
 
+  @Query(
+      value = "SELECT action_type FROM signal_actions WHERE signal_id = :signalId",
+      nativeQuery = true)
+  Optional<String> findProcessedAction(@Param("signalId") UUID signalId);
+
   // 상세 조회는 dismiss한 Signal을 소프트 삭제와 마찬가지로 없는 것으로 취급한다.
   @Query(
       value =

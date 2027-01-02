@@ -31,7 +31,7 @@ public record SignalListResponse(
       @Schema(description = "제목") String title,
       @Schema(description = "프로젝트에 미칠 영향 요약. 미생산 시 null입니다.", nullable = true) String impact,
       @Schema(description = "민수 제안. 미생산 시 null입니다.", nullable = true) String minsuSuggestion,
-      @Schema(description = "Signal이 생성된 시각입니다. 목록의 정렬 기준과 같습니다.") Instant createdAt,
+      @Schema(description = "Signal이 생성된 시각입니다.") Instant createdAt,
       @Schema(
               description =
                   "근거의 출처를 표시 순서대로 중복 없이 담습니다(예: slack, github, figma, notion, file). 근거가 없으면 빈 배열이며,"

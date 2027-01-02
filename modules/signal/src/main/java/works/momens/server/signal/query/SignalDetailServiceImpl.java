@@ -53,6 +53,7 @@ class SignalDetailServiceImpl implements SignalDetailService {
         signal.getTitle(),
         signal.getImpact(),
         signal.getMinsuSuggestion(),
+        signalRepository.findProcessedAction(signalId).orElse(null),
         hydrateEvidence(signal.getWorkspaceId(), signal.getId()));
   }
 
