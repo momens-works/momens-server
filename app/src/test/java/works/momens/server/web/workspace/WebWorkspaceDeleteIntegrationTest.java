@@ -68,6 +68,7 @@ class WebWorkspaceDeleteIntegrationTest extends AbstractPostgresIntegrationTest 
             "signal_evidence",
             "minsu_task_draft_generations",
             "minsu_signal_digest_generations",
+            "minsu_signal_urgency_evaluations",
             "memory_candidates",
             "confirmed_memories",
             "source_connections");
@@ -317,6 +318,13 @@ class WebWorkspaceDeleteIntegrationTest extends AbstractPostgresIntegrationTest 
         UUID.randomUUID(),
         workspaceId,
         projectId);
+    jdbcTemplate.update(
+        "INSERT INTO minsu_signal_urgency_evaluations (id, workspace_id, signal_id, input_snapshot,"
+            + " urgency, status, next_attempt_at)"
+            + " VALUES (?, ?, ?, '{}', 'high', 'evaluated', NOW())",
+        UUID.randomUUID(),
+        workspaceId,
+        signalId);
     UUID candidateId = UUID.randomUUID();
     jdbcTemplate.update(
         "INSERT INTO memory_candidates (id, workspace_id, candidate_type, title)"
