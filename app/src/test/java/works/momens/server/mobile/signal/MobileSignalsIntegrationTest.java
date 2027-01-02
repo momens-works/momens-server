@@ -56,6 +56,7 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
                 .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.title").value("오늘 확인해야 할 시그널"))
         .andExpect(jsonPath("$.signals.length()").value(1))
         .andExpect(jsonPath("$.signals[0].id").value(unprocessed.toString()))
         .andExpect(jsonPath("$.signals[0].type").value("risk"))
