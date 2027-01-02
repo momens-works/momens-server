@@ -22,15 +22,6 @@ interface SignalRepository extends JpaRepository<Signal, UUID> {
       nativeQuery = true)
   Optional<String> findProcessedAction(@Param("signalId") UUID signalId);
 
-  // 상세 조회는 dismiss한 Signal을 소프트 삭제와 마찬가지로 없는 것으로 취급한다.
-  @Query(
-      value =
-          "SELECT s.* FROM signals s WHERE s.id = :id AND s.deleted_at IS NULL"
-              + " AND NOT EXISTS (SELECT 1 FROM signal_actions a"
-              + " WHERE a.signal_id = s.id AND a.action_type = 'dismiss')",
-      nativeQuery = true)
-  Optional<Signal> findNotDismissedById(@Param("id") UUID id);
-
   // 미처리 = signal_actions에 행이 없는 Signal(원장 존재 여부만 확인, MOM-65가 쓴다). 정렬은 생성
   // 시각 내림차순이고, worker가 evidence와 배치로 같이 insert해(D1) 동률이 날 수 있어 id 내림차순으로
   // 순서를 고정한다.

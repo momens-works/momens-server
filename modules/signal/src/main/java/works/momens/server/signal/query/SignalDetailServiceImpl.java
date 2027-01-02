@@ -29,6 +29,8 @@ import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 @RequiredArgsConstructor
 class SignalDetailServiceImpl implements SignalDetailService {
 
+  private static final String DISMISS = "dismiss";
+
   private final SignalRepository signalRepository;
   private final SignalEvidenceRepository signalEvidenceRepository;
   private final WorkspaceMembershipReader workspaceMembershipReader;
@@ -38,11 +40,12 @@ class SignalDetailServiceImpl implements SignalDetailService {
   @Transactional(readOnly = true)
   public SignalDetail getDetail(UUID signalId, UUID userId) {
     Signal signal =
-        signalRepository
-            .findNotDismissedById(signalId)
-            .orElseThrow(() ->
-                new BusinessException(
-                    SignalErrorCode.SIGNAL_NOT_FOUND, Map.of("signal_id", signalId.toString())));
+        signalRepository.findByIdAndDeletedAtIsNull(signalId).orElseThrow(() -> notFound(signalId));
+    // 404 판단과 응답에 같은 값을 쓰도록 처리 상태를 한 번만 읽습니다.
+    String processedAction = signalRepository.findProcessedAction(signalId).orElse(null);
+    if (DISMISS.equals(processedAction)) {
+      throw notFound(signalId);
+    }
     if (workspaceMembershipReader.roleOf(signal.getWorkspaceId(), userId).isEmpty()) {
       throw new BusinessException(
           CommonErrorCode.AUTH_FORBIDDEN, Map.of("signal_id", signalId.toString()));
@@ -53,8 +56,13 @@ class SignalDetailServiceImpl implements SignalDetailService {
         signal.getTitle(),
         signal.getImpact(),
         signal.getMinsuSuggestion(),
-        signalRepository.findProcessedAction(signalId).orElse(null),
+        processedAction,
         hydrateEvidence(signal.getWorkspaceId(), signal.getId()));
+  }
+
+  private static BusinessException notFound(UUID signalId) {
+    return new BusinessException(
+        SignalErrorCode.SIGNAL_NOT_FOUND, Map.of("signal_id", signalId.toString()));
   }
 
   private List<SignalDetail.Evidence> hydrateEvidence(UUID workspaceId, UUID signalId) {
