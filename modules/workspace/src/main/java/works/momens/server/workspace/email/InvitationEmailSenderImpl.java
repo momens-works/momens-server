@@ -23,12 +23,18 @@ import org.springframework.web.util.UriComponentsBuilder;
 class InvitationEmailSenderImpl implements InvitationEmailSender {
 
   private static final String SUBJECT_FORMAT = "You're invited to join %s on Momens";
+  private static final String VERIFICATION_CODE_SUBJECT_FORMAT =
+      "Your verification code to join %s on Momens";
   private static final String DEFAULT_INVITER_NAME = "A workspace admin";
   private static final DateTimeFormatter EXPIRES_AT_FORMAT =
       DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss 'UTC'", Locale.ENGLISH);
 
   private final String htmlTemplate = readTemplate("workspace_invite.html.tmpl");
   private final String textTemplate = readTemplate("workspace_invite.txt.tmpl");
+  private final String verificationCodeHtmlTemplate =
+      readTemplate("workspace_invite_verification_code.html.tmpl");
+  private final String verificationCodeTextTemplate =
+      readTemplate("workspace_invite_verification_code.txt.tmpl");
 
   private final EmailClient emailClient;
   private final InvitationEmailProperties properties;
@@ -47,6 +53,21 @@ class InvitationEmailSenderImpl implements InvitationEmailSender {
             SUBJECT_FORMAT.formatted(invitation.workspaceName()),
             render(htmlTemplate, values, true),
             render(textTemplate, values, false)));
+  }
+
+  @Override
+  public void sendVerificationCode(InvitationVerificationCodeEmail verificationCode) {
+    Map<String, String> values = new LinkedHashMap<>();
+    values.put("WorkspaceName", verificationCode.workspaceName());
+    values.put("Code", verificationCode.code());
+    values.put("ExpiresInMinutes", String.valueOf(verificationCode.timeToLive().toMinutes()));
+    values.put("ReplyToEmail", properties.replyTo());
+    emailClient.send(
+        new EmailMessage(
+            verificationCode.recipientEmail(),
+            VERIFICATION_CODE_SUBJECT_FORMAT.formatted(verificationCode.workspaceName()),
+            render(verificationCodeHtmlTemplate, values, true),
+            render(verificationCodeTextTemplate, values, false)));
   }
 
   private Map<String, String> templateValues(InvitationEmail invitation) {

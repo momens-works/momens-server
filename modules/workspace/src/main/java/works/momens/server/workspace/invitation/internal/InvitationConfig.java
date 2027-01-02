@@ -10,8 +10,10 @@ import works.momens.server.workspace.core.WorkspaceReader;
 import works.momens.server.workspace.email.InvitationEmailSender;
 import works.momens.server.workspace.invitation.WorkspaceInvitationAcceptor;
 import works.momens.server.workspace.invitation.WorkspaceInvitationReader;
+import works.momens.server.workspace.invitation.WorkspaceInvitationVerificationCodeSender;
 import works.momens.server.workspace.invitation.WorkspaceInvitationWriter;
 import works.momens.server.workspace.membership.PendingInvitationRevoker;
+import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 
 @Configuration
@@ -47,12 +49,46 @@ class InvitationConfig {
   }
 
   @Bean
-  WorkspaceInvitationAcceptor workspaceInvitationAcceptor(
+  AcceptableInvitationFinder acceptableInvitationFinder(
       WorkspaceInvitationRepository repository,
-      WorkspaceMembershipWriter membershipWriter,
+      WorkspaceMembershipReader membershipReader,
       WorkspaceReader workspaceReader,
       UserService userService) {
+    return new AcceptableInvitationFinder(
+        repository, membershipReader, workspaceReader, userService);
+  }
+
+  @Bean
+  WorkspaceInvitationVerificationCodeSender workspaceInvitationVerificationCodeSender(
+      WorkspaceInvitationRepository invitationRepository,
+      WorkspaceInvitationVerificationRepository verificationRepository,
+      AcceptableInvitationFinder invitationFinder,
+      TransactionTemplate transactionTemplate,
+      InvitationEmailSender emailSender) {
+    return new WorkspaceInvitationVerificationCodeSenderImpl(
+        invitationRepository,
+        verificationRepository,
+        invitationFinder,
+        transactionTemplate,
+        emailSender,
+        Clock.systemUTC());
+  }
+
+  @Bean
+  WorkspaceInvitationAcceptor workspaceInvitationAcceptor(
+      WorkspaceInvitationRepository repository,
+      WorkspaceInvitationVerificationRepository verificationRepository,
+      AcceptableInvitationFinder invitationFinder,
+      WorkspaceMembershipWriter membershipWriter,
+      UserService userService,
+      TransactionTemplate transactionTemplate) {
     return new WorkspaceInvitationAcceptorImpl(
-        repository, membershipWriter, workspaceReader, userService, Clock.systemUTC());
+        repository,
+        verificationRepository,
+        invitationFinder,
+        membershipWriter,
+        userService,
+        transactionTemplate,
+        Clock.systemUTC());
   }
 }

@@ -8,7 +8,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import works.momens.server.common.api.CurrentUser;
 import works.momens.server.web.workspace.dto.request.AcceptInvitationRequest;
+import works.momens.server.web.workspace.dto.request.SendInvitationVerificationCodeRequest;
 import works.momens.server.web.workspace.dto.response.AcceptInvitationResponse;
+import works.momens.server.web.workspace.dto.response.SendInvitationVerificationCodeResponse;
 
 /**
  * 웹에서 사용하는 초대 수락 엔드포인트입니다.
@@ -27,6 +29,14 @@ class InvitationAcceptController implements InvitationAcceptControllerDocs {
   @PostMapping(path = "/accept", version = "1")
   public AcceptInvitationResponse accept(
       @RequestBody AcceptInvitationRequest request, Principal principal) {
-    return invitationAcceptService.accept(CurrentUser.id(principal), request.token());
+    return invitationAcceptService.accept(
+        CurrentUser.id(principal), request.token(), request.verificationCode());
+  }
+
+  @Override
+  @PostMapping(path = "/send-verification-code", version = "1")
+  public SendInvitationVerificationCodeResponse sendVerificationCode(
+      @RequestBody SendInvitationVerificationCodeRequest request, Principal principal) {
+    return invitationAcceptService.sendVerificationCode(CurrentUser.id(principal), request.token());
   }
 }

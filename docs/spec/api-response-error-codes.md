@@ -231,6 +231,7 @@ memory 쓰기의 도메인 인가 거부는 `details`를 포함하지 않고, Si
 - `403 Forbidden`: 권한 없음.
 - `404 Not Found`: 리소스 없음.
 - `409 Conflict`: 이미 존재함, 상태 전이 불가, 만료/이미 처리됨 등 충돌.
+- `429 Too Many Requests`: 허용된 요청 횟수를 초과했거나 최소 재요청 간격을 충족하지 않은 경우.
 - `500 Internal Server Error`: 서버 내부 오류.
 - `502 Bad Gateway`: 외부 API 또는 downstream 서비스 호출 실패.
 

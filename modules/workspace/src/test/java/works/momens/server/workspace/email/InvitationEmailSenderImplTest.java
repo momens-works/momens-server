@@ -2,6 +2,7 @@ package works.momens.server.workspace.email;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,5 +45,22 @@ class InvitationEmailSenderImplTest {
         .contains("gildong@momens.works")
         .contains("help@momens.works");
     assertThat(message.html()).doesNotContain("{{.").contains("모먼스&lt;script&gt;");
+  }
+
+  @Test
+  @DisplayName("인증번호 메일은 초대받은 이메일로 발송하며 HTML과 텍스트 본문에 모두 인증번호를 포함한다")
+  void rendersVerificationCode() {
+    sender("https://app.momens.works/invite")
+        .sendVerificationCode(
+            new InvitationVerificationCodeEmail(
+                "모먼스<script>", "cheolsu@momens.works", "012345", Duration.ofMinutes(10)));
+
+    EmailMessage message = sent.getFirst();
+    assertThat(message.to()).isEqualTo("cheolsu@momens.works");
+    assertThat(message.text()).doesNotContain("{{.").contains("012345");
+    assertThat(message.html())
+        .doesNotContain("{{.")
+        .doesNotContain("모먼스<script>")
+        .contains("012345");
   }
 }

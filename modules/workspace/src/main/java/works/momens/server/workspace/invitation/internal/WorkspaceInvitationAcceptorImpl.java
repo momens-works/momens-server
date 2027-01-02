@@ -2,19 +2,16 @@ package works.momens.server.workspace.invitation.internal;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Locale;
 import java.util.Map;
-import org.springframework.transaction.annotation.Transactional;
+import java.util.Optional;
+import org.springframework.transaction.support.TransactionTemplate;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 import works.momens.server.workspace.core.WorkspaceDetail;
-import works.momens.server.workspace.core.WorkspaceErrorCode;
-import works.momens.server.workspace.core.WorkspaceReader;
 import works.momens.server.workspace.invitation.AcceptInvitationCommand;
 import works.momens.server.workspace.invitation.AcceptedInvitation;
 import works.momens.server.workspace.invitation.InvitationErrorCode;
-import works.momens.server.workspace.invitation.InvitationStatus;
 import works.momens.server.workspace.invitation.WorkspaceInvitationAcceptor;
 import works.momens.server.workspace.membership.AddMembershipCommand;
 import works.momens.server.workspace.membership.AssignableWorkspaceRole;
@@ -23,52 +20,56 @@ import works.momens.server.workspace.membership.WorkspaceMembershipDetail;
 import works.momens.server.workspace.membership.WorkspaceMembershipWriter;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
-/**
- * 워크스페이스 초대 수락 기능을 구현합니다.
- *
- * <p>같은 토큰으로 동시에 들어온 요청이 모두 검증을 통과하지 않도록 초대 행에 lock을 걸고 조회합니다. 여러 검증에 동시에 걸리는 요청은 먼저 검사한 조건의
- * status로 응답하므로, 검증 순서를 바꾸면 같은 요청의 응답 status가 달라집니다.
- */
+/** 워크스페이스 초대 수락 기능을 구현합니다. */
 class WorkspaceInvitationAcceptorImpl implements WorkspaceInvitationAcceptor {
 
   private final WorkspaceInvitationRepository repository;
+  private final WorkspaceInvitationVerificationRepository verificationRepository;
+  private final AcceptableInvitationFinder invitationFinder;
   private final WorkspaceMembershipWriter membershipWriter;
-  private final WorkspaceReader workspaceReader;
   private final UserService userService;
+  private final TransactionTemplate transactionTemplate;
   private final Clock clock;
 
   WorkspaceInvitationAcceptorImpl(
       WorkspaceInvitationRepository repository,
+      WorkspaceInvitationVerificationRepository verificationRepository,
+      AcceptableInvitationFinder invitationFinder,
       WorkspaceMembershipWriter membershipWriter,
-      WorkspaceReader workspaceReader,
       UserService userService,
+      TransactionTemplate transactionTemplate,
       Clock clock) {
     this.repository = repository;
+    this.verificationRepository = verificationRepository;
+    this.invitationFinder = invitationFinder;
     this.membershipWriter = membershipWriter;
-    this.workspaceReader = workspaceReader;
     this.userService = userService;
+    this.transactionTemplate = transactionTemplate;
     this.clock = clock;
   }
 
   @Override
-  @Transactional
   public AcceptedInvitation accept(AcceptInvitationCommand command) {
-    String rawToken = command.rawToken() == null ? "" : command.rawToken().trim();
-    if (rawToken.isEmpty()) {
-      throw new BusinessException(InvitationErrorCode.INVITATION_INVALID_TOKEN, Map.of());
-    }
+    return transactionTemplate
+        .execute(status -> tryAccept(command))
+        .orElseThrow(() ->
+            new BusinessException(
+                InvitationErrorCode.INVITATION_VERIFICATION_CODE_INVALID, Map.of()));
+  }
 
-    // 탈퇴도 사용자를 잠근 뒤 초대를 폐기하므로, 서로 기다리지 않도록 같은 순서로 잠급니다.
-    userService.preventDeletion(command.userId());
-    UserProfile user = userService.getProfile(command.userId());
-    WorkspaceInvitation invitation =
-        repository
-            .findByTokenHash(InvitationToken.hash(rawToken))
-            .orElseThrow(
-                () -> new BusinessException(InvitationErrorCode.INVITATION_NOT_FOUND, Map.of()));
-
+  /**
+   * 초대 수락에 실패하더라도 인증번호 입력 실패 횟수는 유지되어야 합니다. 트랜잭션 롤백으로 횟수 제한을 우회할 수 없도록 입력 실패 횟수의 저장을 보장한 뒤 오류를
+   * 반환합니다.
+   */
+  private Optional<AcceptedInvitation> tryAccept(AcceptInvitationCommand command) {
     Instant now = clock.instant();
-    requireAcceptable(invitation, user.email(), now);
+    WorkspaceInvitation invitation =
+        invitationFinder.findForUpdate(command.userId(), command.rawToken(), now);
+    UserProfile user = userService.getProfile(command.userId());
+    if (!WorkspaceInvitationWriterImpl.normalizeEmail(user.email()).equals(invitation.getEmail())
+        && !verifyCode(command, invitation, now)) {
+      return Optional.empty();
+    }
 
     WorkspaceRole role =
         AssignableWorkspaceRole.from(invitation.getRole())
@@ -77,50 +78,36 @@ class WorkspaceInvitationAcceptorImpl implements WorkspaceInvitationAcceptor {
                 new BusinessException(
                     MembershipErrorCode.WORKSPACE_INVALID_ROLE,
                     Map.of("role", invitation.getRole())));
-    invitation.markAccepted(now);
+    invitation.markAccepted(user.id(), now);
     repository.flush();
 
+    WorkspaceDetail workspace = invitationFinder.requireWorkspace(invitation.getWorkspaceId());
     WorkspaceMembershipDetail membership =
         membershipWriter
             .addIfAbsent(new AddMembershipCommand(invitation.getWorkspaceId(), user.id(), role))
-            .orElseThrow(() ->
-                new BusinessException(
-                    MembershipErrorCode.WORKSPACE_MEMBER_ALREADY_EXISTS,
-                    Map.of("user_id", user.id().toString())));
-
-    WorkspaceDetail workspace =
-        workspaceReader
-            .findById(invitation.getWorkspaceId())
-            .orElseThrow(() ->
-                new BusinessException(
-                    WorkspaceErrorCode.WORKSPACE_NOT_FOUND,
-                    Map.of("workspace_id", invitation.getWorkspaceId().toString())));
-    return new AcceptedInvitation(workspace, membership);
+            .orElseThrow(() -> AcceptableInvitationFinder.alreadyMember(user.id(), workspace));
+    return Optional.of(new AcceptedInvitation(workspace, membership));
   }
 
-  private static void requireAcceptable(
-      WorkspaceInvitation invitation, String userEmail, Instant now) {
-    InvitationStatus stored =
-        InvitationStatus.from(invitation.getStatus())
+  private boolean verifyCode(
+      AcceptInvitationCommand command, WorkspaceInvitation invitation, Instant now) {
+    if (command.verificationCode().isEmpty()) {
+      throw new BusinessException(
+          InvitationErrorCode.INVITATION_EMAIL_MISMATCH,
+          Map.of("masked_email", InvitationEmailMask.mask(invitation.getEmail())));
+    }
+    WorkspaceInvitationVerification verification =
+        verificationRepository
+            .findByInvitationId(invitation.getId())
+            .filter(found -> found.isUsableBy(command.userId(), invitation.getTokenHash(), now))
             .orElseThrow(() ->
-                new BusinessException(InvitationErrorCode.INVITATION_INVALID_TOKEN, Map.of()));
-    switch (stored) {
-      case PENDING -> {}
-      case ACCEPTED ->
-          throw new BusinessException(InvitationErrorCode.INVITATION_ALREADY_ACCEPTED, Map.of());
-      case REVOKED -> throw new BusinessException(InvitationErrorCode.INVITATION_REVOKED, Map.of());
-      default ->
-          throw new BusinessException(InvitationErrorCode.INVITATION_INVALID_TOKEN, Map.of());
+                new BusinessException(
+                    InvitationErrorCode.INVITATION_VERIFICATION_CODE_EXPIRED, Map.of()));
+    if (verification.isFailureLimitReached()) {
+      throw new BusinessException(
+          InvitationErrorCode.INVITATION_VERIFICATION_ATTEMPTS_EXCEEDED, Map.of());
     }
-    if (!now.isBefore(invitation.getExpiresAt())) {
-      throw new BusinessException(InvitationErrorCode.INVITATION_EXPIRED, Map.of());
-    }
-    if (!normalizeEmail(userEmail).equals(invitation.getEmail())) {
-      throw new BusinessException(InvitationErrorCode.INVITATION_EMAIL_MISMATCH, Map.of());
-    }
-  }
-
-  private static String normalizeEmail(String email) {
-    return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+    return verification.verify(
+        InvitationVerificationCode.hash(command.rawToken(), command.verificationCode()));
   }
 }

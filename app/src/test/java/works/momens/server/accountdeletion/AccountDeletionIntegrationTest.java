@@ -522,7 +522,7 @@ class AccountDeletionIntegrationTest extends AbstractPostgresIntegrationTest {
             () -> accountDeletion.delete(userId, Set.of()),
             () ->
                 invitationAcceptor.accept(
-                    new AcceptInvitationCommand(userId, invitationToken(invitationId))));
+                    new AcceptInvitationCommand(userId, invitationToken(invitationId), null)));
 
     // 초대를 먼저 잠그면 폐기된 초대를 읽어 INVITATION_REVOKED로 거부됩니다.
     assertErrorCode(rejected, UserErrorCode.USER_NOT_FOUND);

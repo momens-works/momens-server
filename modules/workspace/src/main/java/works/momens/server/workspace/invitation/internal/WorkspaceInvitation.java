@@ -49,6 +49,9 @@ class WorkspaceInvitation extends BaseEntity {
   @Column(name = "accepted_at")
   private Instant acceptedAt;
 
+  @Column(name = "accepted_by_user_id", columnDefinition = "uuid")
+  private UUID acceptedByUserId;
+
   @Column(name = "revoked_at")
   private Instant revokedAt;
 
@@ -58,14 +61,15 @@ class WorkspaceInvitation extends BaseEntity {
   @Column(name = "last_sent_at")
   private Instant lastSentAt;
 
-  void markAccepted(Instant acceptedAt) {
+  void markAccepted(UUID acceptedByUserId, Instant acceptedAt) {
     this.status = InvitationStatus.ACCEPTED.value();
+    this.acceptedByUserId = acceptedByUserId;
     this.acceptedAt = acceptedAt;
   }
 
   InvitationStatus effectiveStatus(Instant now) {
     InvitationStatus stored = InvitationStatus.from(status).orElseThrow();
-    if (stored == InvitationStatus.PENDING && expiresAt.isBefore(now)) {
+    if (stored == InvitationStatus.PENDING && !now.isBefore(expiresAt)) {
       return InvitationStatus.EXPIRED;
     }
     return stored;

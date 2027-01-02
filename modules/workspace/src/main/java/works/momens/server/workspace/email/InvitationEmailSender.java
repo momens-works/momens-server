@@ -9,4 +9,6 @@ package works.momens.server.workspace.email;
 public interface InvitationEmailSender {
 
   void send(InvitationEmail invitation);
+
+  void sendVerificationCode(InvitationVerificationCodeEmail verificationCode);
 }
