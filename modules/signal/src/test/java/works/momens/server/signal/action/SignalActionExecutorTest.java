@@ -110,6 +110,24 @@ class SignalActionExecutorTest {
     assertThat(result.task()).isNull();
   }
 
+  @Test
+  @DisplayName("review는 signal.reviewed를 빈 payload로 발행하고 기존 기록을 바꾸지 않는다")
+  void reviewAppendsReviewedEventWithoutReplacing() {
+    SignalReader.Snapshot signal =
+        new SignalReader.Snapshot(
+            SIGNAL_ID, WORKSPACE_ID, PROJECT_ID, "decision", "제목", "설명", "전체 영향", Instant.EPOCH);
+
+    SignalActionResult result = executor.review(signal, USER_ID);
+
+    verify(signalActionRepository).save(any());
+    verifyNoMoreInteractions(signalActionRepository, taskWriter);
+    verify(outboxAppender)
+        .append(WORKSPACE_ID, "signal", SIGNAL_ID.toString(), "signal.reviewed", Map.of());
+    assertThat(result.created()).isTrue();
+    assertThat(result.actionType()).isEqualTo("review");
+    assertThat(result.task()).isNull();
+  }
+
   /** 실제 준비 결과는 Minsu 내부 타입이라 밖에서 만들 수 없다. 여기서는 draft만 담은 대역을 쓴다. */
   private static PreparedTaskDraft prepared(String title, TaskRole role, TaskPriority priority) {
     return new TestPreparedDraft(new TaskDraft(title, role, priority));

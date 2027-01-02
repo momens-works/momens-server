@@ -17,14 +17,14 @@ interface SignalRepository extends JpaRepository<Signal, UUID> {
 
   List<Signal> findByWorkspaceIdAndIdInAndDeletedAtIsNull(UUID workspaceId, Collection<UUID> ids);
 
-  // 상세 조회는 미처리(signal_actions에 행 없음) Signal만 대상으로 한다. 처리된 Signal을 다시 보는 inbox는
-  // MVP 이후라, 소프트 삭제와 마찬가지로 처리된 Signal도 없는 것으로 취급한다.
+  // 상세 조회는 dismiss한 Signal을 소프트 삭제와 마찬가지로 없는 것으로 취급한다.
   @Query(
       value =
           "SELECT s.* FROM signals s WHERE s.id = :id AND s.deleted_at IS NULL"
-              + " AND NOT EXISTS (SELECT 1 FROM signal_actions a WHERE a.signal_id = s.id)",
+              + " AND NOT EXISTS (SELECT 1 FROM signal_actions a"
+              + " WHERE a.signal_id = s.id AND a.action_type = 'dismiss')",
       nativeQuery = true)
-  Optional<Signal> findUnprocessedById(@Param("id") UUID id);
+  Optional<Signal> findNotDismissedById(@Param("id") UUID id);
 
   // 미처리 = signal_actions에 행이 없는 Signal(원장 존재 여부만 확인, MOM-65가 쓴다). 정렬은 생성
   // 시각 내림차순이고, worker가 evidence와 배치로 같이 insert해(D1) 동률이 날 수 있어 id 내림차순으로
@@ -36,6 +36,31 @@ interface SignalRepository extends JpaRepository<Signal, UUID> {
               + " ORDER BY s.created_at DESC, s.id DESC",
       nativeQuery = true)
   List<Signal> findUnprocessedByProjectId(@Param("projectId") UUID projectId);
+
+  @Query(
+      value =
+          "SELECT COUNT(*) FROM signals s WHERE s.project_id = :projectId AND s.deleted_at IS NULL"
+              + " AND NOT EXISTS (SELECT 1 FROM signal_actions a WHERE a.signal_id = s.id)",
+      nativeQuery = true)
+  long countUnprocessedByProjectId(@Param("projectId") UUID projectId);
+
+  // 검토 완료 = dismiss가 아닌 action으로 처리한 Signal(ADR-0027).
+  @Query(
+      value =
+          "SELECT s.* FROM signals s WHERE s.project_id = :projectId AND s.deleted_at IS NULL"
+              + " AND EXISTS (SELECT 1 FROM signal_actions a"
+              + " WHERE a.signal_id = s.id AND a.action_type <> 'dismiss')"
+              + " ORDER BY s.created_at DESC, s.id DESC",
+      nativeQuery = true)
+  List<Signal> findReviewedByProjectId(@Param("projectId") UUID projectId);
+
+  @Query(
+      value =
+          "SELECT COUNT(*) FROM signals s WHERE s.project_id = :projectId AND s.deleted_at IS NULL"
+              + " AND EXISTS (SELECT 1 FROM signal_actions a"
+              + " WHERE a.signal_id = s.id AND a.action_type <> 'dismiss')",
+      nativeQuery = true)
+  long countReviewedByProjectId(@Param("projectId") UUID projectId);
 
   // 브리프의 당일 시그널 집계 및 요약 문단의 입력 구성에 사용.
   // signal_actions와 무관하게 created_at이 [from, toExclusive) 범위인 Signal을

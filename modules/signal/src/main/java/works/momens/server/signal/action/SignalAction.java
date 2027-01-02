@@ -12,8 +12,8 @@ import lombok.NoArgsConstructor;
 import works.momens.server.common.persistence.BaseEntity;
 
 /**
- * Signal당 action은 하나만 저장합니다. {@code signal_id}의 UNIQUE 제약으로 동시 요청의 멱등성을 보장합니다. convert만 결과 task를
- * 가지며 dismiss는 {@code null}입니다.
+ * Signal당 action은 하나만 저장합니다. {@code signal_id}의 UNIQUE 제약으로 동시 요청의 멱등성을 보장합니다. review만 이후 convert나
+ * dismiss로 바뀔 수 있습니다(ADR-0027). convert만 결과 task를 가지며 나머지는 {@code null}입니다.
  */
 @Getter
 @Entity
@@ -52,5 +52,10 @@ class SignalAction extends BaseEntity {
     this.resultTaskId = resultTaskId;
     this.processedByUserId = processedByUserId;
     this.processedAt = Instant.now();
+  }
+
+  boolean canBecome(SignalActionType requested) {
+    return SignalActionType.REVIEW.value().equals(actionType)
+        && requested != SignalActionType.REVIEW;
   }
 }

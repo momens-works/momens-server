@@ -17,6 +17,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -478,5 +480,80 @@ class SignalActionServiceImplTest {
     assertThat(result.created()).isFalse();
     assertThat(result.actionType()).isEqualTo("dismiss");
     verify(signalActionRepository, times(2)).findBySignalId(SIGNAL_ID);
+  }
+
+  @Test
+  @DisplayName("review로 처리된 Signal은 dismiss로 다시 처리한다")
+  void dismissesReviewedSignal() {
+    SignalReader.Snapshot signal = allowedSignal();
+    when(signalActionRepository.findBySignalId(SIGNAL_ID))
+        .thenReturn(Optional.of(existing("review")));
+    when(executor.dismiss(signal, USER_ID))
+        .thenReturn(new SignalActionResult(SIGNAL_ID, "dismiss", true, null));
+
+    assertThat(service.dismiss(SIGNAL_ID, USER_ID).created()).isTrue();
+  }
+
+  @Test
+  @DisplayName("review를 재요청하면 기존 결과를 replay한다")
+  void replaysReview() {
+    allowedSignal();
+    when(signalActionRepository.findBySignalId(SIGNAL_ID))
+        .thenReturn(Optional.of(existing("review")));
+
+    SignalActionResult result = service.review(SIGNAL_ID, USER_ID);
+
+    assertThat(result.created()).isFalse();
+    assertThat(result.actionType()).isEqualTo("review");
+    verify(executor, never()).review(any(), any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"dismiss", "convert_to_task"})
+  @DisplayName("dismiss하거나 전환한 Signal에 review를 요청하면 SIGNAL_INVALID_STATE를 던진다")
+  void rejectsReviewAfterFinalAction(String actionType) {
+    allowedSignal();
+    when(signalActionRepository.findBySignalId(SIGNAL_ID))
+        .thenReturn(Optional.of(existing(actionType)));
+
+    assertThatThrownBy(() -> service.review(SIGNAL_ID, USER_ID))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(SignalErrorCode.SIGNAL_INVALID_STATE);
+  }
+
+  @Test
+  @DisplayName("동시에 들어온 review가 먼저 저장되면 convert는 draft를 다시 만들지 않고 한 번 더 시도한다")
+  void retriesConvertWhenReviewWinsRace() {
+    SignalReader.Snapshot signal = allowedSignal();
+    when(signalActionRepository.findBySignalId(SIGNAL_ID))
+        .thenReturn(Optional.empty())
+        .thenReturn(Optional.of(existing("review")));
+    when(signalReader.findDraftEvidence(SIGNAL_ID)).thenReturn(List.of());
+    PreparedTaskDraft prepared = prepared("제목", TaskRole.PM, TaskPriority.MEDIUM);
+    when(taskDraftGenerator.prepare(any())).thenReturn(prepared);
+    when(executor.convert(signal, USER_ID, prepared))
+        .thenThrow(new DataIntegrityViolationException("unique violation"))
+        .thenReturn(new SignalActionResult(SIGNAL_ID, "convert_to_task", true, null));
+
+    assertThat(service.convertToTask(SIGNAL_ID, USER_ID).created()).isTrue();
+    verify(taskDraftGenerator, times(1)).prepare(any());
+  }
+
+  private SignalReader.Snapshot allowedSignal() {
+    SignalReader.Snapshot signal = snapshot();
+    when(signalReader.findLive(SIGNAL_ID)).thenReturn(Optional.of(signal));
+    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
+        .thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    return signal;
+  }
+
+  private static SignalAction existing(String actionType) {
+    return SignalAction.builder()
+        .workspaceId(WORKSPACE_ID)
+        .signalId(SIGNAL_ID)
+        .actionType(actionType)
+        .processedByUserId(USER_ID)
+        .build();
   }
 }
