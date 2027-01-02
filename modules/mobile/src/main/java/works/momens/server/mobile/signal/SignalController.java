@@ -15,12 +15,16 @@ import works.momens.server.common.api.CurrentUser;
 import works.momens.server.common.api.CursorPageParams;
 import works.momens.server.mobile.signal.dto.response.ConvertToTaskResponse;
 import works.momens.server.mobile.signal.dto.response.DismissResponse;
+import works.momens.server.mobile.signal.dto.response.ReviewResponse;
 import works.momens.server.mobile.signal.dto.response.SignalDetailResponse;
 import works.momens.server.mobile.signal.dto.response.SignalListResponse;
 import works.momens.server.signal.SignalActionResult;
 import works.momens.server.signal.SignalActionService;
 import works.momens.server.signal.SignalDetailService;
 import works.momens.server.signal.SignalListService;
+import works.momens.server.signal.SignalListStatus;
+import works.momens.server.signal.SignalSort;
+import works.momens.server.signal.SignalType;
 
 /** 모바일 시그널 HTTP 계약을 소유하며 도메인 정책은 signal API에 위임합니다. */
 @RestController
@@ -43,13 +47,22 @@ class SignalController implements SignalControllerDocs {
   @GetMapping(path = "/projects/{projectId}/signals", version = "1")
   public SignalListResponse listSignals(
       @PathVariable UUID projectId,
+      @RequestParam(name = "status", defaultValue = "unprocessed") SignalListStatus status,
+      @RequestParam(name = "type", required = false) SignalType type,
+      @RequestParam(name = "sort", defaultValue = "latest") SignalSort sort,
       @RequestParam(name = "cursor", required = false) String cursor,
       @RequestParam(name = "limit", required = false) Integer limit,
       Principal principal) {
     CursorPageParams params = CursorPageParams.resolve(cursor, limit, SIGNAL_LIST_PAGE_SIZE);
     return SignalListResponse.from(
-        signalListService.listUnprocessed(
-            projectId, CurrentUser.id(principal), params.cursor(), params.pageSize()));
+        signalListService.listByStatus(
+            projectId,
+            CurrentUser.id(principal),
+            status,
+            type,
+            sort,
+            params.cursor(),
+            params.pageSize()));
   }
 
   @Override
@@ -74,5 +87,11 @@ class SignalController implements SignalControllerDocs {
   public DismissResponse dismiss(@PathVariable UUID signalId, Principal principal) {
     SignalActionResult result = signalActionService.dismiss(signalId, CurrentUser.id(principal));
     return DismissResponse.from(result);
+  }
+
+  @Override
+  @PostMapping(path = "/signals/{signalId}/actions/review", version = "1")
+  public ReviewResponse review(@PathVariable UUID signalId, Principal principal) {
+    return ReviewResponse.from(signalActionService.review(signalId, CurrentUser.id(principal)));
   }
 }

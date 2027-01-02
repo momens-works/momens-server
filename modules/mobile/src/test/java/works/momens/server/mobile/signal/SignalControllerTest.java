@@ -1,5 +1,6 @@
 package works.momens.server.mobile.signal;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -24,14 +25,18 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.config.annotation.ApiVersionConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import works.momens.server.common.api.JacksonEnumConverter;
 import works.momens.server.minsu.DraftStatus;
 import works.momens.server.signal.SignalActionResult;
 import works.momens.server.signal.SignalActionService;
 import works.momens.server.signal.SignalDetail;
 import works.momens.server.signal.SignalDetailService;
+import works.momens.server.signal.SignalListPage;
 import works.momens.server.signal.SignalListService;
+import works.momens.server.signal.SignalListStatus;
+import works.momens.server.signal.SignalSort;
 import works.momens.server.signal.SignalSummary;
-import works.momens.server.signal.SignalSummaryPage;
+import works.momens.server.signal.SignalType;
 
 /**
  * 컨트롤러가 경로 변수와 Principal을 서비스에 그대로 전달하고 고정 envelope·snake_case 응답 shape를 내는지 검증합니다. versioning은 모듈
@@ -39,7 +44,7 @@ import works.momens.server.signal.SignalSummaryPage;
  */
 @WebMvcTest(SignalController.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import(SignalControllerTest.ApiVersioningTestConfig.class)
+@Import({JacksonEnumConverter.class, SignalControllerTest.ApiVersioningTestConfig.class})
 class SignalControllerTest {
 
   @Autowired private MockMvc mockMvc;
@@ -55,13 +60,26 @@ class SignalControllerTest {
   @DisplayName("Signal 목록 고정 envelope와 snake_case 항목을 반환하고 project_id는 담지 않는다")
   void listSignalsReturnsFixedEnvelopeWithSnakeCaseSignals() throws Exception {
     UUID signalId = UUID.randomUUID();
-    when(signalListService.listUnprocessed(eq(PROJECT_ID), eq(USER_ID), isNull(), eq(5)))
+    when(signalListService.listByStatus(
+            eq(PROJECT_ID),
+            eq(USER_ID),
+            eq(SignalListStatus.UNPROCESSED),
+            isNull(),
+            eq(SignalSort.LATEST),
+            isNull(),
+            eq(5)))
         .thenReturn(
-            new SignalSummaryPage(
+            new SignalListPage(
                 List.of(
-                    new SignalSummary(
-                        signalId, "risk", "이탈 가능성 발견", "완료율에 영향을 줄 수 있습니다.", "점검 제안")),
-                null));
+                    new SignalListPage.Item(
+                        new SignalSummary(
+                            signalId, "risk", "이탈 가능성 발견", "완료율에 영향을 줄 수 있습니다.", "점검 제안"),
+                        Instant.parse("2026-07-06T00:00:00Z"),
+                        List.of("slack", "figma"),
+                        3)),
+                null,
+                12,
+                3));
 
     mockMvc
         .perform(
@@ -71,7 +89,12 @@ class SignalControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.title").value("오늘 확인해야 할 시그널"))
         .andExpect(jsonPath("$.description").value("프로젝트의 의사결정에 영향을 줄 수 있는 변화입니다."))
+        .andExpect(jsonPath("$.unprocessed_count").value(12))
+        .andExpect(jsonPath("$.reviewed_count").value(3))
         .andExpect(jsonPath("$.signals.length()").value(1))
+        .andExpect(jsonPath("$.signals[0].sources", contains("slack", "figma")))
+        .andExpect(jsonPath("$.signals[0].created_at").value("2026-07-06T00:00:00Z"))
+        .andExpect(jsonPath("$.signals[0].evidence_count").value(3))
         .andExpect(jsonPath("$.signals[0].id").value(signalId.toString()))
         .andExpect(jsonPath("$.signals[0].project_id").doesNotExist())
         .andExpect(jsonPath("$.signals[0].type").value("risk"))
@@ -84,10 +107,25 @@ class SignalControllerTest {
   @DisplayName("impact와 minsu_suggestion이 null이어도 응답에 포함한다")
   void listSignalsIncludesNullImpactAndMinsuSuggestion() throws Exception {
     UUID signalId = UUID.randomUUID();
-    when(signalListService.listUnprocessed(eq(PROJECT_ID), eq(USER_ID), isNull(), eq(5)))
+    when(signalListService.listByStatus(
+            eq(PROJECT_ID),
+            eq(USER_ID),
+            eq(SignalListStatus.UNPROCESSED),
+            isNull(),
+            eq(SignalSort.LATEST),
+            isNull(),
+            eq(5)))
         .thenReturn(
-            new SignalSummaryPage(
-                List.of(new SignalSummary(signalId, "decision", "제목", null, null)), null));
+            new SignalListPage(
+                List.of(
+                    new SignalListPage.Item(
+                        new SignalSummary(signalId, "decision", "제목", null, null),
+                        Instant.parse("2026-07-06T00:00:00Z"),
+                        List.of(),
+                        0)),
+                null,
+                1,
+                0));
 
     mockMvc
         .perform(
@@ -102,8 +140,15 @@ class SignalControllerTest {
   @Test
   @DisplayName("미처리 Signal이 없으면 빈 배열을 반환한다")
   void listSignalsReturnsEmptyArrayWhenNoneUnprocessed() throws Exception {
-    when(signalListService.listUnprocessed(eq(PROJECT_ID), eq(USER_ID), isNull(), eq(5)))
-        .thenReturn(new SignalSummaryPage(List.of(), null));
+    when(signalListService.listByStatus(
+            eq(PROJECT_ID),
+            eq(USER_ID),
+            eq(SignalListStatus.UNPROCESSED),
+            isNull(),
+            eq(SignalSort.LATEST),
+            isNull(),
+            eq(5)))
+        .thenReturn(new SignalListPage(List.of(), null, 0, 0));
 
     mockMvc
         .perform(
@@ -113,6 +158,32 @@ class SignalControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.signals").isArray())
         .andExpect(jsonPath("$.signals.length()").value(0));
+  }
+
+  @Test
+  @DisplayName("status, type, sort를 서비스에 전달한다")
+  void listSignalsPassesStatusTypeAndSort() throws Exception {
+    when(signalListService.listByStatus(
+            PROJECT_ID,
+            USER_ID,
+            SignalListStatus.REVIEWED,
+            SignalType.RISK,
+            SignalSort.OLDEST,
+            null,
+            5))
+        .thenReturn(new SignalListPage(List.of(), null, 7, 2));
+
+    mockMvc
+        .perform(
+            get("/api/mobile/projects/{projectId}/signals", PROJECT_ID)
+                .param("status", "reviewed")
+                .param("type", "risk")
+                .param("sort", "oldest")
+                .principal(principal)
+                .header("API-Version", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.unprocessed_count").value(7))
+        .andExpect(jsonPath("$.reviewed_count").value(2));
   }
 
   @Test
@@ -232,6 +303,23 @@ class SignalControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.signal.id").value(signalId.toString()))
         .andExpect(jsonPath("$.signal.action").value("dismiss"));
+  }
+
+  @Test
+  @DisplayName("review는 200과 signal envelope를 반환한다")
+  void reviewReturnsOkWithSignalEnvelope() throws Exception {
+    UUID signalId = UUID.randomUUID();
+    when(signalActionService.review(signalId, USER_ID))
+        .thenReturn(new SignalActionResult(signalId, "review", true, null));
+
+    mockMvc
+        .perform(
+            post("/api/mobile/signals/{signalId}/actions/review", signalId)
+                .principal(principal)
+                .header("API-Version", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.signal.id").value(signalId.toString()))
+        .andExpect(jsonPath("$.signal.action").value("review"));
   }
 
   @TestConfiguration

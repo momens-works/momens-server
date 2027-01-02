@@ -74,15 +74,7 @@ class SignalConvertConcurrencyIntegrationTest extends AbstractPostgresIntegratio
         });
     Callable<SignalActionResult> convert =
         () -> signalActionService.convertToTask(signal, cheolsu.id());
-    ExecutorService pool = Executors.newFixedThreadPool(CONCURRENT_REQUESTS);
-    List<SignalActionResult> results;
-    try {
-      List<Future<SignalActionResult>> futures =
-          pool.invokeAll(List.of(convert, convert), 20, TimeUnit.SECONDS);
-      results = List.of(futures.get(0).get(), futures.get(1).get());
-    } finally {
-      pool.shutdownNow();
-    }
+    List<SignalActionResult> results = runConcurrently(convert, convert);
 
     // 두 요청 모두 ledger 부재를 확인하고 쓰기 경로까지 들어갔다(= 실제 unique 경합이 일어났다).
     verify(taskDraftGenerator, times(CONCURRENT_REQUESTS)).prepare(any());
@@ -94,6 +86,72 @@ class SignalConvertConcurrencyIntegrationTest extends AbstractPostgresIntegratio
     assertThat(countActions(signal)).isEqualTo(1);
     assertThat(countEvents(workspace, "signal.converted_to_task")).isEqualTo(1);
     assertThat(countEvents(workspace, "task.created")).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("검토 완료한 Signal을 동시에 convert해도 task는 하나만 생기고 패배 요청은 replay로 되돌린다")
+  void concurrentConvertsOfReviewedSignalCreateExactlyOneTask() throws Exception {
+    UserProfile cheolsu =
+        userService.findOrCreate("signals-it-race-reviewed@momens.works", "김철수", null);
+    UUID workspace = insertWorkspace("signals-race-reviewed");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-race-reviewed-project");
+    UUID signal = insertSignal(workspace, project, "risk", "이탈 가능성 발견");
+    signalActionService.review(signal, cheolsu.id());
+
+    CyclicBarrier barrier = new CyclicBarrier(CONCURRENT_REQUESTS);
+    when(taskDraftGenerator.prepare(any()))
+        .thenAnswer(invocation -> {
+          barrier.await(10, TimeUnit.SECONDS);
+          TaskDraft draft = new TaskDraft("이탈 가능성 점검", TaskRole.PM, TaskPriority.MEDIUM);
+          return (PreparedTaskDraft) () -> draft;
+        });
+    Callable<SignalActionResult> convert =
+        () -> signalActionService.convertToTask(signal, cheolsu.id());
+    List<SignalActionResult> results = runConcurrently(convert, convert);
+
+    assertThat(results)
+        .extracting(SignalActionResult::created)
+        .containsExactlyInAnyOrder(true, false);
+    assertThat(results).extracting(result -> result.task().id()).containsOnly(taskId(project));
+    assertThat(countTasks(project)).isEqualTo(1);
+    assertThat(countActions(signal)).isEqualTo(1);
+    assertThat(countEvents(workspace, "signal.converted_to_task")).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("convert가 처리 이력이 없음을 확인한 뒤 review가 먼저 저장돼도 태스크로 전환한다")
+  void convertsWhenReviewIsSavedFirst() throws Exception {
+    UserProfile cheolsu =
+        userService.findOrCreate("signals-it-race-review-first@momens.works", "김철수", null);
+    UUID workspace = insertWorkspace("signals-race-review-first");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-race-review-first-project");
+    UUID signal = insertSignal(workspace, project, "risk", "이탈 가능성 발견");
+    when(taskDraftGenerator.prepare(any()))
+        .thenAnswer(invocation -> {
+          signalActionService.review(signal, cheolsu.id());
+          TaskDraft draft = new TaskDraft("이탈 가능성 점검", TaskRole.PM, TaskPriority.MEDIUM);
+          return (PreparedTaskDraft) () -> draft;
+        });
+
+    SignalActionResult result = signalActionService.convertToTask(signal, cheolsu.id());
+
+    assertThat(result.created()).isTrue();
+    assertThat(countTasks(project)).isEqualTo(1);
+    assertThat(countActions(signal)).isEqualTo(1);
+  }
+
+  private static List<SignalActionResult> runConcurrently(
+      Callable<SignalActionResult> first, Callable<SignalActionResult> second) throws Exception {
+    ExecutorService pool = Executors.newFixedThreadPool(CONCURRENT_REQUESTS);
+    try {
+      List<Future<SignalActionResult>> futures =
+          pool.invokeAll(List.of(first, second), 20, TimeUnit.SECONDS);
+      return List.of(futures.get(0).get(), futures.get(1).get());
+    } finally {
+      pool.shutdownNow();
+    }
   }
 
   private UUID taskId(UUID projectId) {

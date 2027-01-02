@@ -1,5 +1,6 @@
 package works.momens.server.signal.query;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
@@ -14,6 +15,10 @@ interface SignalEvidenceRepository extends JpaRepository<SignalEvidence, SignalE
    * 않으면 전부 0일 수 있어, 복합 PK 구성원인 source_ref_id를 보조 정렬키로 두어 순서를 결정적으로 고정합니다.
    */
   List<SignalEvidence> findBySignalIdOrderBySortOrderAscSourceRefIdAsc(UUID signalId);
+
+  /** 여러 Signal의 근거 연결을 단건 조회와 같은 표시 순서로 조회합니다. */
+  List<SignalEvidence> findBySignalIdInOrderBySortOrderAscSourceRefIdAsc(
+      Collection<UUID> signalIds);
 
   /**
    * task draft에 사용할 의미 있는 근거 연결만 같은 표시 순서로 제한 조회합니다. PostgreSQL text가 허용하지 않는 null 문자를 제외한 {@code
