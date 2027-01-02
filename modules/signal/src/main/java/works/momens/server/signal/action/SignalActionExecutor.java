@@ -21,8 +21,9 @@ import works.momens.server.signal.SignalReader;
  * Signal action의 원자 쓰기 트랜잭션.
  *
  * <p>convert-to-task는 {@code tasks insert + signal_actions insert + outbox_events insert(2건: task
- * 생성이 남기는 task.created, 이 메서드가 남기는 signal.converted_to_task)}, dismiss는 {@code signal_actions
- * insert + outbox_events insert(signal.dismissed)}를 한 트랜잭션에 커밋한다(CO-6). facade({@link
+ * 생성이 남기는 task.created, 이 메서드가 남기는 signal.converted_to_task)}, dismiss와 review는 {@code
+ * signal_actions insert + outbox_events insert(signal.dismissed, signal.reviewed)}를 한 트랜잭션에
+ * 커밋한다(CO-6). review로 처리된 Signal을 convert하거나 dismiss하면 기존 행을 바꾼다. facade({@link
  * SignalActionServiceImpl})와 빈을 분리해 self-invocation 없이 {@code @Transactional} 프록시가 걸리게 한다.
  *
  * <p>비동기 생성이 활성이면 여기에 Minsu 생성 원장 적재가 더해진다(MOM-0818). 같은 트랜잭션이므로 롤백되면 원장도 함께 사라지고, scheduler는 커밋된
@@ -37,6 +38,8 @@ class SignalActionExecutor {
   private static final String EVENT_SIGNAL_CONVERTED_TO_TASK = "signal.converted_to_task";
 
   private static final String EVENT_SIGNAL_DISMISSED = "signal.dismissed";
+
+  private static final String EVENT_SIGNAL_REVIEWED = "signal.reviewed";
 
   private final SignalActionRepository signalActionRepository;
   private final TaskWriter taskWriter;
@@ -63,14 +66,7 @@ class SignalActionExecutor {
     // fallback)과 짝이 맞지 않는 ready가 나올 수 있다.
     DraftStatus draftStatus =
         taskDraftGenerator.enroll(prepared, created.id(), created.workspaceId());
-    signalActionRepository.save(
-        SignalAction.builder()
-            .workspaceId(signal.workspaceId())
-            .signalId(signal.id())
-            .actionType(SignalActionType.CONVERT_TO_TASK.value())
-            .resultTaskId(created.id())
-            .processedByUserId(userId)
-            .build());
+    save(signal, SignalActionType.CONVERT_TO_TASK, created.id(), userId);
     outboxAppender.append(
         signal.workspaceId(),
         AGGREGATE_SIGNAL,
@@ -87,13 +83,7 @@ class SignalActionExecutor {
 
   @Transactional
   SignalActionResult dismiss(SignalReader.Snapshot signal, UUID userId) {
-    signalActionRepository.save(
-        SignalAction.builder()
-            .workspaceId(signal.workspaceId())
-            .signalId(signal.id())
-            .actionType(SignalActionType.DISMISS.value())
-            .processedByUserId(userId)
-            .build());
+    save(signal, SignalActionType.DISMISS, null, userId);
     outboxAppender.append(
         signal.workspaceId(),
         AGGREGATE_SIGNAL,
@@ -102,4 +92,34 @@ class SignalActionExecutor {
         Map.of());
     return new SignalActionResult(signal.id(), SignalActionType.DISMISS.value(), true, null);
   }
+
+  @Transactional
+  SignalActionResult review(SignalReader.Snapshot signal, UUID userId) {
+    save(signal, SignalActionType.REVIEW, null, userId);
+    outboxAppender.append(
+        signal.workspaceId(),
+        AGGREGATE_SIGNAL,
+        signal.id().toString(),
+        EVENT_SIGNAL_REVIEWED,
+        Map.of());
+    return new SignalActionResult(signal.id(), SignalActionType.REVIEW.value(), true, null);
+  }
+
+  private void save(
+      SignalReader.Snapshot signal, SignalActionType type, UUID resultTaskId, UUID userId) {
+    int saved =
+        signalActionRepository.saveOrReplaceReview(
+            UUID.randomUUID(),
+            signal.workspaceId(),
+            signal.id(),
+            type.value(),
+            resultTaskId,
+            userId);
+    if (saved == 0) {
+      throw new AlreadyProcessedException();
+    }
+  }
+
+  /** 다른 요청이 먼저 처리해 기록을 저장하지 못했습니다. 같은 트랜잭션에서 만든 task와 이벤트를 롤백하려고 예외로 알립니다. */
+  static class AlreadyProcessedException extends RuntimeException {}
 }

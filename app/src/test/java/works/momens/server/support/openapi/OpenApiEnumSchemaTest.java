@@ -45,6 +45,8 @@ class OpenApiEnumSchemaTest {
           "/components/schemas/ConvertToTaskSignal/properties/action",
           new StoredColumn("signal_actions", "action_type"),
           "/components/schemas/DismissSignal/properties/action",
+          new StoredColumn("signal_actions", "action_type"),
+          "/components/schemas/ReviewSignal/properties/action",
           new StoredColumn("signal_actions", "action_type"));
 
   private static List<EnumProperty> properties;

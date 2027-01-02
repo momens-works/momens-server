@@ -120,7 +120,8 @@ class MinsuContextTest {
                   "works\\.momens\\.server\\.minsu\\.MinsuModuleTestApplication"
                       + "|works\\.momens\\.server\\.minsu\\.MinsuLlmTestFixture.*"
                       + "|works\\.momens\\.server\\.minsu\\.draft\\.ledger\\..*"
-                      + "|works\\.momens\\.server\\.minsu\\.digest\\..*"))
+                      + "|works\\.momens\\.server\\.minsu\\.digest\\..*"
+                      + "|works\\.momens\\.server\\.minsu\\.urgency\\..*"))
   static class TestApplication {
 
     @Bean

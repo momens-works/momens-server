@@ -17,9 +17,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
-import org.springframework.dao.DataIntegrityViolationException;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.minsu.DraftStatus;
@@ -334,8 +335,8 @@ class SignalActionServiceImplTest {
   }
 
   @Test
-  @DisplayName("replay 대상 task가 존재하지 않으면 진단 메시지를 담은 IllegalStateException을 던진다")
-  void throwsIllegalStateWhenReplayTaskMissing() {
+  @DisplayName("전환한 task가 삭제됐으면 convert 재요청에 SIGNAL_INVALID_STATE를 던진다")
+  void throwsInvalidStateWhenConvertedTaskDeleted() {
     when(signalReader.findLive(SIGNAL_ID)).thenReturn(Optional.of(snapshot()));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
         .thenReturn(Optional.of(WorkspaceRole.MEMBER));
@@ -352,9 +353,9 @@ class SignalActionServiceImplTest {
     when(taskReader.findDetail(missingTaskId)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.convertToTask(SIGNAL_ID, USER_ID))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining(SIGNAL_ID.toString())
-        .hasMessageContaining(missingTaskId.toString());
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(SignalErrorCode.SIGNAL_INVALID_STATE);
   }
 
   @Test
@@ -381,8 +382,8 @@ class SignalActionServiceImplTest {
   }
 
   @Test
-  @DisplayName("convertToTask 동시성 레이스로 제약 위반을 만나면 재조회해 기존 task로 replay한다")
-  void recoversFromRaceByReplayingAfterConvertConstraintViolation() {
+  @DisplayName("convertToTask보다 다른 요청이 먼저 처리했으면 재조회해 기존 task로 replay한다")
+  void replaysWhenAnotherConvertIsSavedFirst() {
     SignalReader.Snapshot signal = snapshot();
     when(signalReader.findLive(SIGNAL_ID)).thenReturn(Optional.of(signal));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
@@ -403,7 +404,7 @@ class SignalActionServiceImplTest {
     when(taskDraftGenerator.prepare(any()))
         .thenReturn(prepared("제목", TaskRole.PM, TaskPriority.MEDIUM));
     when(executor.convert(signal, USER_ID, prepared("제목", TaskRole.PM, TaskPriority.MEDIUM)))
-        .thenThrow(new DataIntegrityViolationException("unique violation"));
+        .thenThrow(new SignalActionExecutor.AlreadyProcessedException());
     when(taskReader.findDetail(taskId))
         .thenReturn(
             Optional.of(
@@ -454,8 +455,8 @@ class SignalActionServiceImplTest {
   }
 
   @Test
-  @DisplayName("동시성 레이스로 executor가 제약 위반을 던지면 재조회해 replay한다")
-  void recoversFromRaceByReplayingAfterConstraintViolation() {
+  @DisplayName("dismiss보다 다른 요청이 먼저 처리했으면 재조회해 replay한다")
+  void replaysWhenAnotherDismissIsSavedFirst() {
     SignalReader.Snapshot signal = snapshot();
     when(signalReader.findLive(SIGNAL_ID)).thenReturn(Optional.of(signal));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
@@ -471,12 +472,69 @@ class SignalActionServiceImplTest {
         .thenReturn(Optional.empty())
         .thenReturn(Optional.of(racedRow));
     when(executor.dismiss(signal, USER_ID))
-        .thenThrow(new DataIntegrityViolationException("unique violation"));
+        .thenThrow(new SignalActionExecutor.AlreadyProcessedException());
 
     SignalActionResult result = service.dismiss(SIGNAL_ID, USER_ID);
 
     assertThat(result.created()).isFalse();
     assertThat(result.actionType()).isEqualTo("dismiss");
     verify(signalActionRepository, times(2)).findBySignalId(SIGNAL_ID);
+  }
+
+  @Test
+  @DisplayName("review로 처리된 Signal은 dismiss로 다시 처리한다")
+  void dismissesReviewedSignal() {
+    SignalReader.Snapshot signal = allowedSignal();
+    when(signalActionRepository.findBySignalId(SIGNAL_ID))
+        .thenReturn(Optional.of(existing("review")));
+    when(executor.dismiss(signal, USER_ID))
+        .thenReturn(new SignalActionResult(SIGNAL_ID, "dismiss", true, null));
+
+    assertThat(service.dismiss(SIGNAL_ID, USER_ID).created()).isTrue();
+  }
+
+  @Test
+  @DisplayName("review를 재요청하면 기존 결과를 replay한다")
+  void replaysReview() {
+    allowedSignal();
+    when(signalActionRepository.findBySignalId(SIGNAL_ID))
+        .thenReturn(Optional.of(existing("review")));
+
+    SignalActionResult result = service.review(SIGNAL_ID, USER_ID);
+
+    assertThat(result.created()).isFalse();
+    assertThat(result.actionType()).isEqualTo("review");
+    verify(executor, never()).review(any(), any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"dismiss", "convert_to_task"})
+  @DisplayName("dismiss하거나 전환한 Signal에 review를 요청하면 SIGNAL_INVALID_STATE를 던진다")
+  void rejectsReviewAfterFinalAction(String actionType) {
+    allowedSignal();
+    when(signalActionRepository.findBySignalId(SIGNAL_ID))
+        .thenReturn(Optional.of(existing(actionType)));
+
+    assertThatThrownBy(() -> service.review(SIGNAL_ID, USER_ID))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(SignalErrorCode.SIGNAL_INVALID_STATE);
+  }
+
+  private SignalReader.Snapshot allowedSignal() {
+    SignalReader.Snapshot signal = snapshot();
+    when(signalReader.findLive(SIGNAL_ID)).thenReturn(Optional.of(signal));
+    when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
+        .thenReturn(Optional.of(WorkspaceRole.MEMBER));
+    return signal;
+  }
+
+  private static SignalAction existing(String actionType) {
+    return SignalAction.builder()
+        .workspaceId(WORKSPACE_ID)
+        .signalId(SIGNAL_ID)
+        .actionType(actionType)
+        .processedByUserId(USER_ID)
+        .build();
   }
 }

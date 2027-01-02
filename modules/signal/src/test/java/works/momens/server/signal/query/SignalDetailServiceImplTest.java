@@ -13,6 +13,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -30,8 +32,8 @@ import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
 /**
- * Signal 상세 조립 검증. 접근 검사와 source hydrate(각각 mock), 근거의 의미 값(대상·변화·영향)과 정렬·원본 누락 제외, 처리·삭제된 Signal의
- * SIGNAL_NOT_FOUND를 실제 PostgreSQL(Testcontainers)로 확인합니다.
+ * Signal 상세 조립 검증. 접근 검사와 source hydrate(각각 mock), 근거의 의미 값(대상·변화·영향)과 정렬·원본 누락 제외, dismiss하거나 삭제된
+ * Signal의 SIGNAL_NOT_FOUND를 실제 PostgreSQL(Testcontainers)로 확인합니다.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -68,15 +70,28 @@ class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("이미 처리된 Signal은 SIGNAL_NOT_FOUND를 던진다")
-  void throwsSignalNotFoundWhenProcessed() {
+  @DisplayName("dismiss한 Signal은 SIGNAL_NOT_FOUND를 던진다")
+  void throwsSignalNotFoundWhenDismissed() {
     UUID signalId = insertSignal();
-    insertAction(signalId);
+    insertAction(signalId, "dismiss");
 
     assertThatThrownBy(() -> signalDetailService.getDetail(signalId, CALLER_ID))
         .isInstanceOf(BusinessException.class)
         .extracting(e -> ((BusinessException) e).getErrorCode())
         .isEqualTo(SignalErrorCode.SIGNAL_NOT_FOUND);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"review", "convert_to_task"})
+  @DisplayName("검토 완료하거나 전환한 Signal은 처리한 action과 함께 상세를 조회할 수 있다")
+  void returnsDetailWhenReviewed(String actionType) {
+    UUID signalId = insertSignal();
+    insertAction(signalId, actionType);
+    when(workspaceMembershipReader.roleOf(workspaceId, CALLER_ID))
+        .thenReturn(Optional.of(WorkspaceRole.MEMBER));
+
+    assertThat(signalDetailService.getDetail(signalId, CALLER_ID).processedAction())
+        .isEqualTo(actionType);
   }
 
   @Test
@@ -120,6 +135,7 @@ class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
 
     SignalDetail detail = signalDetailService.getDetail(signalId, CALLER_ID);
 
+    assertThat(detail.processedAction()).isNull();
     assertThat(detail.evidence())
         .extracting(SignalDetail.Evidence::sourceRefId)
         .containsExactly(ref0, ref1);
@@ -178,7 +194,7 @@ class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
     return id;
   }
 
-  private void insertAction(UUID signalId) {
+  private void insertAction(UUID signalId, String actionType) {
     entityManager
         .getEntityManager()
         .createNativeQuery(
@@ -187,7 +203,7 @@ class SignalDetailServiceImplTest extends AbstractPostgresIntegrationTest {
         .setParameter(1, UUID.randomUUID())
         .setParameter(2, workspaceId)
         .setParameter(3, signalId)
-        .setParameter(4, "dismiss")
+        .setParameter(4, actionType)
         .setParameter(5, UUID.randomUUID())
         .executeUpdate();
     entityManager.clear();

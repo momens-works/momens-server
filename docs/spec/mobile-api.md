@@ -78,11 +78,20 @@ workspace와 project 조회에 의존하지 않으므로, 프로젝트 조회에
 
 ## 시그널
 
-한 사용자가 처리한 시그널은 프로젝트의 모든 사용자 목록에서 빠집니다.
+시그널의 처리 상태는 프로젝트의 모든 사용자에게 똑같이 적용됩니다.
 
 ### GET /api/mobile/projects/{projectId}/signals
 
 `impact`는 목록 카드의 보조 문구로도 사용합니다.
+
+카드의 상대 시간은 앱이 `created_at`으로 렌더합니다. 「All」 칩을 선택하면 `type`을 보내지 않습니다.
+
+| 탭 | `status` | 숫자 |
+| --- | --- | --- |
+| 확인 필요 | `unprocessed` | `unprocessed_count` |
+| 검토 완료 | `reviewed` | `reviewed_count` |
+
+정렬은 「민수 시급도순」이 `urgency`, 「최신순」이 `latest`, 「오래된 순」이 `oldest`입니다.
 
 ### GET /api/mobile/signals/{signalId}
 
@@ -103,8 +112,8 @@ workspace와 project 조회에 의존하지 않으므로, 프로젝트 조회에
 
 ### GET /api/mobile/projects/{projectId}/brief
 
-브리프의 시그널 집계 기준은 시그널 탭(처리 대기)과 다릅니다. 시그널 탭은 프로젝트 단위로 누적된 미처리 시그널을
-보여주고, 브리프는 당일 생성분을 봅니다.
+브리프의 시그널 집계 기준은 시그널 탭과 다릅니다. 시그널 탭은 프로젝트에 누적된 시그널을 처리 상태별로 보여주고,
+브리프는 처리 상태와 관계없이 당일 생성분을 봅니다.
 
 type 칩의 `label`은 위 Signal 카테고리 표시와 같습니다.
 

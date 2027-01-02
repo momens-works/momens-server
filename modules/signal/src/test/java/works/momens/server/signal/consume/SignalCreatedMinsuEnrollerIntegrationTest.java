@@ -9,10 +9,12 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -34,6 +36,8 @@ import works.momens.server.common.persistence.JpaAuditingConfig;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.minsu.SignalDigestGenerator;
 import works.momens.server.minsu.SignalDigestInput;
+import works.momens.server.minsu.SignalUrgencyEvaluator;
+import works.momens.server.minsu.SignalUrgencyInput;
 import works.momens.server.outbox.OutboxEventReader;
 import works.momens.server.outbox.OutboxEventView;
 import works.momens.server.signal.SignalReader;
@@ -42,8 +46,8 @@ import works.momens.server.signal.SignalReader;
     includeFilters =
         @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = SignalReader.class))
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({JpaAuditingConfig.class, SignalCreatedDigestEnroller.class})
-class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegrationTest {
+@Import({JpaAuditingConfig.class, SignalCreatedMinsuEnroller.class})
+class SignalCreatedMinsuEnrollerIntegrationTest extends AbstractPostgresIntegrationTest {
 
   private static final UUID WORKSPACE_ID = UUID.randomUUID();
   private static final UUID PROJECT_ID = UUID.randomUUID();
@@ -51,11 +55,12 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
   private static final Instant DEC_3_FROM = Instant.parse("2026-12-02T21:00:00Z");
   private static final Instant DEC_3_TO = Instant.parse("2026-12-03T21:00:00Z");
 
-  @Autowired private SignalCreatedDigestEnroller enroller;
+  @Autowired private SignalCreatedMinsuEnroller enroller;
   @Autowired private JdbcClient jdbcClient;
 
   @MockitoBean private OutboxEventReader outboxEventReader;
   @MockitoBean private SignalDigestGenerator signalDigestGenerator;
+  @MockitoBean private SignalUrgencyEvaluator signalUrgencyEvaluator;
 
   @BeforeEach
   void insertWorkspace() {
@@ -77,7 +82,7 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
     jdbcClient.sql("DELETE FROM workspaces WHERE id = ?").param(WORKSPACE_ID).update();
     jdbcClient
         .sql("DELETE FROM signal_consumer_offsets WHERE consumer_name = ?")
-        .param(SignalCreatedDigestEnroller.CONSUMER_NAME)
+        .param(SignalCreatedMinsuEnroller.CONSUMER_NAME)
         .update();
   }
 
@@ -123,7 +128,7 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
   }
 
   @Test
-  @DisplayName("시그널 생성 이외의 이벤트로는 요약 문단 생성을 요청하지 않는다")
+  @DisplayName("시그널 생성 이외의 이벤트로는 요약 문단 생성과 시급도 평가를 요청하지 않는다")
   void skipsEventsOtherThanSignalCreated() {
     UUID signal = insertSignal("처리된 시그널", Instant.parse("2026-12-03T01:00:00Z"), null);
     stubEvents(
@@ -133,6 +138,47 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
     enroller.enroll();
 
     assertThat(enrolledInputs()).isEmpty();
+    verifyNoInteractions(signalUrgencyEvaluator);
+  }
+
+  @Test
+  @DisplayName("생성된 시그널마다 한국 시간의 생성 시각과 근거를 포함해 시급도 평가를 접수한다")
+  void enrollsUrgencyForEachSignal() {
+    UUID first = insertSignal("첫 시그널", Instant.parse("2026-12-03T01:00:00Z"), null);
+    UUID second = insertSignal("둘째 시그널", Instant.parse("2026-12-03T02:00:00Z"), null);
+    jdbcClient
+        .sql(
+            "INSERT INTO signal_evidence (workspace_id, signal_id, source_ref_id, sort_order,"
+                + " target, \"change\", impact) VALUES (?, ?, ?, 0, '대상', '변화', '영향')")
+        .params(WORKSPACE_ID, first, UUID.randomUUID())
+        .update();
+    stubEvents(signalCreated(1L, first), signalCreated(2L, second));
+
+    enroller.enroll();
+
+    verify(signalUrgencyEvaluator)
+        .enroll(
+            urgencyInput(
+                first,
+                "2026-12-03T10:00:00+09:00",
+                "첫 시그널",
+                List.of(new SignalUrgencyInput.Evidence("대상", "변화", "영향"))));
+    verify(signalUrgencyEvaluator)
+        .enroll(urgencyInput(second, "2026-12-03T11:00:00+09:00", "둘째 시그널", List.of()));
+  }
+
+  private static SignalUrgencyInput urgencyInput(
+      UUID signalId, String createdAt, String title, List<SignalUrgencyInput.Evidence> evidence) {
+    return new SignalUrgencyInput(
+        WORKSPACE_ID,
+        signalId,
+        new SignalUrgencyInput.Signal(
+            OffsetDateTime.parse(createdAt),
+            "risk",
+            title,
+            title + " 설명",
+            title + " 영향",
+            evidence));
   }
 
   @Test
@@ -141,7 +187,7 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
   void reEnrollsSameInputAfterEnrollFailure() {
     jdbcClient
         .sql("INSERT INTO signal_consumer_offsets (consumer_name, last_outbox_id) VALUES (?, 0)")
-        .param(SignalCreatedDigestEnroller.CONSUMER_NAME)
+        .param(SignalCreatedMinsuEnroller.CONSUMER_NAME)
         .update();
     UUID signal = insertSignal("실패 후 재시도", Instant.parse("2026-12-03T01:00:00Z"), null);
     stubEvents(signalCreated(1L, signal));
@@ -200,7 +246,7 @@ class SignalCreatedDigestEnrollerIntegrationTest extends AbstractPostgresIntegra
   private long lastOutboxId() {
     return jdbcClient
         .sql("SELECT last_outbox_id FROM signal_consumer_offsets WHERE consumer_name = ?")
-        .param(SignalCreatedDigestEnroller.CONSUMER_NAME)
+        .param(SignalCreatedMinsuEnroller.CONSUMER_NAME)
         .query(Long.class)
         .single();
   }

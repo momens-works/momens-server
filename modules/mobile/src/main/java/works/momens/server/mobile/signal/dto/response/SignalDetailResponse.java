@@ -16,7 +16,13 @@ public record SignalDetailResponse(
     @Schema(description = "Signal 전체가 프로젝트에 미칠 영향 요약. 미생산 시 null입니다.", nullable = true)
         String impact,
     List<EvidenceResponse> evidence,
-    @Schema(description = "민수 제안. 미생산 시 null입니다.", nullable = true) String minsuSuggestion) {
+    @Schema(description = "민수 제안. 미생산 시 null입니다.", nullable = true) String minsuSuggestion,
+    @Schema(
+            description =
+                "처리한 action입니다. 처리하지 않은 시그널은 null, 검토 완료한 시그널은 review, 작업으로 전환한 시그널은 convert_to_task입니다.",
+            example = "review",
+            nullable = true)
+        String processedAction) {
 
   public record EvidenceResponse(
       UUID sourceRefId,
@@ -41,7 +47,8 @@ public record SignalDetailResponse(
         detail.title(),
         detail.impact(),
         toEvidenceList(detail),
-        detail.minsuSuggestion());
+        detail.minsuSuggestion(),
+        detail.processedAction());
   }
 
   private static List<EvidenceResponse> toEvidenceList(SignalDetail detail) {

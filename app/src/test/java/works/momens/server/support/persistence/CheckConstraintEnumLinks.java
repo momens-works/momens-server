@@ -9,6 +9,7 @@ import java.util.function.Function;
 import works.momens.server.mcp.grant.McpScope;
 import works.momens.server.memory.ConfirmedMemoryStatus;
 import works.momens.server.memory.MemoryCandidateStatus;
+import works.momens.server.minsu.SignalUrgency;
 import works.momens.server.notification.PushInstallationPlatform;
 import works.momens.server.project.blocker.BlockedEntityType;
 import works.momens.server.project.blocker.BlockerStatus;
@@ -208,6 +209,16 @@ public final class CheckConstraintEnumLinks {
               "minsu_signal_digest_generations",
               "completion_reason",
               internalEnumValues("works.momens.server.minsu.digest.CompletionReason", "value"),
+              IntendedDifference.NONE),
+          new EnumLink(
+              "minsu_signal_urgency_evaluations",
+              "urgency",
+              storedValues(SignalUrgency.values(), SignalUrgency::value),
+              IntendedDifference.NONE),
+          new EnumLink(
+              "minsu_signal_urgency_evaluations",
+              "status",
+              internalEnumValues("works.momens.server.minsu.urgency.EvaluationStatus", "value"),
               IntendedDifference.NONE),
           new EnumLink(
               "mcp_grants",

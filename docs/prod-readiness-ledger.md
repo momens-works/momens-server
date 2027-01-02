@@ -55,7 +55,7 @@ CI가 실제 Secret·ConfigMap의 존재나 값을 조회해 증명하지는 않
 | 의무 | 현재 상태 | 확인 근거·다음 행동 |
 | --- | --- | --- |
 | FCM 프로젝트·ADC 자격증명 | `비활성` | push 기본값은 꺼져 있습니다. 활성화할 때 [FCM 활성화 전 확인](#fcm-활성화-전-확인)의 프로젝트·권한·인증 연결을 검증합니다 |
-| Minsu GCP 프로젝트·리전·ADC | `비활성` | task draft, 비동기 enroll/drain, 시그널 요약 문단 생성은 기본적으로 비활성화되어 있습니다. 활성화 조건은 [Minsu 활성화와 복구](#minsu-활성화와-복구)를 따릅니다. |
+| Minsu GCP 프로젝트·리전·ADC | `비활성` | task draft, 비동기 enroll/drain, 시그널 요약 문단 생성, 시그널 시급도 평가는 기본적으로 비활성화되어 있습니다. 활성화 조건은 [Minsu 활성화와 복구](#minsu-활성화와-복구)를 따릅니다. |
 | Apple 로그인 키, refresh token 암호화 키, 계정 알림 수신 주소 | `비활성` | Apple 로그인과 계정 변경 알림 처리를 활성화하려면 `MOMENS_AUTH_APPLE_CLIENT_ID`, `MOMENS_AUTH_APPLE_TEAM_ID`, `MOMENS_AUTH_APPLE_KEY_ID`, `MOMENS_AUTH_APPLE_PRIVATE_KEY`, `MOMENS_AUTH_APPLE_TOKEN_KEY`를 모두 등록해야 합니다. 설정 완료 후 실제 Apple 계정으로 정상적으로 로그인할 수 있는지, 그 계정으로 탈퇴하면 `apple token revoked` 로그가 남고 Apple 계정 설정의 연결된 앱 목록에서 모먼스가 사라지는지 확인합니다. `apple token revocation failed` 로그가 반복되면 탈퇴 후 30일 안에 Apple 설정값과 암호화 키를 바로잡습니다. 30일이 지나면 토큰을 지우므로 더는 폐기할 수 없습니다. 암호화 키를 분실하거나 변경하면 기존에 저장된 refresh token을 복호화할 수 없으므로 안전하게 보관합니다. Apple 개발자 계정의 primary App ID에 알림 수신 주소 `https://api.momens.works/api/auth/apple/notifications`를 등록합니다. 등록한 뒤 실제 Apple 계정에서 모먼스 연결을 해제하여 서버에 세션 폐기 로그가 남고 기존 세션의 토큰 재발급이 거부되는지 확인합니다. 서버는 `application/json`이 아닌 요청을 HTTP 415로 거부하므로, 실제 Apple 서버에서 전송하는 알림의 Content-Type이 서버의 요청 형식과 호환되는지도 확인합니다. 주소를 등록하지 않아도 오류가 발생하지 않으므로 알림이 수신되지 않는 상태를 알아차리기 어렵습니다. |
 | 웹 Apple 로그인 Services ID와 Redirect URI | `비활성` | 웹 Apple 로그인을 활성화하려면 위 항목의 환경 변수 5개와 함께 `MOMENS_AUTH_APPLE_WEB_CLIENT_ID`와 `MOMENS_AUTH_APPLE_WEB_REDIRECT_URI`를 등록해야 합니다. Apple 개발자 계정에서 Services ID를 iOS 앱의 primary App ID에 연결하고, Return URL에 `https://api.momens.works/api/auth/apple/callback`을 등록합니다. 설정이 누락되면 웹 Apple 로그인만 실패하며, 웹 Google 로그인과 iOS 앱의 Apple 로그인에는 영향을 주지 않습니다. 설정 완료 후 실제 Apple 계정으로 웹에 로그인할 수 있는지 확인합니다. |
 
@@ -277,3 +277,8 @@ producer를 활성화하면 건너뛴 이벤트가 나중에 자동 재소비되
 - LLM 배포 설정 오류로 인해 기존에 접수된 생성 요청이 유실되지 않도록 설정이 복구될 때까지 생성 요청을 유지합니다. 설정의 유효성은 `momens.minsu.llm.config.valid` 지표의 `use.case=signal_digest` 시계열을 통해 확인할 수 있습니다.
 - 실행 설정의 유효성 조건을 충족하지 않으면 애플리케이션 기동에 실패합니다. 실행 설정의 유효성 조건은 task draft 비동기 생성과 함께 쓰는 [LlmExecutionProperties](../modules/minsu/src/main/java/works/momens/server/minsu/llm/LlmExecutionProperties.java)에, 값은 [application.yml](../app/src/main/resources/application.yml)의 `momens.minsu.signal-digest.execution`에 있습니다. 현재는 task draft 비동기 생성과 동일한 잠정값을 사용하며, 운영 환경의 생성 지표를 바탕으로 적정성을 검토합니다.
 - prod 환경에서 요약 문단 생성 기능을 활성화하기 전에 [활성화와 rollback](#활성화와-rollback)에 명시된 모델 lifecycle 확인과 데이터 레지던시 정책 결정을 완료해야 합니다. 현재는 task draft와 동일한 모델 및 location을 사용하므로 동일한 활성화 전제 조건을 적용합니다.
+
+### 시그널 시급도 평가
+
+- `momens.minsu.signal-urgency.enabled` 설정으로 평가 접수와 실행을 함께 제어합니다. 비활성화된 기간에 생성된 시그널은 활성화한 뒤에도 평가하지 않고 보통으로 정렬합니다.
+- LLM 설정 오류 시의 동작, 실행 설정의 유효성 조건, prod 활성화 전제 조건은 [시그널 요약 문단 생성](#시그널-요약-문단-생성)과 같습니다. 설정의 유효성은 `use.case=signal_urgency` 시계열로 확인합니다.

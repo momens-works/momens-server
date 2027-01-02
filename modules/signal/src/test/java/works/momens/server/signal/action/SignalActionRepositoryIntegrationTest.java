@@ -3,11 +3,14 @@ package works.momens.server.signal.action;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -79,5 +82,86 @@ class SignalActionRepositoryIntegrationTest extends AbstractPostgresIntegrationT
                     .processedByUserId(USER_ID)
                     .build()))
         .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  @DisplayName("처리 기록이 없으면 새로 저장한다")
+  void savesWhenNotProcessed() {
+    UUID taskId = UUID.randomUUID();
+
+    assertThat(saveOrReplaceReview("convert_to_task", taskId, USER_ID)).isEqualTo(1);
+
+    SignalAction action = signalActionRepository.findBySignalId(SIGNAL_ID).orElseThrow();
+    assertThat(action.getWorkspaceId()).isEqualTo(workspaceId);
+    assertThat(action.getActionType()).isEqualTo("convert_to_task");
+    assertThat(action.getResultTaskId()).isEqualTo(taskId);
+    assertThat(action.getProcessedByUserId()).isEqualTo(USER_ID);
+    assertThat(action.getProcessedAt()).isNotNull();
+    assertThat(action.getCreatedAt()).isNotNull();
+    assertThat(action.getUpdatedAt()).isNotNull();
+  }
+
+  @Test
+  @DisplayName("review 기록은 다른 action으로 바꾸고 task, 처리자, 시각을 갱신한다")
+  void replacesReview() {
+    saveAction("review");
+    Instant past = Instant.parse("2027-01-01T00:00:00Z");
+    entityManager
+        .getEntityManager()
+        .createNativeQuery(
+            "UPDATE signal_actions SET processed_at = :past, updated_at = :past WHERE signal_id = :id")
+        .setParameter("past", past)
+        .setParameter("id", SIGNAL_ID)
+        .executeUpdate();
+    UUID taskId = UUID.randomUUID();
+    UUID otherUserId = UUID.randomUUID();
+
+    assertThat(saveOrReplaceReview("convert_to_task", taskId, otherUserId)).isEqualTo(1);
+
+    SignalAction action = signalActionRepository.findBySignalId(SIGNAL_ID).orElseThrow();
+    assertThat(action.getActionType()).isEqualTo("convert_to_task");
+    assertThat(action.getResultTaskId()).isEqualTo(taskId);
+    assertThat(action.getProcessedByUserId()).isEqualTo(otherUserId);
+    assertThat(action.getProcessedAt()).isAfter(past);
+    assertThat(action.getUpdatedAt()).isAfter(past);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "review, review",
+    "dismiss, review",
+    "dismiss, dismiss",
+    "dismiss, convert_to_task",
+    "convert_to_task, review",
+    "convert_to_task, dismiss",
+    "convert_to_task, convert_to_task"
+  })
+  @DisplayName("확정된 기록이나 review를 다시 review하는 요청은 기존 기록을 바꾸지 않는다")
+  void keepsExistingAction(String existing, String requested) {
+    saveAction(existing);
+
+    assertThat(saveOrReplaceReview(requested, null, UUID.randomUUID())).isZero();
+
+    SignalAction action = signalActionRepository.findBySignalId(SIGNAL_ID).orElseThrow();
+    assertThat(action.getActionType()).isEqualTo(existing);
+    assertThat(action.getProcessedByUserId()).isEqualTo(USER_ID);
+  }
+
+  private int saveOrReplaceReview(String actionType, UUID resultTaskId, UUID userId) {
+    int saved =
+        signalActionRepository.saveOrReplaceReview(
+            UUID.randomUUID(), workspaceId, SIGNAL_ID, actionType, resultTaskId, userId);
+    entityManager.clear();
+    return saved;
+  }
+
+  private void saveAction(String actionType) {
+    signalActionRepository.saveAndFlush(
+        SignalAction.builder()
+            .workspaceId(workspaceId)
+            .signalId(SIGNAL_ID)
+            .actionType(actionType)
+            .processedByUserId(USER_ID)
+            .build());
   }
 }

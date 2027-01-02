@@ -16,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import works.momens.server.auth.AccessTokenTestFactory;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.user.UserProfile;
@@ -102,7 +103,66 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("잘못된 목록 limit과 cursor는 해당 필드의 검증 오류를 반환한다")
+  @DisplayName("type과 sort로 목록을 좁히고 정렬하며, 전체 미처리 수와 근거 요약을 함께 반환한다")
+  void filtersAndSortsUnprocessedSignals() throws Exception {
+    UserProfile cheolsu = userService.findOrCreate("signals-it-filter@momens.works", "김철수", null);
+    UUID workspace = insertWorkspace("signals-filter");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-filter-project");
+    UUID first = insertSignal(workspace, project, "risk", "먼저 생긴 위험", null, null);
+    insertSignal(workspace, project, "change", "변화", null, null);
+    UUID last = insertSignal(workspace, project, "risk", "나중에 생긴 위험", null, null);
+    UUID sourceRef = insertSourceRef(workspace, "figma", "화면", null, "본문", "https://f/1");
+    insertEvidence(workspace, first, sourceRef, 0, "대상", "변화", "영향");
+
+    mockMvc
+        .perform(
+            get("/api/mobile/projects/{projectId}/signals", project)
+                .param("type", "risk")
+                .param("sort", "oldest")
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
+                .header("API-Version", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.unprocessed_count").value(3))
+        .andExpect(jsonPath("$.signals.length()").value(2))
+        .andExpect(jsonPath("$.signals[0].id").value(first.toString()))
+        .andExpect(jsonPath("$.signals[0].sources[0]").value("figma"))
+        .andExpect(jsonPath("$.signals[0].evidence_count").value(1))
+        .andExpect(jsonPath("$.signals[1].id").value(last.toString()))
+        .andExpect(jsonPath("$.signals[1].sources.length()").value(0))
+        .andExpect(jsonPath("$.signals[1].evidence_count").value(0));
+  }
+
+  @Test
+  @DisplayName("sort가 urgency이면 평가된 시급도가 높은 시그널부터 반환한다")
+  void sortsByUrgency() throws Exception {
+    UserProfile cheolsu = userService.findOrCreate("signals-it-urgency@momens.works", "김철수", null);
+    UUID workspace = insertWorkspace("signals-urgency");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-urgency-project");
+    UUID urgent = insertSignal(workspace, project, "risk", "급한 위험", null, null);
+    UUID unevaluated = insertSignal(workspace, project, "risk", "평가 전", null, null);
+    jdbcTemplate.update(
+        "INSERT INTO minsu_signal_urgency_evaluations (id, workspace_id, signal_id, input_snapshot,"
+            + " urgency, status, next_attempt_at)"
+            + " VALUES (?, ?, ?, '{}', 'high', 'evaluated', NOW())",
+        UUID.randomUUID(),
+        workspace,
+        urgent);
+
+    mockMvc
+        .perform(
+            get("/api/mobile/projects/{projectId}/signals", project)
+                .param("sort", "urgency")
+                .header("Authorization", "Bearer " + accessTokens.issueAccessToken(cheolsu.id()))
+                .header("API-Version", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.signals[0].id").value(urgent.toString()))
+        .andExpect(jsonPath("$.signals[1].id").value(unevaluated.toString()));
+  }
+
+  @Test
+  @DisplayName("잘못된 목록 limit, cursor, status, type, sort는 해당 필드의 검증 오류를 반환한다")
   void invalidPaginationReturnsFieldDetails() throws Exception {
     UserProfile user = userService.findOrCreate("signals-invalid-page@momens.works", "사용자", null);
     UUID workspace = insertWorkspace("signals-invalid-page");
@@ -110,7 +170,14 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID project = insertProject(workspace, user.id(), "signals-invalid-page");
     String token = accessTokens.issueAccessToken(user.id());
 
-    for (String[] param : new String[][] {{"limit", "-1"}, {"cursor", "invalid"}}) {
+    for (String[] param :
+        new String[][] {
+          {"limit", "-1"},
+          {"cursor", "invalid"},
+          {"status", "invalid"},
+          {"type", "invalid"},
+          {"sort", "invalid"}
+        }) {
       mockMvc
           .perform(
               get("/api/mobile/projects/{projectId}/signals", project)
@@ -208,8 +275,8 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("이미 처리된 Signal의 상세를 조회하면 SIGNAL_NOT_FOUND를 반환한다")
-  void returnsNotFoundOnDetailForProcessedSignal() throws Exception {
+  @DisplayName("dismiss한 Signal의 상세를 조회하면 SIGNAL_NOT_FOUND를 반환한다")
+  void returnsNotFoundOnDetailForDismissedSignal() throws Exception {
     UserProfile cheolsu =
         userService.findOrCreate("signals-it-detail-processed@momens.works", "김철수", null);
     UUID workspace = insertWorkspace("signals-detail-processed");
@@ -378,6 +445,63 @@ class MobileSignalsIntegrationTest extends AbstractPostgresIntegrationTest {
                 .header("API-Version", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.signals.length()").value(0));
+  }
+
+  @Test
+  @DisplayName("review한 Signal은 검토 완료 목록으로 옮겨지고, 태스크로 전환해도 그 목록에 남는다")
+  void reviewMovesSignalToReviewedListAndAllowsConvert() throws Exception {
+    UserProfile cheolsu = userService.findOrCreate("signals-it-review@momens.works", "김철수", null);
+    UUID workspace = insertWorkspace("signals-review");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-review-project");
+    UUID signal = insertSignal(workspace, project, "risk", "이탈 가능성 발견", null, null);
+    String token = "Bearer " + accessTokens.issueAccessToken(cheolsu.id());
+
+    for (int i = 0; i < 2; i++) {
+      postAction(signal, "review", token)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.signal.action").value("review"));
+    }
+    expectReviewedOnly(project, signal, token);
+
+    postAction(signal, "convert-to-task", token).andExpect(status().isCreated());
+    expectReviewedOnly(project, signal, token);
+    mockMvc
+        .perform(
+            get("/api/mobile/signals/{signalId}", signal)
+                .header("Authorization", token)
+                .header("API-Version", "1"))
+        .andExpect(status().isOk());
+
+    postAction(signal, "review", token)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error.code").value("SIGNAL_INVALID_STATE"));
+    assertThat(
+            jdbcTemplate.queryForList(
+                "SELECT event_type FROM outbox_events WHERE aggregate_id = ? ORDER BY id",
+                String.class,
+                signal.toString()))
+        .containsExactly("signal.reviewed", "signal.converted_to_task");
+  }
+
+  private ResultActions postAction(UUID signalId, String action, String token) throws Exception {
+    return mockMvc.perform(
+        post("/api/mobile/signals/{signalId}/actions/{action}", signalId, action)
+            .header("Authorization", token)
+            .header("API-Version", "1"));
+  }
+
+  private void expectReviewedOnly(UUID projectId, UUID signalId, String token) throws Exception {
+    mockMvc
+        .perform(
+            get("/api/mobile/projects/{projectId}/signals", projectId)
+                .param("status", "reviewed")
+                .header("Authorization", token)
+                .header("API-Version", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.unprocessed_count").value(0))
+        .andExpect(jsonPath("$.reviewed_count").value(1))
+        .andExpect(jsonPath("$.signals[0].id").value(signalId.toString()));
   }
 
   @Test

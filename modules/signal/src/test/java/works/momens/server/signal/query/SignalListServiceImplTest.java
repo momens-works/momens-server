@@ -2,9 +2,13 @@ package works.momens.server.signal.query;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,11 +26,19 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
+import works.momens.server.minsu.SignalUrgency;
+import works.momens.server.minsu.SignalUrgencyReader;
 import works.momens.server.project.core.ProjectErrorCode;
 import works.momens.server.project.core.ProjectReader;
+import works.momens.server.signal.SignalListPage;
 import works.momens.server.signal.SignalListService;
+import works.momens.server.signal.SignalListStatus;
+import works.momens.server.signal.SignalSort;
 import works.momens.server.signal.SignalSummary;
 import works.momens.server.signal.SignalSummaryPage;
+import works.momens.server.signal.SignalType;
+import works.momens.server.source.SourceRefReader;
+import works.momens.server.source.SourceRefView;
 import works.momens.server.workspace.WorkspaceSeedSql;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceRole;
@@ -54,6 +66,8 @@ class SignalListServiceImplTest extends AbstractPostgresIntegrationTest {
 
   @MockitoBean private ProjectReader projectReader;
   @MockitoBean private WorkspaceMembershipReader workspaceMembershipReader;
+  @MockitoBean private SourceRefReader sourceRefReader;
+  @MockitoBean private SignalUrgencyReader signalUrgencyReader;
 
   private static final UUID PROJECT_ID = UUID.randomUUID();
   private static final UUID CALLER_ID = UUID.randomUUID();
@@ -66,7 +80,15 @@ class SignalListServiceImplTest extends AbstractPostgresIntegrationTest {
   void throwsProjectNotFoundWhenProjectMissing() {
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> signalListService.listUnprocessed(PROJECT_ID, CALLER_ID, null, 5))
+    assertThatThrownBy(() ->
+            signalListService.listByStatus(
+                PROJECT_ID,
+                CALLER_ID,
+                SignalListStatus.UNPROCESSED,
+                null,
+                SignalSort.LATEST,
+                null,
+                5))
         .isInstanceOf(BusinessException.class)
         .extracting(e -> ((BusinessException) e).getErrorCode())
         .isEqualTo(ProjectErrorCode.PROJECT_NOT_FOUND);
@@ -78,7 +100,15 @@ class SignalListServiceImplTest extends AbstractPostgresIntegrationTest {
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(workspaceId));
     when(workspaceMembershipReader.roleOf(workspaceId, CALLER_ID)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> signalListService.listUnprocessed(PROJECT_ID, CALLER_ID, null, 5))
+    assertThatThrownBy(() ->
+            signalListService.listByStatus(
+                PROJECT_ID,
+                CALLER_ID,
+                SignalListStatus.UNPROCESSED,
+                null,
+                SignalSort.LATEST,
+                null,
+                5))
         .isInstanceOf(BusinessException.class)
         .extracting(e -> ((BusinessException) e).getErrorCode())
         .isEqualTo(CommonErrorCode.AUTH_FORBIDDEN);
@@ -110,13 +140,24 @@ class SignalListServiceImplTest extends AbstractPostgresIntegrationTest {
             null,
             Instant.parse("2026-07-04T00:00:00Z"));
 
-    SignalSummaryPage first = signalListService.listUnprocessed(PROJECT_ID, CALLER_ID, null, 2);
-    assertThat(first.items()).extracting(SignalSummary::id).containsExactly(newest, middle);
+    SignalListPage first =
+        signalListService.listByStatus(
+            PROJECT_ID, CALLER_ID, SignalListStatus.UNPROCESSED, null, SignalSort.LATEST, null, 2);
+    assertThat(idsOf(first)).containsExactly(newest, middle);
+    assertThat(first.unprocessedCount()).isEqualTo(3);
     assertThat(first.nextCursor()).isNotNull();
 
-    SignalSummaryPage second =
-        signalListService.listUnprocessed(PROJECT_ID, CALLER_ID, first.nextCursor(), 2);
+    SignalListPage second =
+        signalListService.listByStatus(
+            PROJECT_ID,
+            CALLER_ID,
+            SignalListStatus.UNPROCESSED,
+            null,
+            SignalSort.LATEST,
+            first.nextCursor(),
+            2);
     assertThat(second.items())
+        .extracting(SignalListPage.Item::summary)
         .containsExactly(
             new SignalSummary(
                 oldest,
@@ -125,6 +166,103 @@ class SignalListServiceImplTest extends AbstractPostgresIntegrationTest {
                 "요약 필드 매핑 확인용 영향",
                 "요약 필드 매핑 확인용 Minsu 제안"));
     assertThat(second.nextCursor()).isNull();
+    assertThat(second.unprocessedCount()).isEqualTo(3);
+  }
+
+  @Test
+  @DisplayName("type을 지정하면 다음 페이지에도 같은 type만 담고, 미처리 수는 전체를 센다")
+  void filtersUnprocessedByTypeAcrossPages() {
+    allowMember();
+    UUID older = insertSignal("risk", "위험 1", null, null, Instant.parse("2026-07-01T00:00:00Z"));
+    insertSignal("change", "변화", null, null, Instant.parse("2026-07-02T00:00:00Z"));
+    UUID newer = insertSignal("risk", "위험 2", null, null, Instant.parse("2026-07-03T00:00:00Z"));
+    insertSignal("question", "질문", null, null, Instant.parse("2026-07-04T00:00:00Z"));
+
+    SignalListPage first =
+        signalListService.listByStatus(
+            PROJECT_ID,
+            CALLER_ID,
+            SignalListStatus.UNPROCESSED,
+            SignalType.RISK,
+            SignalSort.LATEST,
+            null,
+            1);
+    SignalListPage second =
+        signalListService.listByStatus(
+            PROJECT_ID,
+            CALLER_ID,
+            SignalListStatus.UNPROCESSED,
+            SignalType.RISK,
+            SignalSort.LATEST,
+            first.nextCursor(),
+            1);
+
+    assertThat(idsOf(first)).containsExactly(newer);
+    assertThat(idsOf(second)).containsExactly(older);
+    assertThat(second.nextCursor()).isNull();
+    assertThat(first.unprocessedCount()).isEqualTo(4);
+  }
+
+  @Test
+  @DisplayName("오래된 순으로 끝까지 조회하면 생성 시각이 같은 Signal도 빠지거나 겹치지 않는다")
+  void pagesUnprocessedOldestFirstWithoutGaps() {
+    allowMember();
+    Instant sameInstant = Instant.parse("2026-07-02T00:00:00Z");
+    UUID newest = insertSignal("risk", "최신", null, null, Instant.parse("2026-07-03T00:00:00Z"));
+    List<UUID> tied =
+        Stream.of("동률 A", "동률 B", "동률 C")
+            .map(title -> insertSignal("risk", title, null, null, sameInstant))
+            .sorted(Comparator.comparing(UUID::toString))
+            .toList();
+    UUID oldest = insertSignal("risk", "최고령", null, null, Instant.parse("2026-07-01T00:00:00Z"));
+
+    List<UUID> collected = new ArrayList<>();
+    String cursor = null;
+    do {
+      SignalListPage page =
+          signalListService.listByStatus(
+              PROJECT_ID,
+              CALLER_ID,
+              SignalListStatus.UNPROCESSED,
+              null,
+              SignalSort.OLDEST,
+              cursor,
+              2);
+      collected.addAll(idsOf(page));
+      cursor = page.nextCursor();
+    } while (cursor != null);
+
+    assertThat(collected).containsExactly(oldest, tied.get(0), tied.get(1), tied.get(2), newest);
+  }
+
+  @Test
+  @DisplayName("근거의 출처는 표시 순서대로 중복 없이 담고, 근거 수에서 원본이 없는 근거를 제외한다")
+  void summarizesEvidencePerSignal() {
+    allowMember();
+    UUID bare = insertSignal("risk", "근거 없음", null, null, Instant.parse("2026-07-01T00:00:00Z"));
+    UUID backed = insertSignal("risk", "근거 있음", null, null, Instant.parse("2026-07-02T00:00:00Z"));
+    UUID slack1 = UUID.randomUUID();
+    UUID figma = UUID.randomUUID();
+    UUID slack2 = UUID.randomUUID();
+    insertEvidence(backed, figma, 1);
+    insertEvidence(backed, slack1, 0);
+    insertEvidence(backed, slack2, 2);
+    insertEvidence(backed, UUID.randomUUID(), 3);
+    when(sourceRefReader.findByIds(eq(workspaceId), any()))
+        .thenReturn(
+            List.of(
+                sourceRef(figma, "figma"), sourceRef(slack2, "slack"), sourceRef(slack1, "slack")));
+
+    SignalListPage page =
+        signalListService.listByStatus(
+            PROJECT_ID, CALLER_ID, SignalListStatus.UNPROCESSED, null, SignalSort.LATEST, null, 5);
+
+    assertThat(idsOf(page)).containsExactly(backed, bare);
+    assertThat(page.items().get(0).createdAt()).isEqualTo(Instant.parse("2026-07-02T00:00:00Z"));
+    assertThat(page.items().get(0).sources()).containsExactly("slack", "figma");
+    assertThat(page.items().get(0).evidenceCount()).isEqualTo(3);
+    assertThat(page.items().get(1).sources()).isEmpty();
+    assertThat(page.items().get(1).evidenceCount()).isZero();
   }
 
   @Test
@@ -295,6 +433,113 @@ class SignalListServiceImplTest extends AbstractPostgresIntegrationTest {
         .containsOnly(Map.entry("decision", 2L), Map.entry("change", 1L), Map.entry("risk", 1L));
   }
 
+  @Test
+  @DisplayName("검토 완료 목록은 검토하거나 전환한 Signal만 담고, 삭제한 Signal은 어느 개수에도 세지 않는다")
+  void listsReviewedSignalsWithoutDismissed() {
+    allowMember();
+    insertSignal("risk", "미처리", null, null, Instant.parse("2026-07-01T00:00:00Z"));
+    UUID reviewed = insertSignal("risk", "검토", null, null, Instant.parse("2026-07-02T00:00:00Z"));
+    UUID converted =
+        insertSignal("change", "전환", null, null, Instant.parse("2026-07-03T00:00:00Z"));
+    UUID dismissed = insertSignal("risk", "삭제", null, null, Instant.parse("2026-07-04T00:00:00Z"));
+    insertAction(reviewed, "review");
+    insertAction(converted, "convert_to_task");
+    insertAction(dismissed, "dismiss");
+
+    SignalListPage all =
+        signalListService.listByStatus(
+            PROJECT_ID, CALLER_ID, SignalListStatus.REVIEWED, null, SignalSort.LATEST, null, 5);
+    SignalListPage risks =
+        signalListService.listByStatus(
+            PROJECT_ID,
+            CALLER_ID,
+            SignalListStatus.REVIEWED,
+            SignalType.RISK,
+            SignalSort.LATEST,
+            null,
+            5);
+
+    assertThat(idsOf(all)).containsExactly(converted, reviewed);
+    assertThat(idsOf(risks)).containsExactly(reviewed);
+    assertThat(risks.unprocessedCount()).isEqualTo(1);
+    assertThat(risks.reviewedCount()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("시급도순은 높은 시급도부터 담고, 평가되지 않은 Signal은 보통으로 보며, 같은 시급도는 최신순으로 정렬한다")
+  void pagesByUrgencyThenLatest() {
+    allowMember();
+    UUID high = insertSignal("risk", "높음", null, null, Instant.parse("2026-07-01T00:00:00Z"));
+    UUID medium = insertSignal("risk", "보통", null, null, Instant.parse("2026-07-02T00:00:00Z"));
+    UUID unevaluated =
+        insertSignal("risk", "평가 전", null, null, Instant.parse("2026-07-03T00:00:00Z"));
+    UUID low = insertSignal("risk", "낮음", null, null, Instant.parse("2026-07-04T00:00:00Z"));
+    when(signalUrgencyReader.findBySignalIds(eq(workspaceId), any()))
+        .thenReturn(
+            Map.of(high, SignalUrgency.HIGH, medium, SignalUrgency.MEDIUM, low, SignalUrgency.LOW));
+
+    List<UUID> collected = new ArrayList<>();
+    String cursor = null;
+    do {
+      SignalListPage page = listByUrgency(cursor);
+      collected.addAll(idsOf(page));
+      cursor = page.nextCursor();
+    } while (cursor != null);
+
+    assertThat(collected).containsExactly(high, unevaluated, medium, low);
+  }
+
+  @Test
+  @DisplayName("다른 정렬에서 받은 커서를 시급도순에 보내면 COMMON_VALIDATION_FAILED로 실패한다")
+  void rejectsCursorOfOtherSort() {
+    allowMember();
+    insertSignal("risk", "하나", null, null, Instant.parse("2026-07-01T00:00:00Z"));
+    insertSignal("risk", "둘", null, null, Instant.parse("2026-07-02T00:00:00Z"));
+    String latestCursor =
+        signalListService
+            .listByStatus(
+                PROJECT_ID,
+                CALLER_ID,
+                SignalListStatus.UNPROCESSED,
+                null,
+                SignalSort.LATEST,
+                null,
+                1)
+            .nextCursor();
+
+    assertThatThrownBy(() -> listByUrgency(latestCursor))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(CommonErrorCode.COMMON_VALIDATION_FAILED);
+  }
+
+  private SignalListPage listByUrgency(String cursor) {
+    return signalListService.listByStatus(
+        PROJECT_ID, CALLER_ID, SignalListStatus.UNPROCESSED, null, SignalSort.URGENCY, cursor, 1);
+  }
+
+  private static List<UUID> idsOf(SignalListPage page) {
+    return page.items().stream().map(item -> item.summary().id()).toList();
+  }
+
+  private static SourceRefView sourceRef(UUID id, String sourceType) {
+    return new SourceRefView(id, sourceType, null, null, null, null, null);
+  }
+
+  private void insertEvidence(UUID signalId, UUID sourceRefId, int sortOrder) {
+    entityManager
+        .getEntityManager()
+        .createNativeQuery(
+            "INSERT INTO signal_evidence (workspace_id, signal_id, source_ref_id, sort_order)"
+                + " VALUES (?1, ?2, ?3, ?4)")
+        .setParameter(1, workspaceId)
+        .setParameter(2, signalId)
+        .setParameter(3, sourceRefId)
+        .setParameter(4, sortOrder)
+        .executeUpdate();
+    entityManager.clear();
+  }
+
   private void allowMember() {
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(workspaceId));
     when(workspaceMembershipReader.roleOf(workspaceId, CALLER_ID))
@@ -335,6 +580,10 @@ class SignalListServiceImplTest extends AbstractPostgresIntegrationTest {
   }
 
   private void insertAction(UUID signalId) {
+    insertAction(signalId, "dismiss");
+  }
+
+  private void insertAction(UUID signalId, String actionType) {
     entityManager
         .getEntityManager()
         .createNativeQuery(
@@ -343,7 +592,7 @@ class SignalListServiceImplTest extends AbstractPostgresIntegrationTest {
         .setParameter(1, UUID.randomUUID())
         .setParameter(2, workspaceId)
         .setParameter(3, signalId)
-        .setParameter(4, "dismiss")
+        .setParameter(4, actionType)
         .setParameter(5, UUID.randomUUID())
         .executeUpdate();
     entityManager.clear();

@@ -2352,6 +2352,37 @@
         ],
         "type" : "object"
       },
+      "ReviewResponse" : {
+        "description" : "review 처리 결과",
+        "properties" : {
+          "signal" : {
+            "$ref" : "#/components/schemas/ReviewSignal"
+          }
+        },
+        "required" : [
+          "signal"
+        ],
+        "type" : "object"
+      },
+      "ReviewSignal" : {
+        "properties" : {
+          "action" : {
+            "const" : "review",
+            "description" : "처리한 action",
+            "example" : "review",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "action",
+          "id"
+        ],
+        "type" : "object"
+      },
       "SignalDetailResponse" : {
         "description" : "시그널 상세 응답",
         "properties" : {
@@ -2379,6 +2410,14 @@
               "null"
             ]
           },
+          "processed_action" : {
+            "description" : "처리한 action입니다. 처리하지 않은 시그널은 null, 검토 완료한 시그널은 review, 작업으로 전환한 시그널은 convert_to_task입니다.",
+            "example" : "review",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "title" : {
             "type" : "string"
           },
@@ -2399,6 +2438,7 @@
           "id",
           "impact",
           "minsu_suggestion",
+          "processed_action",
           "title",
           "type"
         ],
@@ -2439,6 +2479,16 @@
       "SignalItem" : {
         "description" : "Signal 목록 카드 한 건",
         "properties" : {
+          "created_at" : {
+            "description" : "Signal이 생성된 시각입니다.",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "evidence_count" : {
+            "description" : "근거 수입니다. 상세 조회의 근거 수와 같습니다.",
+            "format" : "int32",
+            "type" : "integer"
+          },
           "id" : {
             "description" : "Signal 식별자",
             "format" : "uuid",
@@ -2458,6 +2508,17 @@
               "null"
             ]
           },
+          "sources" : {
+            "description" : "근거의 출처를 표시 순서대로 중복 없이 담습니다(예: slack, github, figma, notion, file). 근거가 없으면 빈 배열이며, 목록에 없는 값이 올 수 있습니다.",
+            "example" : [
+              "slack",
+              "figma"
+            ],
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "title" : {
             "description" : "제목",
             "type" : "string"
@@ -2475,9 +2536,12 @@
           }
         },
         "required" : [
+          "created_at",
+          "evidence_count",
           "id",
           "impact",
           "minsu_suggestion",
+          "sources",
           "title",
           "type"
         ],
@@ -2528,8 +2592,13 @@
               "null"
             ]
           },
+          "reviewed_count" : {
+            "description" : "프로젝트에서 검토 완료하거나 작업으로 전환한 전체 Signal 수입니다. 조회 조건과 페이지 크기의 영향을 받지 않습니다.",
+            "format" : "int64",
+            "type" : "integer"
+          },
           "signals" : {
-            "description" : "미처리 Signal 목록. 없으면 빈 배열입니다.",
+            "description" : "요청한 처리 상태의 Signal 목록. 없으면 빈 배열입니다.",
             "items" : {
               "$ref" : "#/components/schemas/SignalItem"
             },
@@ -2538,13 +2607,20 @@
           "title" : {
             "description" : "카드 헤더 제목",
             "type" : "string"
+          },
+          "unprocessed_count" : {
+            "description" : "프로젝트의 전체 미처리 Signal 수입니다. 조회 조건과 페이지 크기의 영향을 받지 않습니다.",
+            "format" : "int64",
+            "type" : "integer"
           }
         },
         "required" : [
           "description",
           "next_cursor",
+          "reviewed_count",
           "signals",
-          "title"
+          "title",
+          "unprocessed_count"
         ],
         "type" : "object"
       },
@@ -16962,7 +17038,7 @@
     },
     "/api/mobile/projects/{projectId}/signals" : {
       "get" : {
-        "description" : "프로젝트의 처리되지 않은 시그널을 생성 시각 내림차순으로 조회하며, 생성 시각이 같으면 id 내림차순으로 정렬합니다. cursor pagination을 사용하며, 첫 요청은 cursor 없이 보내고 목록 끝에 도달하면 직전 응답의 `next_cursor`를 cursor로 전달해 다음 페이지를 조회합니다. `next_cursor`가 `null`이면 더 조회할 데이터가 없습니다.",
+        "description" : "프로젝트의 시그널을 처리 상태별로 조회합니다. dismiss한 시그널은 포함하지 않습니다. cursor pagination을 사용하며, 첫 요청은 cursor 없이 보내고 목록 끝에 도달하면 직전 응답의 `next_cursor`를 cursor로 전달해 다음 페이지를 조회합니다. `next_cursor`가 `null`이면 더 조회할 데이터가 없습니다. `status`, `type`, `sort`를 바꾸면 cursor 없이 첫 페이지부터 다시 조회합니다.",
         "operationId" : "mobileListSignals",
         "parameters" : [
           {
@@ -16972,6 +17048,50 @@
             "required" : true,
             "schema" : {
               "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "처리 상태입니다. unprocessed는 처리하지 않은 시그널, reviewed는 검토 완료하거나 작업으로 전환한 시그널을 반환합니다.",
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "default" : "unprocessed",
+              "enum" : [
+                "unprocessed",
+                "reviewed"
+              ],
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "지정한 유형의 시그널만 반환합니다. 생략하면 모든 유형을 반환합니다.",
+            "in" : "query",
+            "name" : "type",
+            "required" : false,
+            "schema" : {
+              "enum" : [
+                "decision",
+                "risk",
+                "question",
+                "change"
+              ],
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "정렬 기준입니다. latest는 생성 시각 내림차순, oldest는 오름차순이며, 생성 시각이 같으면 id를 같은 방향으로 정렬합니다. urgency는 민수가 평가한 시급도가 높은 순이고, 시급도가 같으면 latest와 같습니다. 아직 평가되지 않았거나 평가에 실패한 시그널은 보통으로 취급합니다.",
+            "in" : "query",
+            "name" : "sort",
+            "required" : false,
+            "schema" : {
+              "default" : "latest",
+              "enum" : [
+                "latest",
+                "oldest",
+                "urgency"
+              ],
               "type" : "string"
             }
           },
@@ -17877,7 +17997,7 @@
     },
     "/api/mobile/signals/{signalId}" : {
       "get" : {
-        "description" : "시그널 상세 bottom sheet에 필요한 근거(대상·변화·영향)와 민수 제안을 조회합니다. 미처리 시그널만 대상이며, 처리·삭제된 시그널은 SIGNAL_NOT_FOUND입니다.",
+        "description" : "시그널 상세 bottom sheet에 필요한 근거(대상·변화·영향)와 민수 제안을 조회합니다. 검토 완료하거나 작업으로 전환한 시그널도 조회하며, dismiss하거나 삭제된 시그널은 SIGNAL_NOT_FOUND입니다.",
         "operationId" : "mobileGetSignal",
         "parameters" : [
           {
@@ -18143,7 +18263,7 @@
     },
     "/api/mobile/signals/{signalId}/actions/convert-to-task" : {
       "post" : {
-        "description" : "시그널을 원탭으로 작업에 등록합니다. 요청 body는 없고, 생성된 작업은 todo 상태로 시작합니다. 동기 경로에서는 민수가 생성한 draft(title, role, priority)로 작업을 만듭니다. 생성 비활성·설정 무효·입력 부족·생성 실패·출력 무효 시에는 시그널 제목으로 만든 fallback을 사용합니다. 비동기 경로에서는 fallback으로 먼저 생성하고 draft_status가 generating인 동안 후속 생성을 진행합니다. 생성 결과는 title, role, priority가 초기 값과 같을 때만 반영하며, 생성 실패나 선행 편집 등으로 반영되지 않을 수 있습니다. draft_status는 후속 생성이 끝나거나 마감 시각이 지나면 ready가 되며, ready는 생성 성공을 뜻하지 않습니다. 최신 값은 작업 상세 조회로 확인합니다. 같은 시그널에 같은 action을 재요청하면 새 작업을 만들지 않고 기존 결과를 200으로 반환합니다.",
+        "description" : "시그널을 원탭으로 작업에 등록합니다. 요청 body는 없고, 생성된 작업은 todo 상태로 시작합니다. 동기 경로에서는 민수가 생성한 draft(title, role, priority)로 작업을 만듭니다. 생성 비활성·설정 무효·입력 부족·생성 실패·출력 무효 시에는 시그널 제목으로 만든 fallback을 사용합니다. 비동기 경로에서는 fallback으로 먼저 생성하고 draft_status가 generating인 동안 후속 생성을 진행합니다. 생성 결과는 title, role, priority가 초기 값과 같을 때만 반영하며, 생성 실패나 선행 편집 등으로 반영되지 않을 수 있습니다. draft_status는 후속 생성이 끝나거나 마감 시각이 지나면 ready가 되며, ready는 생성 성공을 뜻하지 않습니다. 최신 값은 작업 상세 조회로 확인합니다. 같은 시그널에 같은 action을 재요청하면 새 작업을 만들지 않고 기존 결과를 200으로 반환합니다. 전환한 작업이 삭제되었으면 SIGNAL_INVALID_STATE입니다.",
         "operationId" : "mobileConvertSignalToTask",
         "parameters" : [
           {
@@ -18349,12 +18469,12 @@
                     }
                   },
                   "SIGNAL_INVALID_STATE" : {
-                    "description" : "이미 다른 action으로 처리된 시그널입니다.",
+                    "description" : "이미 처리되어 요청한 action을 수행할 수 없는 시그널입니다.",
                     "summary" : "SIGNAL_INVALID_STATE",
                     "value" : {
                       "error" : {
                         "code" : "SIGNAL_INVALID_STATE",
-                        "message" : "이미 다른 action으로 처리된 시그널입니다."
+                        "message" : "이미 처리되어 요청한 action을 수행할 수 없는 시그널입니다."
                       }
                     }
                   }
@@ -18625,12 +18745,12 @@
                     }
                   },
                   "SIGNAL_INVALID_STATE" : {
-                    "description" : "이미 다른 action으로 처리된 시그널입니다.",
+                    "description" : "이미 처리되어 요청한 action을 수행할 수 없는 시그널입니다.",
                     "summary" : "SIGNAL_INVALID_STATE",
                     "value" : {
                       "error" : {
                         "code" : "SIGNAL_INVALID_STATE",
-                        "message" : "이미 다른 action으로 처리된 시그널입니다."
+                        "message" : "이미 처리되어 요청한 action을 수행할 수 없는 시그널입니다."
                       }
                     }
                   }
@@ -18698,6 +18818,282 @@
           }
         },
         "summary" : "시그널을 처리하지 않고 닫음(dismiss)",
+        "tags" : [
+          "Signal"
+        ]
+      }
+    },
+    "/api/mobile/signals/{signalId}/actions/review" : {
+      "post" : {
+        "description" : "시그널을 검토 완료로 기록해 reviewed 목록으로 옮깁니다. 이후 작업으로 전환하거나 dismiss할 수 있습니다. 같은 시그널에 review를 재요청하면 기존 결과를 200으로 반환하고, 이미 작업으로 전환했거나 dismiss한 시그널이면 SIGNAL_INVALID_STATE입니다.",
+        "operationId" : "mobileReviewSignal",
+        "parameters" : [
+          {
+            "description" : "signal 식별자",
+            "in" : "path",
+            "name" : "signalId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "header",
+            "name" : "API-Version",
+            "schema" : {
+              "default" : "1",
+              "enum" : [
+                "1"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReviewResponse"
+                }
+              }
+            },
+            "description" : "검토 완료(신규 또는 멱등 replay)."
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_REQUEST" : {
+                    "description" : "요청 형식이 올바르지 않습니다.",
+                    "summary" : "COMMON_BAD_REQUEST",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_REQUEST",
+                        "message" : "요청 형식이 올바르지 않습니다."
+                      }
+                    }
+                  },
+                  "COMMON_VALIDATION_FAILED" : {
+                    "description" : "요청 값이 유효하지 않습니다.",
+                    "summary" : "COMMON_VALIDATION_FAILED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_VALIDATION_FAILED",
+                        "message" : "요청 값이 유효하지 않습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_ACCOUNT_DELETED" : {
+                    "description" : "삭제된 계정입니다.",
+                    "summary" : "AUTH_ACCOUNT_DELETED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_ACCOUNT_DELETED",
+                        "message" : "삭제된 계정입니다."
+                      }
+                    }
+                  },
+                  "AUTH_INVALID_TOKEN" : {
+                    "description" : "토큰이 유효하지 않습니다.",
+                    "summary" : "AUTH_INVALID_TOKEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_INVALID_TOKEN",
+                        "message" : "토큰이 유효하지 않습니다."
+                      }
+                    }
+                  },
+                  "AUTH_UNAUTHORIZED" : {
+                    "description" : "인증이 필요합니다.",
+                    "summary" : "AUTH_UNAUTHORIZED",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_UNAUTHORIZED",
+                        "message" : "인증이 필요합니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "AUTH_FORBIDDEN" : {
+                    "description" : "권한이 없습니다.",
+                    "summary" : "AUTH_FORBIDDEN",
+                    "value" : {
+                      "error" : {
+                        "code" : "AUTH_FORBIDDEN",
+                        "message" : "권한이 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_NOT_FOUND" : {
+                    "description" : "요청한 리소스를 찾을 수 없습니다.",
+                    "summary" : "COMMON_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_NOT_FOUND",
+                        "message" : "요청한 리소스를 찾을 수 없습니다."
+                      }
+                    }
+                  },
+                  "SIGNAL_NOT_FOUND" : {
+                    "description" : "시그널을 찾을 수 없습니다.",
+                    "summary" : "SIGNAL_NOT_FOUND",
+                    "value" : {
+                      "error" : {
+                        "code" : "SIGNAL_NOT_FOUND",
+                        "message" : "시그널을 찾을 수 없습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "405" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_METHOD_NOT_ALLOWED" : {
+                    "description" : "허용되지 않은 HTTP 메서드입니다.",
+                    "summary" : "COMMON_METHOD_NOT_ALLOWED",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_METHOD_NOT_ALLOWED",
+                        "message" : "허용되지 않은 HTTP 메서드입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Method Not Allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_CONCURRENT_MODIFICATION" : {
+                    "description" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요.",
+                    "summary" : "COMMON_CONCURRENT_MODIFICATION",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONCURRENT_MODIFICATION",
+                        "message" : "다른 변경 사항이 있습니다. 최신 내용을 확인한 후 다시 시도해 주세요."
+                      }
+                    }
+                  },
+                  "COMMON_CONFLICT" : {
+                    "description" : "요청이 현재 상태와 충돌합니다.",
+                    "summary" : "COMMON_CONFLICT",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_CONFLICT",
+                        "message" : "요청이 현재 상태와 충돌합니다."
+                      }
+                    }
+                  },
+                  "SIGNAL_INVALID_STATE" : {
+                    "description" : "이미 처리되어 요청한 action을 수행할 수 없는 시그널입니다.",
+                    "summary" : "SIGNAL_INVALID_STATE",
+                    "value" : {
+                      "error" : {
+                        "code" : "SIGNAL_INVALID_STATE",
+                        "message" : "이미 처리되어 요청한 action을 수행할 수 없는 시그널입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_UNSUPPORTED_MEDIA_TYPE" : {
+                    "description" : "지원하지 않는 미디어 타입입니다.",
+                    "summary" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_UNSUPPORTED_MEDIA_TYPE",
+                        "message" : "지원하지 않는 미디어 타입입니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Unsupported Media Type"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_INTERNAL_SERVER_ERROR" : {
+                    "description" : "서버 내부 오류가 발생했습니다.",
+                    "summary" : "COMMON_INTERNAL_SERVER_ERROR",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_INTERNAL_SERVER_ERROR",
+                        "message" : "서버 내부 오류가 발생했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "COMMON_BAD_GATEWAY" : {
+                    "description" : "외부 서비스 호출에 실패했습니다.",
+                    "summary" : "COMMON_BAD_GATEWAY",
+                    "value" : {
+                      "error" : {
+                        "code" : "COMMON_BAD_GATEWAY",
+                        "message" : "외부 서비스 호출에 실패했습니다."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "summary" : "시그널을 검토 완료로 처리",
         "tags" : [
           "Signal"
         ]
