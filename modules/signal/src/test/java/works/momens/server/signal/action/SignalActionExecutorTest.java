@@ -19,6 +19,7 @@ import works.momens.server.minsu.TaskDraft;
 import works.momens.server.outbox.OutboxAppender;
 import works.momens.server.project.task.CreateTaskCommand;
 import works.momens.server.project.task.TaskPriority;
+import works.momens.server.project.task.TaskReader;
 import works.momens.server.project.task.TaskRole;
 import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.task.TaskStatus;
@@ -40,7 +41,11 @@ class SignalActionExecutorTest {
 
   private final SignalActionExecutor executor =
       new SignalActionExecutor(
-          signalActionRepository, taskWriter, outboxAppender, taskDraftGenerator);
+          signalActionRepository,
+          taskWriter,
+          outboxAppender,
+          taskDraftGenerator,
+          mock(TaskReader.class));
 
   @Test
   @DisplayName("convert는 준비된 draft로 task를 생성하고 signal.converted_to_task를 발행한다")

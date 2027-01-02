@@ -5,16 +5,22 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import works.momens.server.common.api.BusinessException;
 import works.momens.server.minsu.DraftStatus;
 import works.momens.server.minsu.PreparedTaskDraft;
 import works.momens.server.minsu.SignalTaskDraftGenerator;
 import works.momens.server.minsu.TaskDraft;
 import works.momens.server.outbox.OutboxAppender;
 import works.momens.server.project.task.CreateTaskCommand;
+import works.momens.server.project.task.TaskErrorCode;
+import works.momens.server.project.task.TaskOrigin;
+import works.momens.server.project.task.TaskReader;
 import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.task.TaskWriter;
 import works.momens.server.signal.SignalActionResult;
+import works.momens.server.signal.SignalActionService.EditedTask;
+import works.momens.server.signal.SignalErrorCode;
 import works.momens.server.signal.SignalReader;
 
 /**
@@ -42,6 +48,7 @@ class SignalActionExecutor {
   private final TaskWriter taskWriter;
   private final OutboxAppender outboxAppender;
   private final SignalTaskDraftGenerator taskDraftGenerator;
+  private final TaskReader taskReader;
 
   @Transactional
   SignalActionResult convert(
@@ -63,26 +70,99 @@ class SignalActionExecutor {
     // fallback)과 짝이 맞지 않는 ready가 나올 수 있다.
     DraftStatus draftStatus =
         taskDraftGenerator.enroll(prepared, created.id(), created.workspaceId());
-    signalActionRepository.save(
-        SignalAction.builder()
-            .workspaceId(signal.workspaceId())
-            .signalId(signal.id())
-            .actionType(SignalActionType.CONVERT_TO_TASK.value())
-            .resultTaskId(created.id())
-            .processedByUserId(userId)
-            .build());
-    outboxAppender.append(
-        signal.workspaceId(),
-        AGGREGATE_SIGNAL,
-        signal.id().toString(),
-        EVENT_SIGNAL_CONVERTED_TO_TASK,
-        Map.of("task_id", created.id().toString()));
+    recordTask(
+        signal,
+        userId,
+        created.id(),
+        SignalActionType.CONVERT_TO_TASK,
+        EVENT_SIGNAL_CONVERTED_TO_TASK);
     return new SignalActionResult(
         signal.id(),
         SignalActionType.CONVERT_TO_TASK.value(),
         true,
         new SignalActionResult.TaskResult(
             created.id(), created.title(), created.status(), draftStatus));
+  }
+
+  @Transactional
+  void convertEdited(SignalReader.Snapshot signal, UUID userId, EditedTask task) {
+    var created =
+        taskWriter.create(
+            new CreateTaskCommand(
+                signal.projectId(),
+                signal.workspaceId(),
+                task.title(),
+                task.description(),
+                task.status() == null ? TaskStatus.BACKLOG : task.status(),
+                task.roles(),
+                task.priority(),
+                task.milestoneId(),
+                task.assigneeId(),
+                task.dueDate(),
+                TaskOrigin.SIGNAL,
+                signal.id(),
+                userId),
+            task.stateId(),
+            task.labelIds(),
+            task.startDate(),
+            task.status() == null);
+    recordTask(
+        signal,
+        userId,
+        created.id(),
+        SignalActionType.CONVERT_TO_TASK,
+        EVENT_SIGNAL_CONVERTED_TO_TASK);
+  }
+
+  @Transactional
+  void linkTask(SignalReader.Snapshot signal, UUID userId, UUID taskId) {
+    taskReader
+        .findScope(taskId)
+        .filter(scope ->
+            scope.workspaceId().equals(signal.workspaceId())
+                && scope.projectId().equals(signal.projectId()))
+        .orElseThrow(() ->
+            new BusinessException(
+                TaskErrorCode.TASK_NOT_FOUND, Map.of("task_id", taskId.toString())));
+    recordTask(signal, userId, taskId, SignalActionType.LINK_TO_TASK, "signal.linked_to_task");
+  }
+
+  private void recordTask(
+      SignalReader.Snapshot signal, UUID userId, UUID taskId, SignalActionType type, String event) {
+    signalActionRepository.save(
+        SignalAction.builder()
+            .workspaceId(signal.workspaceId())
+            .signalId(signal.id())
+            .actionType(type.value())
+            .resultTaskId(taskId)
+            .processedByUserId(userId)
+            .build());
+    outboxAppender.append(
+        signal.workspaceId(),
+        AGGREGATE_SIGNAL,
+        signal.id().toString(),
+        event,
+        Map.of("task_id", taskId.toString()));
+  }
+
+  @Transactional
+  void restore(SignalReader.Snapshot signal, UUID userId, UUID actionId) {
+    var action =
+        signalActionRepository
+            .findByIdAndSignalId(actionId, signal.id())
+            .filter(a -> SignalActionType.DISMISS.value().equals(a.getActionType()))
+            .orElseThrow(() ->
+                new BusinessException(
+                    SignalErrorCode.SIGNAL_INVALID_STATE,
+                    Map.of("signal_id", signal.id().toString())));
+    if (action.getRestoredAt() != null) return;
+    action.restore(userId);
+    outboxAppender.append(
+        signal.workspaceId(),
+        AGGREGATE_SIGNAL,
+        signal.id().toString(),
+        "signal.restored",
+        Map.of("action_id", actionId.toString()));
   }
 
   @Transactional

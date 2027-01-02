@@ -11,10 +11,16 @@ import works.momens.server.signal.SignalReader;
 public record WebTaskListResponse(
     @Schema(description = "생성 시각 내림차순 작업 목록") List<WebTaskResponse> tasks) {
   public static WebTaskListResponse from(
-      List<TaskSnapshot> tasks, Map<UUID, SignalReader.Snapshot> originSignalsById) {
+      List<TaskSnapshot> tasks,
+      Map<UUID, SignalReader.Snapshot> originSignalsById,
+      Map<UUID, Long> counts) {
     return new WebTaskListResponse(
         tasks.stream()
-            .map(task -> WebTaskResponse.from(task, originSignalsById.get(task.originSignalId())))
+            .map(task ->
+                WebTaskResponse.from(
+                    task,
+                    originSignalsById.get(task.originSignalId()),
+                    counts.getOrDefault(task.id(), 0L)))
             .toList());
   }
 }

@@ -12,18 +12,21 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
@@ -53,7 +56,21 @@ class TaskWriterImplTest {
   @Mock private OutboxAppender outboxAppender;
   @Mock private MentionedMemberValidator mentionedMemberValidator;
   @Mock private BlockerWriter blockerWriter;
+  @Mock private ProjectTaskStateRepository states;
+  @Mock private ProjectLabelRepository labels;
   @InjectMocks private TaskWriterImpl taskWriter;
+
+  @BeforeEach
+  void seedStates() {
+    Mockito.lenient()
+        .when(states.findByProjectIdOrderByPositionAscIdAsc(any()))
+        .thenAnswer(invocation ->
+            Arrays.stream(TaskStatus.values())
+                .map(status ->
+                    new ProjectTaskState(
+                        invocation.getArgument(0), status.value(), "#909090", status, 0))
+                .toList());
+  }
 
   @Test
   @DisplayName("생성하면 명령의 상태·우선순위·역할로 저장하고 task.created 이벤트를 발행한다")

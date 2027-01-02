@@ -26,10 +26,10 @@ import works.momens.server.workspace.membership.WorkspaceMembershipReader;
  * Signal action 멱등·충돌 정책 facade.
  *
  * <p>실제 원자 쓰기는 {@link SignalActionExecutor}에 위임한다({@code @Transactional} 프록시가 걸리도록 빈을 분리). {@code
- * signal_actions UNIQUE(signal_id)}로 인한 동시성 레이스(같은 Signal에 대한 두 요청이 동시에 처리 없음을 확인하고 둘 다 insert를
- * 시도하는 경우)는 {@link DataIntegrityViolationException}을 잡아 재조회 후 replay/충돌로 되돌린다. Minsu 생성 원장 적재 실패는 이
- * 경합이 아니라 신규 처리 실패이므로 별도 타입({@code TaskDraftEnrollmentException})으로 이 catch를 지나 그대로 전파된다. {@code
- * action_type} 문자열은 {@link SignalActionType}이 유일한 출처다.
+ * signal_actions 활성 행 UNIQUE(signal_id)}로 인한 동시성 레이스(같은 Signal에 대한 두 요청이 동시에 처리 없음을 확인하고 둘 다
+ * insert를 시도하는 경우)는 {@link DataIntegrityViolationException}을 잡아 재조회 후 replay/충돌로 되돌린다. Minsu 생성 원장
+ * 적재 실패는 이 경합이 아니라 신규 처리 실패이므로 별도 타입({@code TaskDraftEnrollmentException})으로 이 catch를 지나 그대로 전파된다.
+ * {@code action_type} 문자열은 {@link SignalActionType}이 유일한 출처다.
  */
 @Service
 @RequiredArgsConstructor
@@ -75,6 +75,51 @@ class SignalActionServiceImpl implements SignalActionService {
       return replayOrConflict(
           signalActionRepository.findBySignalId(signalId).orElseThrow(() -> raced),
           SignalActionType.DISMISS);
+    }
+  }
+
+  @Override
+  public void restore(UUID signalId, UUID userId, UUID actionId) {
+    executor.restore(loadAuthorized(signalId, userId), userId, actionId);
+  }
+
+  @Override
+  public void linkTask(UUID signalId, UUID userId, UUID taskId) {
+    SignalReader.Snapshot signal = loadAuthorized(signalId, userId);
+    attach(
+        signal,
+        SignalActionType.LINK_TO_TASK,
+        taskId,
+        () -> executor.linkTask(signal, userId, taskId));
+  }
+
+  @Override
+  public void convertEdited(UUID signalId, UUID userId, EditedTask task) {
+    var signal = loadAuthorized(signalId, userId);
+    attach(
+        signal,
+        SignalActionType.CONVERT_TO_TASK,
+        null,
+        () -> executor.convertEdited(signal, userId, task));
+  }
+
+  private void attach(
+      SignalReader.Snapshot signal, SignalActionType type, UUID taskId, Runnable write) {
+    SignalAction existing = signalActionRepository.findBySignalId(signal.id()).orElse(null);
+    if (existing == null) {
+      try {
+        write.run();
+        return;
+      } catch (DataIntegrityViolationException raced) {
+        existing = signalActionRepository.findBySignalId(signal.id()).orElseThrow(() -> raced);
+      }
+    }
+    if (!type.value().equals(existing.getActionType())
+        || taskId != null && !taskId.equals(existing.getResultTaskId())) {
+      throw new BusinessException(
+          SignalErrorCode.SIGNAL_INVALID_STATE,
+          Map.of(
+              "signal_id", signal.id().toString(), "processed_action", existing.getActionType()));
     }
   }
 

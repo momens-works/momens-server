@@ -97,6 +97,11 @@ public final class CheckConstraintEnumLinks {
                   "works.momens.server.workspace.label.internal.LabelPrefix", "value"),
               IntendedDifference.NONE),
           new EnumLink(
+              "project_task_states",
+              "status",
+              storedValues(TaskStatus.values(), TaskStatus::value),
+              IntendedDifference.NONE),
+          new EnumLink(
               "tasks",
               "status",
               storedValues(TaskStatus.values(), TaskStatus::value),

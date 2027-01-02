@@ -11,12 +11,41 @@ import java.util.UUID;
 import works.momens.server.common.api.ApiException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.project.core.ProjectErrorCode;
+import works.momens.server.project.task.TaskErrorCode;
 import works.momens.server.web.project.dto.request.CreateMilestoneRequest;
 import works.momens.server.web.project.dto.request.UpdateMilestoneOwnersRequest;
+import works.momens.server.web.project.dto.request.UpdateWebMilestoneRequest;
 import works.momens.server.web.project.dto.response.WebMilestoneResponse;
 
 @Tag(name = "Web", description = "웹 진입 API")
 interface MilestoneControllerDocs {
+  @Operation(
+      operationId = "updateWebMilestone",
+      summary = "마일스톤 수정",
+      description = "멤버가 마일스톤 이름과 목표 날짜를 수정합니다. 생략한 값은 유지합니다.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "마일스톤 수정 성공",
+      content = @Content(schema = @Schema(implementation = WebMilestoneResponse.class)))
+  @ApiException(CommonErrorCode.class)
+  WebMilestoneResponse updateWebMilestone(
+      @Parameter(description = "마일스톤 식별자") UUID milestoneId,
+      UpdateWebMilestoneRequest request,
+      Principal principal);
+
+  @Operation(
+      operationId = "deleteWebMilestone",
+      summary = "마일스톤 삭제",
+      description = "멤버가 마일스톤을 삭제합니다. 작업은 유지하고 마일스톤 연결만 해제합니다.")
+  @ApiResponse(responseCode = "204", description = "마일스톤 삭제 성공")
+  @ApiException(CommonErrorCode.class)
+  @ApiException(
+      value = TaskErrorCode.class,
+      codes = {"TASK_NOT_FOUND"})
+  void deleteWebMilestone(
+      @Parameter(description = "마일스톤 식별자") UUID milestoneId,
+      @Parameter(description = "조회한 마일스톤 버전") Long version,
+      Principal principal);
 
   @Operation(
       operationId = "createMilestone",

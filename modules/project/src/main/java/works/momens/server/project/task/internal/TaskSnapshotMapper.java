@@ -26,6 +26,9 @@ final class TaskSnapshotMapper {
         task.getUpdatedAt(),
         task.getVersion(),
         task.getOriginType(),
-        task.getOriginSignalId());
+        task.getOriginSignalId(),
+        task.getStateId(),
+        task.getLabelIds().stream().sorted().toList(),
+        task.getStartDate());
   }
 }

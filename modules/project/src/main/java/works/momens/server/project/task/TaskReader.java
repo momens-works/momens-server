@@ -42,6 +42,8 @@ public interface TaskReader {
   /** 프로젝트에 속한 태스크 저장값을 생성 시각 내림차순으로 조회합니다. */
   List<TaskSnapshot> listSnapshotsByProjectId(UUID projectId);
 
+  List<TaskSnapshot> listSnapshotsByIds(UUID workspaceId, UUID projectId, Collection<UUID> ids);
+
   /** 워크스페이스에 속한 태스크 저장값을 생성 시각 내림차순으로 조회합니다. */
   List<TaskSnapshot> listSnapshotsByWorkspaceId(UUID workspaceId);
 

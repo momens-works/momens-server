@@ -3,6 +3,7 @@ package works.momens.server.web.task;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -26,8 +27,11 @@ import works.momens.server.project.task.TaskScope;
 import works.momens.server.project.task.TaskSnapshot;
 import works.momens.server.project.task.TaskStatus;
 import works.momens.server.project.task.TaskWriter;
+import works.momens.server.signal.SignalInbox;
 import works.momens.server.signal.SignalReader;
 import works.momens.server.web.WorkspaceAccessChecker;
+import works.momens.server.web.task.dto.request.CreateWebTaskRequest;
+import works.momens.server.web.task.dto.request.UpdateWebTaskRequest;
 import works.momens.server.workspace.core.WorkspaceReader;
 import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 import works.momens.server.workspace.membership.WorkspaceRole;
@@ -46,6 +50,7 @@ class TaskWriteServiceTest {
   @Mock private WorkspaceReader workspaceReader;
   @Mock private WorkspaceMembershipReader workspaceMembershipReader;
   @Mock private SignalReader signalReader;
+  @Mock private SignalInbox inbox;
   private TaskWriteService service;
 
   @BeforeEach
@@ -56,7 +61,8 @@ class TaskWriteServiceTest {
             taskReader,
             projectReader,
             new WorkspaceAccessChecker(workspaceReader, workspaceMembershipReader),
-            signalReader);
+            signalReader,
+            inbox);
   }
 
   @Test
@@ -65,12 +71,15 @@ class TaskWriteServiceTest {
     when(projectReader.workspaceIdOf(PROJECT_ID)).thenReturn(Optional.of(WORKSPACE_ID));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
         .thenReturn(Optional.of(WorkspaceRole.MEMBER));
-    when(taskWriter.create(any())).thenReturn(task());
+    when(taskWriter.create(any(), any(), any(), any(), eq(true))).thenReturn(task());
 
-    service.create(PROJECT_ID, USER_ID, "제목", null, null, null, null, null, null, null);
+    service.create(
+        PROJECT_ID,
+        USER_ID,
+        new CreateWebTaskRequest("제목", null, null, null, null, null, null, null, null, null, null));
 
     ArgumentCaptor<CreateTaskCommand> captor = ArgumentCaptor.captor();
-    verify(taskWriter).create(captor.capture());
+    verify(taskWriter).create(captor.capture(), any(), any(), any(), eq(true));
     assertThat(captor.getValue().status()).isEqualTo(TaskStatus.BACKLOG);
     assertThat(captor.getValue().priority()).isNull();
     assertThat(captor.getValue().creatorId()).isEqualTo(USER_ID);
@@ -83,42 +92,22 @@ class TaskWriteServiceTest {
         .thenReturn(Optional.of(new TaskScope(WORKSPACE_ID, PROJECT_ID)));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
         .thenReturn(Optional.of(WorkspaceRole.MEMBER));
-    when(taskWriter.patch(any())).thenReturn(task());
+    when(taskWriter.patch(any(), any(), any(), any(), eq(false))).thenReturn(task());
 
-    service.update(
-        TASK_ID,
-        USER_ID,
-        "",
-        true,
-        null,
-        false,
-        TaskStatus.IN_PROGRESS,
-        true,
-        null,
-        false,
-        null,
-        false,
-        null,
-        false,
-        null,
-        false,
-        null,
-        false,
-        null,
-        false,
-        null);
+    UpdateWebTaskRequest request = new UpdateWebTaskRequest();
+    request.setTitle("");
+    request.setStatus(TaskStatus.IN_PROGRESS);
+    service.update(TASK_ID, USER_ID, request);
 
     ArgumentCaptor<PatchTaskCommand> captor = ArgumentCaptor.captor();
-    verify(taskWriter).patch(captor.capture());
+    verify(taskWriter).patch(captor.capture(), any(), any(), any(), eq(false));
     assertThat(captor.getValue().titleSet()).isFalse();
     assertThat(captor.getValue().status()).isEqualTo(TaskStatus.IN_PROGRESS);
     assertThat(captor.getValue().statusSet()).isTrue();
     assertThat(captor.getValue().prioritySet()).isFalse();
 
-    assertThatThrownBy(() ->
-            service.update(
-                TASK_ID, USER_ID, null, false, null, false, null, true, null, false, null, false,
-                null, false, null, false, null, false, null, false, null))
+    request.setStatus(null);
+    assertThatThrownBy(() -> service.update(TASK_ID, USER_ID, request))
         .isInstanceOf(BusinessException.class);
   }
 

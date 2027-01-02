@@ -1,9 +1,7 @@
 package works.momens.server.web.task;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -21,6 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -54,9 +53,7 @@ class TaskWriteControllerTest {
   @Test
   @DisplayName("태스크 생성은 레거시 응답 형식으로 반환한다")
   void createsLegacyTaskShape() throws Exception {
-    when(taskWriteService.create(
-            any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
-        .thenReturn(task());
+    when(taskWriteService.create(any(), any(), any())).thenReturn(task());
 
     mockMvc
         .perform(
@@ -132,32 +129,8 @@ class TaskWriteControllerTest {
   @DisplayName("최대 길이와 같은 제목은 생성과 수정에서 모두 받아들인다")
   void acceptsTitleAtMaxLengthOnCreateAndUpdate() throws Exception {
     String atMaxLength = "가".repeat(TaskPolicy.TITLE_MAX_LENGTH);
-    when(taskWriteService.create(
-            any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
-        .thenReturn(task());
-    when(taskWriteService.update(
-            any(),
-            any(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            isNull()))
-        .thenReturn(task());
+    when(taskWriteService.create(any(), any(), any())).thenReturn(task());
+    when(taskWriteService.update(any(), any(), any())).thenReturn(task());
 
     mockMvc
         .perform(
@@ -205,29 +178,7 @@ class TaskWriteControllerTest {
   @Test
   @DisplayName("태스크 수정과 삭제는 레거시 경로 및 null 필드 의미를 전달한다")
   void patchesAndDeletesLegacyPaths() throws Exception {
-    when(taskWriteService.update(
-            any(),
-            any(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            any(),
-            anyBoolean(),
-            isNull()))
-        .thenReturn(task());
+    when(taskWriteService.update(any(), any(), any())).thenReturn(task());
 
     mockMvc
         .perform(
@@ -242,25 +193,18 @@ class TaskWriteControllerTest {
         .update(
             eq(TASK_ID),
             eq(USER_ID),
-            isNull(),
-            eq(false),
-            isNull(),
-            eq(false),
-            isNull(),
-            eq(false),
-            isNull(),
-            eq(false),
-            isNull(),
-            eq(false),
-            isNull(),
-            eq(false),
-            isNull(),
-            eq(true),
-            isNull(),
-            eq(false),
-            isNull(),
-            eq(false),
-            isNull());
+            ArgumentMatchers.argThat(r ->
+                r.assigneeIdSet()
+                    && r.assigneeId() == null
+                    && !r.titleSet()
+                    && !r.statusSet()
+                    && !r.rolesSet()
+                    && !r.descriptionSet()
+                    && !r.milestoneIdSet()
+                    && !r.collaboratorIdsSet()
+                    && !r.prioritySet()
+                    && !r.dueDateSet()
+                    && r.version() == null));
     mockMvc
         .perform(
             delete("/api/tasks/{taskId}", TASK_ID).principal(principal).header("API-Version", "1"))

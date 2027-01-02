@@ -31,6 +31,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.SortNatural;
+import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.common.persistence.BaseEntity;
 import works.momens.server.project.task.CreateTaskCommand;
 import works.momens.server.project.task.TaskDraftValues;
@@ -61,6 +62,18 @@ class Task extends BaseEntity {
   private UUID projectId;
 
   @Column private String label;
+
+  @Column(name = "state_id")
+  private UUID stateId;
+
+  @Column(name = "start_date")
+  private LocalDate startDate;
+
+  @ElementCollection
+  @CollectionTable(name = "task_labels", joinColumns = @JoinColumn(name = "task_id"))
+  @Column(name = "label_id", nullable = false)
+  @BatchSize(size = 100)
+  private Set<UUID> labelIds = new HashSet<>();
 
   @Column(nullable = false)
   private String title;
@@ -155,6 +168,26 @@ class Task extends BaseEntity {
 
   @Column(name = "deleted_at")
   private Instant deletedAt;
+
+  void moveTo(ProjectTaskState state) {
+    stateId = state.getId();
+    status = state.getStatus();
+  }
+
+  void assignLabels(Set<UUID> ids) {
+    if (!labelIds.equals(ids)) {
+      labelIds.clear();
+      labelIds.addAll(ids);
+      markUpdated();
+    }
+  }
+
+  void schedule(LocalDate start) {
+    if (start != null && dueDate != null && start.isAfter(dueDate)) {
+      throw FieldValidationException.forField("start_date");
+    }
+    startDate = start;
+  }
 
   private Task(CreateTaskCommand command, String label, Set<UUID> mentionedUserIds) {
     this.workspaceId = command.workspaceId();

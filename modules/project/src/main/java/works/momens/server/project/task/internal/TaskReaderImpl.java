@@ -93,6 +93,18 @@ class TaskReaderImpl implements TaskReader {
 
   @Override
   @Transactional(readOnly = true)
+  public List<TaskSnapshot> listSnapshotsByIds(
+      UUID workspaceId, UUID projectId, Collection<UUID> ids) {
+    if (ids.isEmpty()) return List.of();
+    return taskRepository
+        .findByWorkspaceIdAndProjectIdAndIdInAndDeletedAtIsNull(workspaceId, projectId, ids)
+        .stream()
+        .map(TaskSnapshotMapper::toSnapshot)
+        .toList();
+  }
+
+  @Override
+  @Transactional(readOnly = true)
   public List<TaskSnapshot> listSnapshotsByWorkspaceId(UUID workspaceId) {
     return taskRepository
         .findByWorkspaceIdAndDeletedAtIsNullOrderByCreatedAtDesc(workspaceId)

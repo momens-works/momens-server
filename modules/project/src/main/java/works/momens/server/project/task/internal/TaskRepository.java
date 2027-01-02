@@ -15,6 +15,15 @@ import org.springframework.data.jpa.repository.Query;
 import works.momens.server.project.task.TaskScope;
 
 interface TaskRepository extends JpaRepository<Task, UUID> {
+  List<Task> findByProjectIdAndMilestoneIdAndDeletedAtIsNull(UUID projectId, UUID milestoneId);
+
+  @EntityGraph(attributePaths = "roles")
+  List<Task> findByWorkspaceIdAndProjectIdAndIdInAndDeletedAtIsNull(
+      UUID workspaceId, UUID projectId, Collection<UUID> ids);
+
+  List<Task> findByStateIdAndDeletedAtIsNull(UUID stateId);
+
+  List<Task> findByProjectIdAndLabelIdsContainingAndDeletedAtIsNull(UUID projectId, UUID labelId);
 
   /**
    * 사용자를 본문에서 멘션한 태스크를 최근 멘션 순으로 조회합니다. 삭제된 태스크는 제외합니다. {@code (mentioned_user_id, created_at)}
@@ -95,7 +104,7 @@ interface TaskRepository extends JpaRepository<Task, UUID> {
   @EntityGraph(attributePaths = "roles")
   List<Task> findByProjectIdAndDeletedAtIsNullOrderByCreatedAtDesc(UUID projectId);
 
-  @EntityGraph(attributePaths = "roles")
+  @EntityGraph(attributePaths = {"roles", "labelIds"})
   List<Task> findByWorkspaceIdAndDeletedAtIsNullOrderByCreatedAtDesc(UUID workspaceId);
 
   /**

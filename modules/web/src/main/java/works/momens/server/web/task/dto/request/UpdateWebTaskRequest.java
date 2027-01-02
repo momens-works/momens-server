@@ -1,6 +1,7 @@
 package works.momens.server.web.task.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -73,6 +74,49 @@ public final class UpdateWebTaskRequest {
   private LocalDate dueDate;
 
   private boolean dueDateSet;
+
+  private UUID stateId;
+  @UniqueElements private List<@NotNull UUID> labelIds;
+  private LocalDate startDate;
+  private boolean startDateSet;
+
+  @Schema(description = "프로젝트 작업 상태 식별자")
+  @JsonSetter(value = "state_id", nulls = Nulls.FAIL)
+  public void setStateId(UUID value) {
+    stateId = value;
+  }
+
+  @ArraySchema(
+      arraySchema = @Schema(description = "교체할 프로젝트 라벨 식별자 목록. 빈 배열이면 모두 제거합니다."),
+      uniqueItems = true)
+  @JsonSetter(value = "label_ids", nulls = Nulls.FAIL)
+  public void setLabelIds(List<UUID> value) {
+    labelIds = value;
+  }
+
+  @Schema(description = "시작일. null이면 시작일을 제거합니다.", format = "date")
+  @JsonSetter("start_date")
+  public void setStartDate(LocalDate value) {
+    startDate = value;
+    startDateSet = true;
+  }
+
+  public UUID stateId() {
+    return stateId;
+  }
+
+  public List<UUID> labelIds() {
+    return labelIds;
+  }
+
+  public LocalDate startDate() {
+    return startDate;
+  }
+
+  @Schema(hidden = true)
+  public boolean startDateSet() {
+    return startDateSet;
+  }
 
   @Schema(
       description = "작업 제목. 빈 문자열은 기존 값을 유지하며 null은 허용하지 않습니다.",

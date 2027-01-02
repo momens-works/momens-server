@@ -11,10 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import works.momens.server.common.persistence.BaseEntity;
 
-/**
- * Signal당 action은 하나만 저장합니다. {@code signal_id}의 UNIQUE 제약으로 동시 요청의 멱등성을 보장합니다. convert만 결과 task를
- * 가지며 dismiss는 {@code null}입니다.
- */
+/** Signal마다 활성 처리 기록은 하나만 허용합니다. 복원한 무시 기록은 감사 이력으로 남깁니다. */
 @Getter
 @Entity
 @Table(name = "signal_actions")
@@ -38,6 +35,17 @@ class SignalAction extends BaseEntity {
 
   @Column(name = "processed_at", nullable = false)
   private Instant processedAt;
+
+  @Column(name = "restored_at")
+  private Instant restoredAt;
+
+  @Column(name = "restored_by_user_id", columnDefinition = "uuid")
+  private UUID restoredByUserId;
+
+  void restore(UUID userId) {
+    restoredAt = Instant.now();
+    restoredByUserId = userId;
+  }
 
   @Builder
   private SignalAction(

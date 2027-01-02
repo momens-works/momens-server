@@ -20,7 +20,7 @@ public record CreateWebTaskRequest(
         String title,
     @Schema(description = "작업 설명. `[@표시이름](momens://user/<UUID>)` 링크는 멘션으로 저장합니다.")
         String description,
-    @Schema(description = "작업 상태", defaultValue = "backlog") TaskStatus status,
+    @Schema(description = "작업 상태 그룹. 상태와 그룹을 모두 생략하면 프로젝트 기본 상태를 사용합니다.") TaskStatus status,
     @Schema(description = "마일스톤 식별자", format = "uuid") UUID milestoneId,
     @Schema(description = "작업 우선순위", defaultValue = "medium") TaskPriority priority,
     @ArraySchema(
@@ -30,4 +30,9 @@ public record CreateWebTaskRequest(
         @UniqueElements
         List<@NotNull TaskRole> roles,
     @Schema(description = "담당자 식별자", format = "uuid") UUID assigneeId,
-    @Schema(description = "마감일", format = "date") LocalDate dueDate) {}
+    @Schema(description = "마감일", format = "date") LocalDate dueDate,
+    @Schema(description = "프로젝트 작업 상태 식별자") UUID stateId,
+    @ArraySchema(arraySchema = @Schema(description = "프로젝트 라벨 식별자 목록"), uniqueItems = true)
+        @UniqueElements
+        List<@NotNull UUID> labelIds,
+    @Schema(description = "시작일", format = "date") LocalDate startDate) {}

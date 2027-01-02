@@ -7,15 +7,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
+import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.project.core.ProjectErrorCode;
 import works.momens.server.project.core.ProjectReader;
 import works.momens.server.project.milestone.CreateMilestoneCommand;
 import works.momens.server.project.milestone.MilestoneDetail;
 import works.momens.server.project.milestone.MilestoneReader;
 import works.momens.server.project.milestone.MilestoneWriter;
+import works.momens.server.project.milestone.UpdateMilestoneCommand;
+import works.momens.server.project.task.TaskWorkflow;
 import works.momens.server.web.WorkspaceAccessChecker;
 import works.momens.server.web.project.dto.request.CreateMilestoneRequest;
 import works.momens.server.web.project.dto.request.UpdateMilestoneOwnersRequest;
+import works.momens.server.web.project.dto.request.UpdateWebMilestoneRequest;
 import works.momens.server.workspace.membership.WorkspaceRole;
 
 /**
@@ -32,6 +36,7 @@ class MilestoneService {
   private final ProjectReader projectReader;
   private final MilestoneReader milestoneReader;
   private final MilestoneWriter milestoneWriter;
+  private final TaskWorkflow workflow;
 
   @Transactional
   public MilestoneDetail create(UUID projectId, UUID userId, CreateMilestoneRequest request) {
@@ -59,16 +64,55 @@ class MilestoneService {
   @Transactional
   public MilestoneDetail changeOwners(
       UUID milestoneId, UUID userId, UpdateMilestoneOwnersRequest request) {
-    UUID workspaceId =
-        milestoneReader
-            .findProjectId(milestoneId)
-            .flatMap(projectReader::workspaceIdOf)
-            .orElseThrow(() ->
-                new BusinessException(
-                    CommonErrorCode.COMMON_NOT_FOUND,
-                    Map.of("milestone_id", milestoneId.toString())));
-    workspaceAccessChecker.requireRoleAtLeast(workspaceId, userId, WorkspaceRole.MEMBER);
+    UUID projectId = requireProject(milestoneId);
+    UUID workspaceId = requireMember(projectId, userId);
     return milestoneWriter.changeOwners(
         milestoneId, workspaceId, request.ownerUserIds(), request.version());
+  }
+
+  @Transactional
+  public MilestoneDetail update(UUID milestoneId, UUID userId, UpdateWebMilestoneRequest request) {
+    requireMember(requireProject(milestoneId), userId);
+    if (request.name() != null && request.name().isBlank())
+      throw FieldValidationException.forField("name");
+    return milestoneWriter.update(
+        new UpdateMilestoneCommand(
+            milestoneId,
+            request.name(),
+            null,
+            false,
+            null,
+            request.targetDate(),
+            request.targetDateSet(),
+            null,
+            null,
+            null,
+            false,
+            request.version()));
+  }
+
+  @Transactional
+  public void delete(UUID milestoneId, UUID userId, Long version) {
+    UUID projectId = requireProject(milestoneId);
+    requireMember(projectId, userId);
+    workflow.detachMilestone(projectId, milestoneId);
+    milestoneWriter.delete(milestoneId, version);
+  }
+
+  private UUID requireProject(UUID milestoneId) {
+    return milestoneReader
+        .findProjectId(milestoneId)
+        .orElseThrow(() ->
+            new BusinessException(
+                CommonErrorCode.COMMON_NOT_FOUND, Map.of("milestone_id", milestoneId.toString())));
+  }
+
+  private UUID requireMember(UUID projectId, UUID userId) {
+    UUID workspaceId =
+        projectReader
+            .workspaceIdOf(projectId)
+            .orElseThrow(() -> new BusinessException(CommonErrorCode.COMMON_NOT_FOUND));
+    workspaceAccessChecker.requireRoleAtLeast(workspaceId, userId, WorkspaceRole.MEMBER);
+    return workspaceId;
   }
 }

@@ -19,6 +19,7 @@ import works.momens.server.project.core.ProjectReader;
 import works.momens.server.project.task.TaskErrorCode;
 import works.momens.server.project.task.TaskReader;
 import works.momens.server.project.task.TaskSnapshot;
+import works.momens.server.signal.SignalInbox;
 import works.momens.server.signal.SignalReader;
 import works.momens.server.source.LegacySourceRefDetail;
 import works.momens.server.source.SourceRefReader;
@@ -37,6 +38,7 @@ class TaskReadService {
   private final SourceRefReader sourceRefReader;
   private final WorkspaceAccessChecker workspaceAccessChecker;
   private final SignalReader signalReader;
+  private final SignalInbox signalInbox;
 
   @Transactional(readOnly = true)
   public WebTaskListResponse list(UUID projectId, UUID userId) {
@@ -56,7 +58,10 @@ class TaskReadService {
                 tasks.stream().map(TaskSnapshot::originSignalId).filter(Objects::nonNull).toList())
             .stream()
             .collect(Collectors.toMap(SignalReader.Snapshot::id, Function.identity()));
-    return WebTaskListResponse.from(tasks, originSignalsById);
+    return WebTaskListResponse.from(
+        tasks,
+        originSignalsById,
+        signalInbox.counts(workspaceId, tasks.stream().map(TaskSnapshot::id).toList()));
   }
 
   @Transactional(readOnly = true)
@@ -66,7 +71,8 @@ class TaskReadService {
         task,
         task.originSignalId() == null
             ? null
-            : signalReader.findLive(task.originSignalId()).orElse(null));
+            : signalReader.findLive(task.originSignalId()).orElse(null),
+        signalInbox.counts(task.workspaceId(), List.of(task.id())).getOrDefault(task.id(), 0L));
   }
 
   @Transactional(readOnly = true)

@@ -2,6 +2,7 @@ package works.momens.server.project.task.internal;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -46,6 +47,8 @@ class TaskWriterImpl implements TaskWriter {
   private static final String EVENT_TASK_RESTORED = "task.restored";
 
   private final TaskRepository taskRepository;
+  private final ProjectTaskStateRepository states;
+  private final ProjectLabelRepository labels;
   private final MilestoneDirectory milestoneDirectory;
   private final WorkspaceMembershipReader workspaceMembershipReader;
   private final LabelAllocator labelAllocator;
@@ -56,12 +59,29 @@ class TaskWriterImpl implements TaskWriter {
   @Override
   @Transactional
   public TaskSnapshot create(CreateTaskCommand command) {
+    return create(command, null, null, null, false);
+  }
+
+  @Override
+  @Transactional
+  public TaskSnapshot create(
+      CreateTaskCommand command,
+      UUID stateId,
+      List<UUID> labelIds,
+      LocalDate startDate,
+      boolean useDefault) {
+    states.lockWorkflowForUse(command.projectId());
     validateReferences(
         command.workspaceId(), command.projectId(), command.milestoneId(), command.assigneeId());
     Set<UUID> mentions = MentionParser.extract(command.description(), "description");
     mentionedMemberValidator.requireMembers(command.workspaceId(), mentions, "description");
     String label = labelAllocator.allocateMomLabel(command.workspaceId());
     Task task = Task.create(command, label, mentions);
+    move(task, stateId, useDefault, task.getStatus());
+    if (stateId != null && !useDefault && !task.getStatus().equals(command.status().value()))
+      throw FieldValidationException.forField("status");
+    assignLabels(task, labelIds);
+    task.schedule(startDate);
     taskRepository.save(task);
     appendCreatedEvent(task);
     taskRepository.flush();
@@ -83,6 +103,10 @@ class TaskWriterImpl implements TaskWriter {
         Objects.equals(task.getDescription(), command.purpose())
             ? Set.copyOf(task.getMentionedUserIds())
             : extractMentions(task, command.purpose(), "purpose");
+    if (!before.status().equals(command.status().value())) {
+      states.lockWorkflowForUse(task.getProjectId());
+      move(task, null, false, command.status().value());
+    }
     task.update(
         command.title(),
         command.roles(),
@@ -92,6 +116,7 @@ class TaskWriterImpl implements TaskWriter {
         mentions,
         command.assigneeId(),
         command.dueDate());
+    task.schedule(task.getStartDate());
     validateChecklistItemIds(task, command.checklistItems());
     task.replaceChecklist(command.checklistItems());
     appendUpdatedEventIfChanged(task, before);
@@ -103,9 +128,22 @@ class TaskWriterImpl implements TaskWriter {
   @Override
   @Transactional
   public TaskSnapshot patch(PatchTaskCommand command) {
+    return patch(command, null, null, null, false);
+  }
+
+  @Override
+  @Transactional
+  public TaskSnapshot patch(
+      PatchTaskCommand command,
+      UUID stateId,
+      List<UUID> labelIds,
+      LocalDate startDate,
+      boolean startDateSet) {
     Task task = findTask(command.taskId());
     ExpectedVersion.check(command.version(), task.getVersion());
     TaskRowFields before = TaskRowFields.from(task);
+    if (command.milestoneSet() || stateId != null || labelIds != null || command.statusSet())
+      states.lockWorkflowForUse(task.getProjectId());
     if (command.milestoneSet() || command.assigneeSet()) {
       validateReferences(
           task.getWorkspaceId(),
@@ -124,6 +162,17 @@ class TaskWriterImpl implements TaskWriter {
           task.newCollaborators(command.collaboratorIds()),
           "collaborator_ids");
     }
+    boolean changeState =
+        stateId != null
+            || (command.statusSet() && !command.status().value().equals(task.getStatus()));
+
+    if (changeState)
+      move(task, stateId, false, command.statusSet() ? command.status().value() : task.getStatus());
+    assignLabels(task, labelIds);
+    if (stateId != null
+        && command.statusSet()
+        && !task.getStatus().equals(command.status().value()))
+      throw FieldValidationException.forField("status");
     task.patch(
         command.title(),
         command.titleSet(),
@@ -144,6 +193,7 @@ class TaskWriterImpl implements TaskWriter {
         command.collaboratorsSet(),
         command.dueDate(),
         command.dueDateSet());
+    task.schedule(startDateSet ? startDate : task.getStartDate());
     appendUpdatedEventIfChanged(task, before);
     resolveBlockersIfClosed(task, before);
     taskRepository.flush();
@@ -212,6 +262,10 @@ class TaskWriterImpl implements TaskWriter {
     if (!task.isDeleted()) {
       return;
     }
+    if (task.getStateId() == null) {
+      states.lockWorkflowForUse(task.getProjectId());
+      move(task, null, false, task.getStatus());
+    }
     task.restore();
     outboxAppender.appendWithIdempotencyKey(
         task.getWorkspaceId(),
@@ -240,6 +294,34 @@ class TaskWriterImpl implements TaskWriter {
       throw new BusinessException(
           CommonErrorCode.AUTH_FORBIDDEN, Map.of("task_id", task.getId().toString()));
     }
+  }
+
+  private void move(Task task, UUID stateId, boolean useDefault, String status) {
+    List<ProjectTaskState> choices =
+        states.findByProjectIdOrderByPositionAscIdAsc(task.getProjectId());
+    ProjectTaskState state =
+        choices.stream()
+            .filter(candidate -> {
+              if (stateId != null) {
+                return candidate.getId().equals(stateId);
+              }
+              if (useDefault) {
+                return candidate.isDefaultState();
+              }
+              return candidate.getStatus().equals(status);
+            })
+            .max(Comparator.comparing(ProjectTaskState::isDefaultState))
+            .orElseThrow(() -> FieldValidationException.forField("state_id"));
+    task.moveTo(state);
+  }
+
+  private void assignLabels(Task task, List<UUID> labelIds) {
+    if (labelIds == null) return;
+    if (!labelIds.isEmpty()
+        && labels.countByProjectIdAndIdIn(task.getProjectId(), labelIds) != labelIds.size()) {
+      throw FieldValidationException.forField("label_ids");
+    }
+    task.assignLabels(Set.copyOf(labelIds));
   }
 
   private void validateReferences(
@@ -333,7 +415,10 @@ class TaskWriterImpl implements TaskWriter {
       Set<TaskRole> roles,
       UUID milestoneId,
       UUID assigneeId,
-      LocalDate dueDate) {
+      LocalDate dueDate,
+      LocalDate startDate,
+      UUID stateId,
+      Set<UUID> labelIds) {
     static TaskRowFields from(Task task) {
       return new TaskRowFields(
           task.getTitle(),
@@ -343,7 +428,10 @@ class TaskWriterImpl implements TaskWriter {
           Set.copyOf(task.getRoles()),
           task.getMilestoneId(),
           task.getAssigneeId(),
-          task.getDueDate());
+          task.getDueDate(),
+          task.getStartDate(),
+          task.getStateId(),
+          Set.copyOf(task.getLabelIds()));
     }
   }
 }

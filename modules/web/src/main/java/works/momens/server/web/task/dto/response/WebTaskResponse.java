@@ -50,9 +50,18 @@ public record WebTaskResponse(
     @Schema(description = "작업을 만든 방식", implementation = TaskOrigin.class, example = "signal")
         String originType,
     @Schema(description = "작업을 만든 Signal. 직접 만든 작업이거나 Signal이 삭제되면 없습니다.", nullable = true)
-        @Nullable TaskOriginSignalResponse originSignal) {
+        @Nullable TaskOriginSignalResponse originSignal,
+    @Schema(description = "프로젝트 작업 상태 식별자") UUID stateId,
+    @Schema(description = "프로젝트 라벨 식별자 목록") List<UUID> labelIds,
+    @Schema(description = "시작일", format = "date", nullable = true) @Nullable LocalDate startDate,
+    @Schema(description = "연결된 Signal 수", minimum = "0") long signalCount) {
   public static WebTaskResponse from(
       TaskSnapshot task, SignalReader.@Nullable Snapshot originSignal) {
+    return from(task, originSignal, originSignal == null ? 0 : 1);
+  }
+
+  public static WebTaskResponse from(
+      TaskSnapshot task, SignalReader.@Nullable Snapshot originSignal, long signalCount) {
     return new WebTaskResponse(
         task.id(),
         task.projectId(),
@@ -71,6 +80,10 @@ public record WebTaskResponse(
         task.updatedAt(),
         task.version(),
         task.originType(),
-        originSignal == null ? null : TaskOriginSignalResponse.from(originSignal));
+        originSignal == null ? null : TaskOriginSignalResponse.from(originSignal),
+        task.stateId(),
+        task.labelIds(),
+        task.startDate(),
+        signalCount);
   }
 }

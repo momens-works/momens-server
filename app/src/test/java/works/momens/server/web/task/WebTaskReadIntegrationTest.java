@@ -3,6 +3,7 @@ package works.momens.server.web.task;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -188,9 +190,7 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
     UUID taskId = insertTask(workspaceId, projectId);
     jdbcTemplate.update("INSERT INTO task_roles (task_id, role) VALUES (?, 'backend')", taskId);
     addMember(workspaceId, caller.id());
-    Timestamp updatedAtBefore =
-        jdbcTemplate.queryForObject(
-            "SELECT updated_at FROM tasks WHERE id = ?", Timestamp.class, taskId);
+    Timestamp updatedAtBefore = seedPreviousUpdate(taskId);
 
     mockMvc
         .perform(
@@ -223,9 +223,7 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
     addMember(workspaceId, caller.id());
     addMember(workspaceId, teammate.id());
     jdbcTemplate.update("UPDATE tasks SET assignee_id = ? WHERE id = ?", caller.id(), taskId);
-    Timestamp updatedAtBefore =
-        jdbcTemplate.queryForObject(
-            "SELECT updated_at FROM tasks WHERE id = ?", Timestamp.class, taskId);
+    Timestamp updatedAtBefore = seedPreviousUpdate(taskId);
     String[] both =
         Stream.of(caller.id(), teammate.id()).map(UUID::toString).sorted().toArray(String[]::new);
 
@@ -661,6 +659,256 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
         .andExpect(jsonPath("$.source_refs[1].id").value(olderSourceRefId.toString()));
   }
 
+  @Test
+  @DisplayName("관리자가 상태를 재정렬하고 기본 상태로 설정하면 웹 작업 생성에 반영되고, 상태 삭제 시 작업을 대체 상태로 옮긴다")
+  void reassignsWorkWithoutLosingLabelsOrDates() throws Exception {
+    UUID userId = userService.findOrCreate("web-workflow@momens.works", "관리자", null).id();
+    UUID workspaceId = insertWorkspace();
+    UUID projectId = insertProject(workspaceId, userId);
+    String base = "/api/projects/" + projectId;
+    addMember(workspaceId, userId);
+    String createState =
+        """
+        {"name":"Review","color":"#0099ee","status":"in_progress"}
+        """;
+    mockMvc
+        .perform(json(post(base + "/states"), userId, createState))
+        .andExpect(status().isForbidden());
+    jdbcTemplate.update(
+        "update workspace_members set role='admin' where workspace_id=? and user_id=?",
+        workspaceId,
+        userId);
+    String initial =
+        mockMvc
+            .perform(authorized(get(base + "/workflow"), userId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.states.length()").value(5))
+            .andExpect(jsonPath("$.states[0].is_default").value(true))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String replacement = JsonPath.read(initial, "$.states[3].id");
+    String state =
+        mockMvc
+            .perform(json(post(base + "/states"), userId, createState))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.states[3].name").value("Review"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String stateId = JsonPath.read(state, "$.states[3].id");
+    mockMvc
+        .perform(
+            json(
+                patch(base + "/states/" + stateId),
+                userId,
+                """
+                {"position":0,"is_default":true}
+                """))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.states[2].is_default").value(true))
+        .andExpect(jsonPath("$.states[2].id").value(stateId))
+        .andExpect(jsonPath("$.states[0].is_default").value(false));
+    for (String name : List.of("A", "B")) {
+      mockMvc
+          .perform(
+              json(
+                  post(base + "/labels"),
+                  userId,
+                  """
+                  {"name":"%s","color":"#113355"}
+                  """
+                      .formatted(name)))
+          .andExpect(status().isOk());
+    }
+    String labels =
+        mockMvc
+            .perform(authorized(get(base + "/workflow"), userId))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String first = JsonPath.read(labels, "$.labels[0].id");
+    String second = JsonPath.read(labels, "$.labels[1].id");
+    String created =
+        mockMvc
+            .perform(
+                json(
+                    post(base + "/tasks"),
+                    userId,
+                    """
+                    {"title":"New work","label_ids":["%s","%s"],"start_date":"2027-01-01","due_date":"2027-01-03"}
+                    """
+                        .formatted(first, second)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.state_id").value(stateId))
+            .andExpect(jsonPath("$.status").value("in_progress"))
+            .andExpect(jsonPath("$.label_ids.length()").value(2))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String taskId = JsonPath.read(created, "$.id");
+    mockMvc
+        .perform(
+            json(
+                patch("/api/tasks/" + taskId),
+                userId,
+                """
+                {"start_date":"2027-01-04"}
+                """))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(authorized(delete(base + "/states/" + stateId), userId))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(
+            authorized(
+                delete(base + "/states/" + stateId + "?replacement_id=" + replacement), userId))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(authorized(delete(base + "/labels/" + first), userId))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(authorized(get("/api/tasks/" + taskId), userId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("done"))
+        .andExpect(jsonPath("$.state_id").value(replacement))
+        .andExpect(jsonPath("$.label_ids", contains(second)))
+        .andExpect(jsonPath("$.start_date").value("2027-01-01"))
+        .andExpect(jsonPath("$.signal_count").value(0));
+    mockMvc
+        .perform(
+            json(
+                patch("/api/tasks/" + taskId),
+                userId,
+                """
+                {"status":"todo","label_ids":[],"start_date":null}
+                """))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.state_id").value((String) JsonPath.read(initial, "$.states[1].id")))
+        .andExpect(jsonPath("$.label_ids").isEmpty())
+        .andExpect(jsonPath("$.start_date").doesNotExist());
+  }
+
+  @Test
+  @DisplayName("다른 프로젝트의 상태나 라벨은 작업에 지정할 수 없다")
+  void rejectsForeignWorkflowFields() throws Exception {
+    UUID userId = userService.findOrCreate("web-task-isolation@momens.works", "관리자", null).id();
+    UUID workspaceId = insertWorkspace();
+    UUID projectId = insertProject(workspaceId, userId);
+    UUID other = insertProject(workspaceId, userId);
+    jdbcTemplate.update(
+        "insert into workspace_members(workspace_id,user_id,role) values(?,?,'admin')",
+        workspaceId,
+        userId);
+    String def =
+        mockMvc
+            .perform(
+                json(
+                    post("/api/projects/" + other + "/labels"),
+                    userId,
+                    """
+                    {"name":"Other","color":"#334455"}
+                    """))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String labelId = JsonPath.read(def, "$.labels[0].id");
+    String stateId = JsonPath.read(def, "$.states[0].id");
+    mockMvc
+        .perform(
+            json(
+                post("/api/projects/" + projectId + "/tasks"),
+                userId,
+                """
+                {"title":"Task","label_ids":["%s"]}
+                """
+                    .formatted(labelId)))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(
+            json(
+                post("/api/projects/" + projectId + "/tasks"),
+                userId,
+                """
+                {"title":"Task","state_id":"%s"}
+                """
+                    .formatted(stateId)))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  @DisplayName("마일스톤 이름과 날짜를 수정하고 삭제해도 작업은 유지되며 오래된 버전의 요청은 연결을 해제하지 않는다")
+  void preservesTasksOnMilestoneDeletion() throws Exception {
+    UUID userId = userService.findOrCreate("web-task-milestone@momens.works", "멤버", null).id();
+    UUID workspaceId = insertWorkspace();
+    UUID projectId = insertProject(workspaceId, userId);
+    addMember(workspaceId, userId);
+    String base = "/api/projects/" + projectId;
+    String created =
+        mockMvc
+            .perform(
+                json(
+                    post(base + "/milestones"),
+                    userId,
+                    """
+                    {"name":"Alpha","target_date":"2027-01-01"}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String milestoneId = JsonPath.read(created, "$.id");
+    String path = "/api/milestones/" + milestoneId;
+    String task =
+        mockMvc
+            .perform(
+                json(
+                    post(base + "/tasks"),
+                    userId,
+                    """
+                    {"title":"Migrate","milestone_id":"%s"}
+                    """
+                        .formatted(milestoneId)))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String taskId = JsonPath.read(task, "$.id");
+    mockMvc
+        .perform(
+            json(
+                patch(path),
+                userId,
+                """
+                {"name":"Beta","target_date":null,"version":0}
+                """))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("Beta"))
+        .andExpect(jsonPath("$.target_date").doesNotExist())
+        .andExpect(jsonPath("$.version").value(1));
+    mockMvc
+        .perform(authorized(delete(path + "?version=0"), userId))
+        .andExpect(status().isConflict());
+    mockMvc
+        .perform(authorized(get("/api/tasks/" + taskId), userId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.milestone_id").value(milestoneId));
+    mockMvc
+        .perform(authorized(delete(path + "?version=1"), userId))
+        .andExpect(status().isNoContent());
+    mockMvc
+        .perform(authorized(get("/api/tasks/" + taskId), userId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.milestone_id").doesNotExist());
+  }
+
+  private MockHttpServletRequestBuilder json(
+      MockHttpServletRequestBuilder builder, UUID userId, String body) {
+    return authorized(builder, userId).contentType(MediaType.APPLICATION_JSON).content(body);
+  }
+
   private MockHttpServletRequestBuilder authorized(
       MockHttpServletRequestBuilder builder, UUID userId) {
     return builder
@@ -683,6 +931,12 @@ class WebTaskReadIntegrationTest extends AbstractPostgresIntegrationTest {
         workspaceId,
         ownerId);
     return id;
+  }
+
+  private Timestamp seedPreviousUpdate(UUID taskId) {
+    Timestamp previous = Timestamp.from(Instant.parse("2026-01-01T00:00:00Z"));
+    jdbcTemplate.update("UPDATE tasks SET updated_at = ? WHERE id = ?", previous, taskId);
+    return previous;
   }
 
   private UUID insertTask(UUID workspaceId, UUID projectId) {

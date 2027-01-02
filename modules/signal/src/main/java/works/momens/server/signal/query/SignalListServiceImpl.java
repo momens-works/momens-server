@@ -1,8 +1,6 @@
 package works.momens.server.signal.query;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
-import works.momens.server.common.api.FieldValidationException;
 import works.momens.server.project.core.ProjectErrorCode;
 import works.momens.server.project.core.ProjectReader;
 import works.momens.server.signal.SignalListService;
@@ -45,7 +42,7 @@ class SignalListServiceImpl implements SignalListService {
   public SignalSummaryPage listUnprocessed(UUID projectId, UUID userId, String cursor, int limit) {
     requireMember(projectId, userId);
     int pageSize = resolvePageSize(limit);
-    Cursor position = Cursor.decode(cursor);
+    SignalCursor position = SignalCursor.decode(cursor);
     return page(signalRepository.findUnprocessedByProjectId(projectId), null, position, pageSize);
   }
 
@@ -62,7 +59,7 @@ class SignalListServiceImpl implements SignalListService {
     requireMember(projectId, userId);
     // 잘못된 limit이나 커서는 조회 전에 거른다(불필요한 DB 조회 방지).
     int pageSize = resolvePageSize(limit);
-    Cursor position = Cursor.decode(cursor);
+    SignalCursor position = SignalCursor.decode(cursor);
     List<Signal> base =
         signalRepository.findByProjectIdAndCreatedRange(projectId, createdFrom, createdToExclusive);
     return page(base, types, position, pageSize);
@@ -88,7 +85,7 @@ class SignalListServiceImpl implements SignalListService {
   }
 
   private static SignalSummaryPage page(
-      List<Signal> base, Collection<String> types, Cursor position, int pageSize) {
+      List<Signal> base, Collection<String> types, SignalCursor position, int pageSize) {
     boolean allTypes = types == null || types.isEmpty();
     List<Signal> filtered =
         base.stream()
@@ -96,7 +93,8 @@ class SignalListServiceImpl implements SignalListService {
             .filter(signal -> position == null || position.isBefore(signal))
             .toList();
     List<Signal> paged = filtered.subList(0, Math.min(pageSize, filtered.size()));
-    String nextCursor = filtered.size() > paged.size() ? Cursor.encode(paged.getLast()) : null;
+    String nextCursor =
+        filtered.size() > paged.size() ? SignalCursor.encode(paged.getLast()) : null;
     return new SignalSummaryPage(
         paged.stream().map(SignalListServiceImpl::toSummary).toList(), nextCursor);
   }
@@ -122,46 +120,5 @@ class SignalListServiceImpl implements SignalListService {
         signal.getTitle(),
         signal.getImpact(),
         signal.getMinsuSuggestion());
-  }
-
-  /**
-   * 마지막으로 본 항목의 생성 시각과 id를 감싼 커서. 정렬(생성 시각 내림차순, id 내림차순)에서 커서 위치보다 뒤에 오는 행만 다음 페이지에 담는다.
-   *
-   * <p>id 비교는 canonical hex 문자열로 한다. PostgreSQL의 uuid 정렬은 바이트(부호 없음) 순서라 Java {@link
-   * UUID#compareTo(UUID)}의 부호 있는 비교와 다르고, hex 문자열 사전순이 바이트 순서와 일치한다.
-   */
-  private record Cursor(Instant createdAt, UUID id) {
-
-    static Cursor decode(String cursor) {
-      if (cursor == null) {
-        return null;
-      }
-      try {
-        String raw = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
-        String[] parts = raw.split("\\|");
-        if (parts.length != 2) {
-          throw new IllegalArgumentException("커서 구성 요소가 2개가 아니다");
-        }
-        return new Cursor(Instant.parse(parts[0]), UUID.fromString(parts[1]));
-      } catch (RuntimeException e) {
-        throw FieldValidationException.forField("cursor");
-      }
-    }
-
-    static String encode(Signal signal) {
-      String raw = signal.getCreatedAt() + "|" + signal.getId();
-      return Base64.getUrlEncoder()
-          .withoutPadding()
-          .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
-    }
-
-    /** 내림차순 정렬에서 이 커서 위치보다 signal이 뒤(다음 페이지 쪽)에 오면 true. */
-    boolean isBefore(Signal signal) {
-      int byCreatedAt = signal.getCreatedAt().compareTo(createdAt);
-      if (byCreatedAt != 0) {
-        return byCreatedAt < 0;
-      }
-      return signal.getId().toString().compareTo(id.toString()) < 0;
-    }
   }
 }
