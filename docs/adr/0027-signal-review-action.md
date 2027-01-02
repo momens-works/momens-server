@@ -19,7 +19,7 @@
 - `review`한 Signal은 이후 작업으로 전환하거나 `dismiss`할 수 있습니다. 전환과 `dismiss`는 다른 action으로 바꿀
   수 없고, `review`한 Signal을 미처리로 되돌리지 않습니다.
 - 처리 기록은 Signal마다 하나이며 마지막 action을 나타냅니다. 이전 `review`는 outbox의 `signal.reviewed`
-  이벤트로 남습니다.
+  이벤트로 시각만 남고, 검토한 사용자는 남지 않습니다.
 
 ADR-0007의 처리된 Signal 목록을 MVP 이후로 둔다는 결정과 ADR-0011의 상세 조회를 미처리 Signal로 제한한다는 결정을
 대체합니다. 두 ADR의 나머지 결정은 유지합니다.

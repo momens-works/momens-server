@@ -16,7 +16,7 @@
 | `mcp` | MCP OAuth protocol·grant·token·transport·도구 |
 | `workspace` | 워크스페이스·멤버십·초대·RBAC·라벨 발급 |
 | `project` | 프로젝트·마일스톤·작업·작업 업데이트·decision·blocker |
-| `signal` | Signal 원본 조회·사용자 action ledger·action outbox·시그널 생성 이벤트 소비 및 요약 문단 생성 요청 |
+| `signal` | Signal 원본 조회·사용자 action ledger·action outbox·시그널 생성 이벤트 소비 및 요약 문단 생성·시급도 평가 요청 |
 | `outbox` | 호출자 트랜잭션에 참여하는 append-only 이벤트 기록과 조회 |
 | `notification` | Signal push 소비·발송·설치 lifecycle |
 | `mobile` | 모바일 HTTP 표면과 화면 조합, 앱 최소 지원 버전 정책 |
@@ -220,8 +220,8 @@ worker-first 활성화 조건은 [운영 준비 대장](../prod-readiness-ledger
 - 다른 도메인 모듈을 참조하지 않는다. 도메인 producer가 쓰기 public API를, `notification`과
   `signal`이 조회 public API를 사용한다.
 - outbox 소비(consumer)의 상태 관리·재시도·DLQ는 이 모듈의 책임이 아니다. worker의 projection 소비는
-  ADR-0008, notification 모듈의 알림을 위한 이벤트 소비는 ADR-0009, signal 모듈의 요약 문단 생성
-  요청을 위한 이벤트 소비는 ADR-0026을 따른다. 각 consumer는 소비 상태와 장애 복구에 대한 책임을
+  ADR-0008, notification 모듈의 알림을 위한 이벤트 소비는 ADR-0009, signal 모듈의 요약 문단 생성과
+  시급도 평가 요청을 위한 이벤트 소비는 ADR-0026과 ADR-0028을 따른다. 각 consumer는 소비 상태와 장애 복구에 대한 책임을
   독립적으로 가진다.
 
 ## source·context

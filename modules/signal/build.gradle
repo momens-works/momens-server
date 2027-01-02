@@ -18,9 +18,9 @@ dependencies {
     implementation project(':workspace')
     // 상세 API의 evidence hydrate에 필요한 source_ref 조회 public API(module-map 의존 방향).
     implementation project(':source')
-    // Signal action 결과 이벤트 발행(CO-6, ADR-0008)과 요약 문단 생성 요청을 위한 시그널 생성 이벤트 소비(ADR-0026).
+    // Signal action 결과 이벤트 발행(CO-6, ADR-0008)과 요약 문단 생성·시급도 평가 요청을 위한 시그널 생성 이벤트 소비(ADR-0026, ADR-0028).
     implementation project(':outbox')
-    // 시그널의 task 전환을 위한 task draft 생성(ADR-0014)과 시그널 요약 문단 생성 요청(ADR-0026).
+    // 시그널의 task 전환을 위한 task draft 생성(ADR-0014)과 시그널 요약 문단 생성 요청(ADR-0026), 시급도 평가 요청(ADR-0028).
     implementation project(':minsu')
 
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
