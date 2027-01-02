@@ -91,7 +91,15 @@ class SignalActionServiceImpl implements SignalActionService {
     } catch (DataIntegrityViolationException raced) {
       SignalAction winner =
           signalActionRepository.findBySignalId(signalId).orElseThrow(() -> raced);
-      return winner.canBecome(requested) ? action.get() : replayOrConflict(winner, requested);
+      if (!winner.canBecome(requested)) {
+        return replayOrConflict(winner, requested);
+      }
+    }
+    try {
+      return action.get();
+    } catch (DataIntegrityViolationException raced) {
+      // 먼저 저장된 review를 다른 요청이 그사이 convert나 dismiss로 바꾼 경우입니다. 이 둘은 더 바뀌지 않으므로 다시 시도하지 않습니다.
+      return findSettled(signalId, requested).orElseThrow(() -> raced);
     }
   }
 
@@ -131,11 +139,7 @@ class SignalActionServiceImpl implements SignalActionService {
   private SignalActionResult replayOrConflict(
       SignalAction existing, SignalActionType requestedActionType) {
     if (!existing.getActionType().equals(requestedActionType.value())) {
-      throw new BusinessException(
-          SignalErrorCode.SIGNAL_INVALID_STATE,
-          Map.of(
-              "signal_id", existing.getSignalId().toString(),
-              "processed_action", existing.getActionType()));
+      throw invalidState(existing);
     }
     if (requestedActionType == SignalActionType.CONVERT_TO_TASK) {
       // 원장을 task보다 먼저 읽는다. 역순이면 fallback title을 읽은 뒤 scheduler가 끝나는 창에서
@@ -144,12 +148,8 @@ class SignalActionServiceImpl implements SignalActionService {
       TaskDetail detail =
           taskReader
               .findDetail(existing.getResultTaskId())
-              .orElseThrow(() ->
-                  new IllegalStateException(
-                      "signal_actions.result_task_id가 존재하지 않는 task를 가리킴: signal_id="
-                          + existing.getSignalId()
-                          + ", result_task_id="
-                          + existing.getResultTaskId()));
+              // 전환한 task가 삭제되면 돌려줄 결과가 없습니다.
+              .orElseThrow(() -> invalidState(existing));
       return new SignalActionResult(
           existing.getSignalId(),
           SignalActionType.CONVERT_TO_TASK.value(),
@@ -158,5 +158,13 @@ class SignalActionServiceImpl implements SignalActionService {
               detail.id(), detail.title(), detail.status(), draftStatus));
     }
     return new SignalActionResult(existing.getSignalId(), requestedActionType.value(), false, null);
+  }
+
+  private static BusinessException invalidState(SignalAction existing) {
+    return new BusinessException(
+        SignalErrorCode.SIGNAL_INVALID_STATE,
+        Map.of(
+            "signal_id", existing.getSignalId().toString(),
+            "processed_action", existing.getActionType()));
   }
 }

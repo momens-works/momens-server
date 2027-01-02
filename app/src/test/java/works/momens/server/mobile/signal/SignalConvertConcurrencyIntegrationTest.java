@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.test.AbstractPostgresIntegrationTest;
 import works.momens.server.minsu.PreparedTaskDraft;
 import works.momens.server.minsu.SignalTaskDraftGenerator;
@@ -28,6 +29,7 @@ import works.momens.server.project.task.TaskPriority;
 import works.momens.server.project.task.TaskRole;
 import works.momens.server.signal.SignalActionResult;
 import works.momens.server.signal.SignalActionService;
+import works.momens.server.signal.SignalErrorCode;
 import works.momens.server.user.UserProfile;
 import works.momens.server.user.UserService;
 
@@ -140,6 +142,50 @@ class SignalConvertConcurrencyIntegrationTest extends AbstractPostgresIntegratio
     assertThat(result.created()).isTrue();
     assertThat(countTasks(project)).isEqualTo(1);
     assertThat(countActions(signal)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("dismiss 두 건과 review 한 건이 동시에 들어와도 dismiss는 한 번만 처리되고 모두 정의된 결과로 응답한다")
+  void concurrentDismissesAndReviewLeaveOneDismiss() throws Exception {
+    UserProfile cheolsu =
+        userService.findOrCreate("signals-it-race-dismiss@momens.works", "김철수", null);
+    UUID workspace = insertWorkspace("signals-race-dismiss");
+    addMember(workspace, cheolsu.id(), "owner");
+    UUID project = insertProject(workspace, cheolsu.id(), "signals-race-dismiss-project");
+    ExecutorService pool = Executors.newFixedThreadPool(3);
+    try {
+      // 세 요청이 겹치는 순서는 정할 수 없으므로 여러 번 반복합니다.
+      for (int i = 0; i < 20; i++) {
+        UUID signal = insertSignal(workspace, project, "risk", "이탈 가능성 발견");
+        CyclicBarrier start = new CyclicBarrier(3);
+        Callable<Boolean> dismiss =
+            () -> {
+              start.await(10, TimeUnit.SECONDS);
+              return signalActionService.dismiss(signal, cheolsu.id()).created();
+            };
+        Callable<Boolean> review =
+            () -> {
+              start.await(10, TimeUnit.SECONDS);
+              try {
+                return signalActionService.review(signal, cheolsu.id()).created();
+              } catch (BusinessException dismissedFirst) {
+                assertThat(dismissedFirst.getErrorCode())
+                    .isEqualTo(SignalErrorCode.SIGNAL_INVALID_STATE);
+                return false;
+              }
+            };
+        Future<Boolean> first = pool.submit(dismiss);
+        Future<Boolean> second = pool.submit(dismiss);
+        Future<Boolean> reviewed = pool.submit(review);
+
+        assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(true, false);
+        reviewed.get();
+        assertThat(countActions(signal)).isEqualTo(1);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+    assertThat(countEvents(workspace, "signal.dismissed")).isEqualTo(20);
   }
 
   private static List<SignalActionResult> runConcurrently(

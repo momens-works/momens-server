@@ -336,8 +336,8 @@ class SignalActionServiceImplTest {
   }
 
   @Test
-  @DisplayName("replay 대상 task가 존재하지 않으면 진단 메시지를 담은 IllegalStateException을 던진다")
-  void throwsIllegalStateWhenReplayTaskMissing() {
+  @DisplayName("전환한 task가 삭제됐으면 convert 재요청에 SIGNAL_INVALID_STATE를 던진다")
+  void throwsInvalidStateWhenConvertedTaskDeleted() {
     when(signalReader.findLive(SIGNAL_ID)).thenReturn(Optional.of(snapshot()));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
         .thenReturn(Optional.of(WorkspaceRole.MEMBER));
@@ -354,9 +354,9 @@ class SignalActionServiceImplTest {
     when(taskReader.findDetail(missingTaskId)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.convertToTask(SIGNAL_ID, USER_ID))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining(SIGNAL_ID.toString())
-        .hasMessageContaining(missingTaskId.toString());
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode())
+        .isEqualTo(SignalErrorCode.SIGNAL_INVALID_STATE);
   }
 
   @Test
@@ -538,6 +538,38 @@ class SignalActionServiceImplTest {
 
     assertThat(service.convertToTask(SIGNAL_ID, USER_ID).created()).isTrue();
     verify(taskDraftGenerator, times(1)).prepare(any());
+  }
+
+  @Test
+  @DisplayName("review를 바꾸는 재시도도 충돌하면 그사이 저장된 최종 action을 replay한다")
+  void replaysFinalActionWhenRetryAlsoConflicts() {
+    SignalReader.Snapshot signal = allowedSignal();
+    when(signalActionRepository.findBySignalId(SIGNAL_ID))
+        .thenReturn(Optional.empty())
+        .thenReturn(Optional.of(existing("review")))
+        .thenReturn(Optional.of(existing("dismiss")));
+    when(executor.dismiss(signal, USER_ID))
+        .thenThrow(new DataIntegrityViolationException("unique violation"));
+
+    SignalActionResult result = service.dismiss(SIGNAL_ID, USER_ID);
+
+    assertThat(result.created()).isFalse();
+    assertThat(result.actionType()).isEqualTo("dismiss");
+    verify(executor, times(2)).dismiss(signal, USER_ID);
+  }
+
+  @Test
+  @DisplayName("동시 처리와 무관한 제약 위반이면 한 번만 더 시도하고 그대로 전파한다")
+  void propagatesConstraintViolationThatIsNotRace() {
+    SignalReader.Snapshot signal = allowedSignal();
+    when(signalActionRepository.findBySignalId(SIGNAL_ID))
+        .thenReturn(Optional.of(existing("review")));
+    when(executor.dismiss(signal, USER_ID))
+        .thenThrow(new DataIntegrityViolationException("다른 제약 위반"));
+
+    assertThatThrownBy(() -> service.dismiss(SIGNAL_ID, USER_ID))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    verify(executor, times(2)).dismiss(signal, USER_ID);
   }
 
   private SignalReader.Snapshot allowedSignal() {
