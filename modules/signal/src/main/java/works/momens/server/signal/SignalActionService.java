@@ -7,7 +7,8 @@ import java.util.UUID;
  *
  * <p>같은 Signal에 같은 action을 재요청하면 새로 처리하지 않고 기존 결과를 반환한다({@code created=false}). 이미 다른 action으로 처리된
  * Signal에 다른 action을 요청하면 {@link SignalErrorCode#SIGNAL_INVALID_STATE}를 던진다. 단, review로 처리된 Signal은
- * convert-to-task나 dismiss로 다시 처리할 수 있다.
+ * convert-to-task나 dismiss로 다시 처리할 수 있다. 전환한 task가 삭제되었으면 convert-to-task를 재요청해도 {@link
+ * SignalErrorCode#SIGNAL_INVALID_STATE}를 던진다.
  *
  * <p>convert-to-task는 요청 body 없는 원탭 action이다(ADR-0011). task draft(title·role·priority)는 민수 산출물이며,
  * 구현체가 태스크 등록 시점에 {@code minsu}의 생성 결과로 채운다(ADR-0014). 기능 비활성·설정 무효·입력 부족·외부 실패·출력 무효 시에는 고정

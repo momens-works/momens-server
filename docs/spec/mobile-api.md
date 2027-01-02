@@ -92,7 +92,6 @@ workspace와 project 조회에 의존하지 않으므로, 프로젝트 조회에
 | 검토 완료 | `reviewed` | `reviewed_count` |
 
 정렬은 「민수 시급도순」이 `urgency`, 「최신순」이 `latest`, 「오래된 순」이 `oldest`입니다.
-작업으로 전환한 시그널도 「검토 완료」 탭에 표시합니다. 탭의 숫자는 타입 칩을 바꿔도 그대로입니다.
 
 ### GET /api/mobile/signals/{signalId}
 
@@ -108,10 +107,6 @@ workspace와 project 조회에 의존하지 않으므로, 프로젝트 조회에
 ### POST /api/mobile/signals/{signalId}/actions/dismiss
 
 화면의 버튼 라벨은 `삭제`지만 서버 action 이름은 `dismiss`입니다.
-
-### POST /api/mobile/signals/{signalId}/actions/review
-
-시그널을 「검토 완료」 탭으로 옮깁니다. 옮긴 뒤에도 작업으로 전환하거나 삭제할 수 있습니다.
 
 ## 브리프
 

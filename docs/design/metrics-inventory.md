@@ -56,9 +56,10 @@ provider Observation은 lazy client 생성부터 응답까지 포함한다. prov
 
 - 미종료 건수/최대 나이, 만료 lease, deadline 초과, heartbeat와 지표 snapshot age를 함께 본다.
   pending만 보면 processing에서 멈춘 작업을 놓친다.
-- 요약 문단 생성의 heartbeat는 LLM 설정 무효, 빈 슬롯 없음, LLM 호출 실패에도 갱신된다. 이 셋은 각각
-  `momens.minsu.llm.config.valid`(`use.case=signal_digest`), `momens.minsu.signal.digest.hung.attempts`,
-  `momens.minsu.signal.digest.generate`의 `outcome`으로 본다.
+- 요약 문단 생성과 시급도 평가의 heartbeat는 LLM 설정 무효, 빈 슬롯 없음, LLM 호출 실패에도 갱신된다. 이 셋은 각각
+  `momens.minsu.llm.config.valid`(`use.case=signal_digest`, `signal_urgency`), `momens.minsu.signal.digest.hung.attempts`와
+  `momens.minsu.signal.urgency.hung.attempts`, `momens.minsu.signal.digest.generate`와
+  `momens.minsu.signal.urgency.evaluate`의 `outcome`으로 본다.
 - retry_exhausted의 사유 구성비, user_edited, claim 대기·전체 생성 지연으로 품질과 속도를 판단한다.
 - provider 호출 수 / 종료 건수는 중복 실행 비용의 추정치이며 진행 중 작업이 분모에서 빠진다.
 - reclaim과 stale이 함께 오르면 lease 길이·갱신을 검토한다. 적재 실패율은 fail-closed 영향을 본다.
