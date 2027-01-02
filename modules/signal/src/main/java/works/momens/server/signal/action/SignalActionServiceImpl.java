@@ -6,7 +6,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
@@ -26,12 +25,10 @@ import works.momens.server.workspace.membership.WorkspaceMembershipReader;
 /**
  * Signal action 멱등·충돌 정책 facade.
  *
- * <p>실제 원자 쓰기는 {@link SignalActionExecutor}에 위임한다({@code @Transactional} 프록시가 걸리도록 빈을 분리). {@code
- * signal_actions UNIQUE(signal_id)}로 인한 동시성 레이스(같은 Signal에 대한 두 요청이 동시에 처리 없음을 확인하고 둘 다 insert를
- * 시도하는 경우)는 {@link DataIntegrityViolationException}을 잡아 재조회 후 replay/충돌로 되돌린다. 먼저 저장된 처리가 review이고
- * 요청이 convert나 dismiss이면 그 기록을 바꾸도록 한 번 더 시도한다. Minsu 생성 원장 적재 실패는 이 경합이 아니라 신규 처리 실패이므로 별도
- * 타입({@code TaskDraftEnrollmentException})으로 이 catch를 지나 그대로 전파된다. {@code action_type} 문자열은 {@link
- * SignalActionType}이 유일한 출처다.
+ * <p>실제 원자 쓰기는 {@link SignalActionExecutor}에 위임한다({@code @Transactional} 프록시가 걸리도록 빈을 분리). 두 요청이
+ * 동시에 처리 없음을 확인했으면 나중에 저장하는 요청이 {@link SignalActionExecutor.AlreadyProcessedException}으로 실패하므로,
+ * 재조회해 replay/충돌로 되돌린다. 먼저 저장된 처리가 review이고 요청이 convert나 dismiss이면 실패하지 않고 그 기록을 바꾼다. Minsu 생성 원장
+ * 적재 실패는 이 경합이 아니라 신규 처리 실패이므로 별도 타입({@code TaskDraftEnrollmentException})으로 그대로 전파된다.
  */
 @Service
 @RequiredArgsConstructor
@@ -88,17 +85,7 @@ class SignalActionServiceImpl implements SignalActionService {
       UUID signalId, SignalActionType requested, Supplier<SignalActionResult> action) {
     try {
       return action.get();
-    } catch (DataIntegrityViolationException raced) {
-      SignalAction winner =
-          signalActionRepository.findBySignalId(signalId).orElseThrow(() -> raced);
-      if (!winner.canBecome(requested)) {
-        return replayOrConflict(winner, requested);
-      }
-    }
-    try {
-      return action.get();
-    } catch (DataIntegrityViolationException raced) {
-      // 먼저 저장된 review를 다른 요청이 그사이 convert나 dismiss로 바꾼 경우입니다. 이 둘은 더 바뀌지 않으므로 다시 시도하지 않습니다.
+    } catch (SignalActionExecutor.AlreadyProcessedException raced) {
       return findSettled(signalId, requested).orElseThrow(() -> raced);
     }
   }

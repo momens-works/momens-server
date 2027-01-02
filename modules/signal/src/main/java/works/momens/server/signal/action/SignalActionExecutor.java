@@ -1,6 +1,5 @@
 package works.momens.server.signal.action;
 
-import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +23,7 @@ import works.momens.server.signal.SignalReader;
  * <p>convert-to-task는 {@code tasks insert + signal_actions insert + outbox_events insert(2건: task
  * 생성이 남기는 task.created, 이 메서드가 남기는 signal.converted_to_task)}, dismiss와 review는 {@code
  * signal_actions insert + outbox_events insert(signal.dismissed, signal.reviewed)}를 한 트랜잭션에
- * 커밋한다(CO-6). review로 처리된 Signal을 convert하거나 dismiss하면 insert 대신 기존 행을 바꾼다. facade({@link
+ * 커밋한다(CO-6). review로 처리된 Signal을 convert하거나 dismiss하면 기존 행을 바꾼다. facade({@link
  * SignalActionServiceImpl})와 빈을 분리해 self-invocation 없이 {@code @Transactional} 프록시가 걸리게 한다.
  *
  * <p>비동기 생성이 활성이면 여기에 Minsu 생성 원장 적재가 더해진다(MOM-0818). 같은 트랜잭션이므로 롤백되면 원장도 함께 사라지고, scheduler는 커밋된
@@ -67,7 +66,7 @@ class SignalActionExecutor {
     // fallback)과 짝이 맞지 않는 ready가 나올 수 있다.
     DraftStatus draftStatus =
         taskDraftGenerator.enroll(prepared, created.id(), created.workspaceId());
-    replaceReviewOrSave(signal, SignalActionType.CONVERT_TO_TASK, created.id(), userId);
+    save(signal, SignalActionType.CONVERT_TO_TASK, created.id(), userId);
     outboxAppender.append(
         signal.workspaceId(),
         AGGREGATE_SIGNAL,
@@ -84,7 +83,7 @@ class SignalActionExecutor {
 
   @Transactional
   SignalActionResult dismiss(SignalReader.Snapshot signal, UUID userId) {
-    replaceReviewOrSave(signal, SignalActionType.DISMISS, null, userId);
+    save(signal, SignalActionType.DISMISS, null, userId);
     outboxAppender.append(
         signal.workspaceId(),
         AGGREGATE_SIGNAL,
@@ -106,25 +105,21 @@ class SignalActionExecutor {
     return new SignalActionResult(signal.id(), SignalActionType.REVIEW.value(), true, null);
   }
 
-  private void replaceReviewOrSave(
+  private void save(
       SignalReader.Snapshot signal, SignalActionType type, UUID resultTaskId, UUID userId) {
-    int replaced =
-        signalActionRepository.replaceReview(
-            signal.id(), type.value(), resultTaskId, userId, Instant.now());
-    if (replaced == 0) {
-      save(signal, type, resultTaskId, userId);
+    int saved =
+        signalActionRepository.saveOrReplaceReview(
+            UUID.randomUUID(),
+            signal.workspaceId(),
+            signal.id(),
+            type.value(),
+            resultTaskId,
+            userId);
+    if (saved == 0) {
+      throw new AlreadyProcessedException();
     }
   }
 
-  private void save(
-      SignalReader.Snapshot signal, SignalActionType type, UUID resultTaskId, UUID userId) {
-    signalActionRepository.save(
-        SignalAction.builder()
-            .workspaceId(signal.workspaceId())
-            .signalId(signal.id())
-            .actionType(type.value())
-            .resultTaskId(resultTaskId)
-            .processedByUserId(userId)
-            .build());
-  }
+  /** 다른 요청이 먼저 처리해 기록을 저장하지 못했습니다. 같은 트랜잭션에서 만든 task와 이벤트를 롤백하려고 예외로 알립니다. */
+  static class AlreadyProcessedException extends RuntimeException {}
 }

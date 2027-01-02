@@ -9,6 +9,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -83,39 +85,74 @@ class SignalActionRepositoryIntegrationTest extends AbstractPostgresIntegrationT
   }
 
   @Test
-  @DisplayName("replaceReview는 review 기록의 action, task, 처리자, 시각을 바꾼다")
-  void replacesReview() {
-    saveAction("review");
+  @DisplayName("처리 기록이 없으면 새로 저장한다")
+  void savesWhenNotProcessed() {
     UUID taskId = UUID.randomUUID();
-    UUID otherUserId = UUID.randomUUID();
-    Instant processedAt = Instant.parse("2027-01-02T00:00:00Z");
 
-    int replaced =
-        signalActionRepository.replaceReview(
-            SIGNAL_ID, "convert_to_task", taskId, otherUserId, processedAt);
-    entityManager.clear();
+    assertThat(saveOrReplaceReview("convert_to_task", taskId, USER_ID)).isEqualTo(1);
 
     SignalAction action = signalActionRepository.findBySignalId(SIGNAL_ID).orElseThrow();
-    assertThat(replaced).isEqualTo(1);
+    assertThat(action.getWorkspaceId()).isEqualTo(workspaceId);
     assertThat(action.getActionType()).isEqualTo("convert_to_task");
     assertThat(action.getResultTaskId()).isEqualTo(taskId);
-    assertThat(action.getProcessedByUserId()).isEqualTo(otherUserId);
-    assertThat(action.getProcessedAt()).isEqualTo(processedAt);
+    assertThat(action.getProcessedByUserId()).isEqualTo(USER_ID);
+    assertThat(action.getProcessedAt()).isNotNull();
+    assertThat(action.getCreatedAt()).isNotNull();
+    assertThat(action.getUpdatedAt()).isNotNull();
   }
 
   @Test
-  @DisplayName("replaceReview는 review가 아닌 기록을 바꾸지 않는다")
-  void doesNotReplaceFinalAction() {
-    saveAction("dismiss");
+  @DisplayName("review 기록은 다른 action으로 바꾸고 task, 처리자, 시각을 갱신한다")
+  void replacesReview() {
+    saveAction("review");
+    Instant past = Instant.parse("2027-01-01T00:00:00Z");
+    entityManager
+        .getEntityManager()
+        .createNativeQuery(
+            "UPDATE signal_actions SET processed_at = :past, updated_at = :past WHERE signal_id = :id")
+        .setParameter("past", past)
+        .setParameter("id", SIGNAL_ID)
+        .executeUpdate();
+    UUID taskId = UUID.randomUUID();
+    UUID otherUserId = UUID.randomUUID();
 
-    int replaced =
-        signalActionRepository.replaceReview(
-            SIGNAL_ID, "convert_to_task", UUID.randomUUID(), USER_ID, Instant.now());
+    assertThat(saveOrReplaceReview("convert_to_task", taskId, otherUserId)).isEqualTo(1);
+
+    SignalAction action = signalActionRepository.findBySignalId(SIGNAL_ID).orElseThrow();
+    assertThat(action.getActionType()).isEqualTo("convert_to_task");
+    assertThat(action.getResultTaskId()).isEqualTo(taskId);
+    assertThat(action.getProcessedByUserId()).isEqualTo(otherUserId);
+    assertThat(action.getProcessedAt()).isAfter(past);
+    assertThat(action.getUpdatedAt()).isAfter(past);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "review, review",
+    "dismiss, review",
+    "dismiss, dismiss",
+    "dismiss, convert_to_task",
+    "convert_to_task, review",
+    "convert_to_task, dismiss",
+    "convert_to_task, convert_to_task"
+  })
+  @DisplayName("확정된 기록이나 review를 다시 review하는 요청은 기존 기록을 바꾸지 않는다")
+  void keepsExistingAction(String existing, String requested) {
+    saveAction(existing);
+
+    assertThat(saveOrReplaceReview(requested, null, UUID.randomUUID())).isZero();
+
+    SignalAction action = signalActionRepository.findBySignalId(SIGNAL_ID).orElseThrow();
+    assertThat(action.getActionType()).isEqualTo(existing);
+    assertThat(action.getProcessedByUserId()).isEqualTo(USER_ID);
+  }
+
+  private int saveOrReplaceReview(String actionType, UUID resultTaskId, UUID userId) {
+    int saved =
+        signalActionRepository.saveOrReplaceReview(
+            UUID.randomUUID(), workspaceId, SIGNAL_ID, actionType, resultTaskId, userId);
     entityManager.clear();
-
-    assertThat(replaced).isZero();
-    assertThat(signalActionRepository.findBySignalId(SIGNAL_ID).orElseThrow().getActionType())
-        .isEqualTo("dismiss");
+    return saved;
   }
 
   private void saveAction(String actionType) {

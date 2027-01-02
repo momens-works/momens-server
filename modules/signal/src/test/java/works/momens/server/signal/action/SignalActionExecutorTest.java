@@ -1,7 +1,10 @@
 package works.momens.server.signal.action;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -11,6 +14,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import works.momens.server.minsu.PreparedTaskDraft;
@@ -41,6 +45,12 @@ class SignalActionExecutorTest {
   private final SignalActionExecutor executor =
       new SignalActionExecutor(
           signalActionRepository, taskWriter, outboxAppender, taskDraftGenerator);
+
+  @BeforeEach
+  void saveSucceeds() {
+    when(signalActionRepository.saveOrReplaceReview(any(), any(), any(), any(), any(), any()))
+        .thenReturn(1);
+  }
 
   @Test
   @DisplayName("convert는 준비된 draft로 task를 생성하고 signal.converted_to_task를 발행한다")
@@ -111,16 +121,32 @@ class SignalActionExecutorTest {
   }
 
   @Test
-  @DisplayName("review는 signal.reviewed를 빈 payload로 발행하고 기존 기록을 바꾸지 않는다")
-  void reviewAppendsReviewedEventWithoutReplacing() {
+  @DisplayName("다른 요청이 먼저 처리했으면 이벤트를 발행하지 않고 실패한다")
+  void failsWithoutEventWhenAlreadyProcessed() {
+    when(signalActionRepository.saveOrReplaceReview(any(), any(), any(), any(), any(), any()))
+        .thenReturn(0);
+    SignalReader.Snapshot signal =
+        new SignalReader.Snapshot(
+            SIGNAL_ID, WORKSPACE_ID, PROJECT_ID, "decision", "제목", "설명", "전체 영향", Instant.EPOCH);
+
+    assertThatThrownBy(() -> executor.dismiss(signal, USER_ID))
+        .isInstanceOf(SignalActionExecutor.AlreadyProcessedException.class);
+    verifyNoMoreInteractions(outboxAppender);
+  }
+
+  @Test
+  @DisplayName("review는 signal.reviewed를 빈 payload로 발행한다")
+  void reviewAppendsReviewedEventWithEmptyPayload() {
     SignalReader.Snapshot signal =
         new SignalReader.Snapshot(
             SIGNAL_ID, WORKSPACE_ID, PROJECT_ID, "decision", "제목", "설명", "전체 영향", Instant.EPOCH);
 
     SignalActionResult result = executor.review(signal, USER_ID);
 
-    verify(signalActionRepository).save(any());
-    verifyNoMoreInteractions(signalActionRepository, taskWriter);
+    verify(signalActionRepository)
+        .saveOrReplaceReview(
+            any(), eq(WORKSPACE_ID), eq(SIGNAL_ID), eq("review"), isNull(), eq(USER_ID));
+    verifyNoMoreInteractions(taskWriter);
     verify(outboxAppender)
         .append(WORKSPACE_ID, "signal", SIGNAL_ID.toString(), "signal.reviewed", Map.of());
     assertThat(result.created()).isTrue();

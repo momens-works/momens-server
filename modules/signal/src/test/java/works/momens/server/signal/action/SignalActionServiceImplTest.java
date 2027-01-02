@@ -21,7 +21,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
-import org.springframework.dao.DataIntegrityViolationException;
 import works.momens.server.common.api.BusinessException;
 import works.momens.server.common.api.CommonErrorCode;
 import works.momens.server.minsu.DraftStatus;
@@ -383,8 +382,8 @@ class SignalActionServiceImplTest {
   }
 
   @Test
-  @DisplayName("convertToTask 동시성 레이스로 제약 위반을 만나면 재조회해 기존 task로 replay한다")
-  void recoversFromRaceByReplayingAfterConvertConstraintViolation() {
+  @DisplayName("convertToTask보다 다른 요청이 먼저 처리했으면 재조회해 기존 task로 replay한다")
+  void replaysWhenAnotherConvertIsSavedFirst() {
     SignalReader.Snapshot signal = snapshot();
     when(signalReader.findLive(SIGNAL_ID)).thenReturn(Optional.of(signal));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
@@ -405,7 +404,7 @@ class SignalActionServiceImplTest {
     when(taskDraftGenerator.prepare(any()))
         .thenReturn(prepared("제목", TaskRole.PM, TaskPriority.MEDIUM));
     when(executor.convert(signal, USER_ID, prepared("제목", TaskRole.PM, TaskPriority.MEDIUM)))
-        .thenThrow(new DataIntegrityViolationException("unique violation"));
+        .thenThrow(new SignalActionExecutor.AlreadyProcessedException());
     when(taskReader.findDetail(taskId))
         .thenReturn(
             Optional.of(
@@ -456,8 +455,8 @@ class SignalActionServiceImplTest {
   }
 
   @Test
-  @DisplayName("동시성 레이스로 executor가 제약 위반을 던지면 재조회해 replay한다")
-  void recoversFromRaceByReplayingAfterConstraintViolation() {
+  @DisplayName("dismiss보다 다른 요청이 먼저 처리했으면 재조회해 replay한다")
+  void replaysWhenAnotherDismissIsSavedFirst() {
     SignalReader.Snapshot signal = snapshot();
     when(signalReader.findLive(SIGNAL_ID)).thenReturn(Optional.of(signal));
     when(workspaceMembershipReader.roleOf(WORKSPACE_ID, USER_ID))
@@ -473,7 +472,7 @@ class SignalActionServiceImplTest {
         .thenReturn(Optional.empty())
         .thenReturn(Optional.of(racedRow));
     when(executor.dismiss(signal, USER_ID))
-        .thenThrow(new DataIntegrityViolationException("unique violation"));
+        .thenThrow(new SignalActionExecutor.AlreadyProcessedException());
 
     SignalActionResult result = service.dismiss(SIGNAL_ID, USER_ID);
 
@@ -520,56 +519,6 @@ class SignalActionServiceImplTest {
         .isInstanceOf(BusinessException.class)
         .extracting(e -> ((BusinessException) e).getErrorCode())
         .isEqualTo(SignalErrorCode.SIGNAL_INVALID_STATE);
-  }
-
-  @Test
-  @DisplayName("동시에 들어온 review가 먼저 저장되면 convert는 draft를 다시 만들지 않고 한 번 더 시도한다")
-  void retriesConvertWhenReviewWinsRace() {
-    SignalReader.Snapshot signal = allowedSignal();
-    when(signalActionRepository.findBySignalId(SIGNAL_ID))
-        .thenReturn(Optional.empty())
-        .thenReturn(Optional.of(existing("review")));
-    when(signalReader.findDraftEvidence(SIGNAL_ID)).thenReturn(List.of());
-    PreparedTaskDraft prepared = prepared("제목", TaskRole.PM, TaskPriority.MEDIUM);
-    when(taskDraftGenerator.prepare(any())).thenReturn(prepared);
-    when(executor.convert(signal, USER_ID, prepared))
-        .thenThrow(new DataIntegrityViolationException("unique violation"))
-        .thenReturn(new SignalActionResult(SIGNAL_ID, "convert_to_task", true, null));
-
-    assertThat(service.convertToTask(SIGNAL_ID, USER_ID).created()).isTrue();
-    verify(taskDraftGenerator, times(1)).prepare(any());
-  }
-
-  @Test
-  @DisplayName("review를 바꾸는 재시도도 충돌하면 그사이 저장된 최종 action을 replay한다")
-  void replaysFinalActionWhenRetryAlsoConflicts() {
-    SignalReader.Snapshot signal = allowedSignal();
-    when(signalActionRepository.findBySignalId(SIGNAL_ID))
-        .thenReturn(Optional.empty())
-        .thenReturn(Optional.of(existing("review")))
-        .thenReturn(Optional.of(existing("dismiss")));
-    when(executor.dismiss(signal, USER_ID))
-        .thenThrow(new DataIntegrityViolationException("unique violation"));
-
-    SignalActionResult result = service.dismiss(SIGNAL_ID, USER_ID);
-
-    assertThat(result.created()).isFalse();
-    assertThat(result.actionType()).isEqualTo("dismiss");
-    verify(executor, times(2)).dismiss(signal, USER_ID);
-  }
-
-  @Test
-  @DisplayName("동시 처리와 무관한 제약 위반이면 한 번만 더 시도하고 그대로 전파한다")
-  void propagatesConstraintViolationThatIsNotRace() {
-    SignalReader.Snapshot signal = allowedSignal();
-    when(signalActionRepository.findBySignalId(SIGNAL_ID))
-        .thenReturn(Optional.of(existing("review")));
-    when(executor.dismiss(signal, USER_ID))
-        .thenThrow(new DataIntegrityViolationException("다른 제약 위반"));
-
-    assertThatThrownBy(() -> service.dismiss(SIGNAL_ID, USER_ID))
-        .isInstanceOf(DataIntegrityViolationException.class);
-    verify(executor, times(2)).dismiss(signal, USER_ID);
   }
 
   private SignalReader.Snapshot allowedSignal() {
